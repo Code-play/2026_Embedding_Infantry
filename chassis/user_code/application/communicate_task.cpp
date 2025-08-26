@@ -3,7 +3,7 @@
 #include "Communicate.h"
 
 
-int a=0;
+
 
 /**
 * @brief          communucat_task
@@ -20,13 +20,13 @@ void communicate_task(void const * pvParameters)
 {
   vTaskDelay(COMMUNICATE_TASK_INIT_TIME);
 
-  //communicate.init();
+  communicate.init();
 
   while (1)
   {
     
-    a++;
-    //communicate.run();
+  
+    communicate.run();
 
     //系统延时
     vTaskDelay(COMMUNICATE_CONTROL_TIME_MS);

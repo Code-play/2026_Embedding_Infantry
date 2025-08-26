@@ -81,7 +81,7 @@
           </BeforeMake>
           <AfterMake>
             <RunUserProg1>0</RunUserProg1>
-            <RunUserProg2>0</RunUserProg2>
+            <RunUserProg2>1</RunUserProg2>
             <UserProg1Name></UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
@@ -336,7 +336,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H723xx,ARM_MATH_CM7,__FPU_USED=1U,__FPU_PRESENT=1U,__CC_ARM,ARM_MATH_MATRIX_CHECK,ARM_MATH_ROUNDING</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\user_code\algorithm;..\user_code\application;..\user_code\bsp;..\user_code\componet\include;..\user_code\device;..\user_code\module;..\user_code\protocol;..\user_code\componet\support</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../user_code/algorithm;../user_code/application;../user_code/bsp;../user_code/componet/include;../user_code/device;../user_code/module;../user_code/protocol;../user_code/componet/support</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -755,13 +755,52 @@
               <FileType>8</FileType>
               <FilePath>..\user_code\application\communicate_task.cpp</FilePath>
             </File>
+            <File>
+              <FileName>test_task.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\application\test_task.cpp</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
           <GroupName>bsp</GroupName>
+          <Files>
+            <File>
+              <FileName>ws2812.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\bsp\ws2812.cpp</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_buzzer.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\bsp\bsp_buzzer.cpp</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_fdcan.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\bsp\bsp_fdcan.cpp</FilePath>
+            </File>
+          </Files>
         </Group>
         <Group>
           <GroupName>device</GroupName>
+          <Files>
+            <File>
+              <FileName>Motor.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\device\Motor.cpp</FilePath>
+            </File>
+            <File>
+              <FileName>Super_cap.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\device\Super_cap.cpp</FilePath>
+            </File>
+            <File>
+              <FileName>VT13_rc_ctrl.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\device\VT13_rc_ctrl.cpp</FilePath>
+            </File>
+          </Files>
         </Group>
         <Group>
           <GroupName>componet</GroupName>
@@ -780,6 +819,11 @@
               <FileName>arm_math.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\user_code\componet\include\arm_math.h</FilePath>
+            </File>
+            <File>
+              <FileName>CRC8_CRC16.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\componet\support\CRC8_CRC16.cpp</FilePath>
             </File>
           </Files>
         </Group>

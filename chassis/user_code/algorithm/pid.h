@@ -1,14 +1,13 @@
 #ifndef PID_H
 #define PID_H
 
-
+#ifdef __cplusplus
 #include "struct_typedef.h"
-typedef enum
-{
-    PID_SPEED = 0, //速度环
-    PID_ANGLE,     //角度环
+#include "user_lib.h"
 
-} pid_mode_e;
+#define PID_SPEED 0 //速度环
+#define PID_ANGLE 1 //角度环
+
 
 typedef struct
 {
@@ -17,7 +16,6 @@ typedef struct
     fp32 Kp;
     fp32 Ki;
     fp32 Kd;
-    fp32 kf;
 
     fp32 max_iout; //最大积分输出
     fp32 max_out;  //最大输出
@@ -25,7 +23,6 @@ typedef struct
 
     fp32 *set;
     fp32 *ref;
-    fp32 ref_last; //上次的设定值
     fp32 error;
     fp32 last_error;
 
@@ -35,7 +32,6 @@ typedef struct
     fp32 Pout;
     fp32 Iout;
     fp32 Dout;
-    fp32 Fout;
 } pid_data_t;
 
 
@@ -44,13 +40,19 @@ class Pid {
 public:
     uint8_t mode;
     pid_data_t data;
-
-    void init(pid_mode_e mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32 erro_delta_);
+    Pid() {}
+    Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_);
 
     fp32 pid_calc(); 
 
     void pid_clear();
+
+    void Clear();
+
+    fp32 cycleTime[3];
+
+
 };
 
 #endif
-
+#endif //CLASSIS_BOARD_PID_H

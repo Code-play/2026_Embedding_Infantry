@@ -1,9 +1,10 @@
-#include "pid.h"
-
-
+#include "Pid.h"
 
 #include "user_lib.h"
-
+fp32 c=0;
+#define NOW 0
+#define OLD 1
+#define NEW 2
 
 #define LimitMax(input, max)   \
     {                          \
@@ -17,33 +18,26 @@
         }                      \
     }
 
-/**
-  * @brief          pid struct data init
-  * @param[out]     pid: PID结构数据指针
-  * @param[in]      mode: PID_POSITION:普通PID
-  *                 PID_DELTA: 差分PID
-  * @param[in]      PID: 0: kp, 1: ki, 2:kd
-  * @param[in]      max_iout: pid最大积分输出
-  * * @param[in]      max_out: pid最大输出
-  * @retval         none
-  */
-void Pid::init(pid_mode_e mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32 erro_delta_)
+
+
+Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
 {
     mode = mode_;
     data.Kp = pid_parm[0];
+    c=pid_parm[0];
     data.Ki = pid_parm[1];
     data.Kd = pid_parm[2];
-    data.kf = pid_parm[3];
     data.max_iout = pid_parm[3];
     data.max_out = pid_parm[4];
-    data.ref_last = *ref_;
+
     data.set = set_;
     data.ref = ref_;
     data.error = *set_ - *ref_;
 
-    if (data.mode == PID_ANGLE)
-        data.error_delta = erro_delta_;
 }
+
+
+
 
 /**
   * @brief          pid计算
@@ -52,6 +46,8 @@ void Pid::init(pid_mode_e mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, f
   * @param[in]      set: 设定值
   * @retval         pid输出
   */
+
+
  fp32 Pid::pid_calc()
  {
      data.last_error = data.error;
@@ -67,14 +63,15 @@ void Pid::init(pid_mode_e mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, f
      data.Pout = data.Kp * data.error;
      data.Iout += data.Ki * data.error;
      data.Dout = data.Kd * (data.error_delta);
-     data.Fout = data.kf * (*data.ref - data.ref_last);
+
      LimitMax(data.Iout, data.max_iout);
-     data.ref_last = *data.ref;
-     data.out = data.Pout + data.Iout + data.Dout+data.Fout;
+
+     data.out = data.Pout + data.Iout + data.Dout;
      LimitMax(data.out, data.max_out);
 
      return data.out;
 }
+
 
 /**
   * @brief          pid 输出清除
@@ -83,6 +80,23 @@ void Pid::init(pid_mode_e mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, f
   */
 void Pid::pid_clear()
 {
-    data.last_error = data.error = *data.set = *data.ref = 0;
-    data.out = data.Pout = data.Iout = data.Dout = 0;
+    data.last_error = 0;
+    data.error = 0;
+    *data.set = 0;
+    *data.ref = 0;
+    data.out =  0;
+    data.Pout = 0;
+    data.Iout = 0;
+    data.Dout = 0;
 }
+
+void Pid::Clear()
+{
+    data.last_error = 0;
+    data.Iout = 0;
+    data.Dout = 0;
+    data.out = 0;
+    
+}
+
+

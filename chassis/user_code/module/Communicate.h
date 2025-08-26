@@ -7,6 +7,7 @@
 #include "Can_receive.h"
 #include "Referee.h"
 #include "Config.h"
+#include "ws2812.h"
 
 class Communicate
 {
@@ -17,7 +18,7 @@ public:
 };
 
 //extern Remote_control remote_control;
-//extern Can_receive can_receive;
+extern Can_receive can_receive;
 //extern Referee referee;
 extern Communicate communicate;
 

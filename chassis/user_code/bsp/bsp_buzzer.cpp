@@ -1,13 +1,24 @@
 #include "bsp_buzzer.h"
-#include "main.h"
-extern TIM_HandleTypeDef htim4;
-void buzzer_on(uint16_t psc, uint16_t pwm)
-{
-    __HAL_TIM_PRESCALER(&htim4, psc);
-    __HAL_TIM_SetCompare(&htim4, TIM_CHANNEL_3, pwm);
+static uint8_t buzzerSta = 0;
 
-}
-void buzzer_off(void)
+void BSP_Buzzer_Init(void)
 {
-    __HAL_TIM_SetCompare(&htim4, TIM_CHANNEL_3, 0);
+    HAL_TIM_PWM_Start(&htim12, TIM_CHANNEL_2);
+}
+
+void BSP_Buzzer_On(void)
+{
+    TIM12->CCR2 = 50;
+    buzzerSta = 1;
+}
+
+void BSP_Buzzer_Off(void)
+{
+    TIM12->CCR2 = 0;
+    buzzerSta = 0;
+}
+
+void BSP_Buzzer_Toggle(void)
+{
+    buzzerSta == 1 ? BSP_Buzzer_Off():BSP_Buzzer_On();
 }

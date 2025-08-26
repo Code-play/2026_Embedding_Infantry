@@ -26,6 +26,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "communicate_task.h"
+#include "chassis_task.h"
+#include "test_task.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -49,6 +51,8 @@
 /* USER CODE END Variables */
 osThreadId defaultTaskHandle;
 osThreadId communicateTaskHandle;
+osThreadId chassisTaskHandle;
+osThreadId testTaskHandle;
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -57,6 +61,8 @@ osThreadId communicateTaskHandle;
 
 void StartDefaultTask(void const * argument);
 extern void communicate_task(void const * argument);
+extern void chassis_task(void const * argument);
+extern void test_task(void const * argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -126,6 +132,14 @@ void MX_FREERTOS_Init(void) {
   /* definition and creation of communicateTask */
   osThreadDef(communicateTask, communicate_task, osPriorityHigh, 0, 512);
   communicateTaskHandle = osThreadCreate(osThread(communicateTask), NULL);
+
+  /* definition and creation of chassisTask */
+  osThreadDef(chassisTask, chassis_task, osPriorityHigh, 0, 512);
+  chassisTaskHandle = osThreadCreate(osThread(chassisTask), NULL);
+
+  /* definition and creation of testTask */
+  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
+  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

@@ -1,20 +1,18 @@
-// #include "can_receive.h"
-
-// #include "cmsis_os.h"
-// #include "main.h"
-
-// #include "bsp_fdcan.h"
-// #include "fdcan.h"
+#include "cmsis_os.h"
+#include "main.h"
+#include "can_receive.h"
+#include "bsp_fdcan.h"
+#include "fdcan.h"
 // #include "fifo.h"
 // #include "struct_typedef.h"
 
 // extern CAN_HandleTypeDef hcan1;
 // extern CAN_HandleTypeDef hcan2;
 
-// void Can_receive::init()
-// {
-//     can_filter_init();
-// }
+void Can_receive::init()
+{
+    can_bsp_init();
+}
 
 // void Can_receive::get_motive_motor_measure(uint8_t num, uint8_t data[8])
 // {
@@ -228,3 +226,48 @@
 
 //     HAL_CAN_AddTxMessage(&BOARD_COM_CAN, &chassis_tx_message, super_cap_can_send_crtl_data, &send_mail_box);
 // }
+
+
+
+void Can_receive::get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8])
+{
+
+    dji_motor->last_ecd = dji_motor->ecd;
+    dji_motor->ecd = (uint16_t)(data[0] << 8 | data[1]);
+    dji_motor->speed_rpm = (uint16_t)(data[2] << 8 | data[3]);
+    dji_motor->given_current = (uint16_t)(data[4] << 8 | data[5]);
+    dji_motor->temperate = data[6];
+
+}
+
+
+
+/**
+ * @brief          发送电机控制电流(0x201,0x202,0x203,0x204)
+ * @param[in]      current1: (0x201) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current2: (0x202) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current3: (0x203) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current4: (0x204) 3508电机控制电流, 范围 [-16384,16384]
+ * @retval         none
+ */
+void Can_receive::can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID)
+{
+    
+    can_send_data[0] = current1 >> 8;
+    can_send_data[1] = current1;
+    can_send_data[2] = current2 >> 8;
+    can_send_data[3] = current2;
+    can_send_data[4] = current3 >> 8;
+    can_send_data[5] = current3;
+    can_send_data[6] = current4 >> 8;
+    can_send_data[7] = current4;
+    fdcanx_send_data(&CHASSIS_CAN, ID, can_send_data, sizeof(can_send_data));
+}
+
+
+
+const dji_motor_measure_t *Can_receive::get_motor_chassis_measure_point(uint8_t i)
+{
+    return &chassis_motive_motor[i];
+}
+

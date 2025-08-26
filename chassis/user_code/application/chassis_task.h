@@ -7,7 +7,8 @@
 
 //任务开始空闲一段时间
 #define CHASSIS_TASK_INIT_TIME 30
-
+//任务间隔时间
+#define CHASSIS_CONTROL_TIME_MS 2
 
 
 /**
@@ -15,10 +16,15 @@
   * @param[in]      pvParameters: NULL
   * @retval         none
   */
+
+
+#ifdef __cplusplus
+extern "C" {
+
 extern void chassis_task(void *pvParameters);
 
-
-
+}
+#endif
 
 
 

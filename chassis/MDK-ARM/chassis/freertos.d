@@ -60,5 +60,12 @@ chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/timers.h
 chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h
 chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/semphr.h
 chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h
-chassis\freertos.o: ..\user_code\application\communicate_task.h
+chassis\freertos.o: ../user_code/application/communicate_task.h
 chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
+chassis\freertos.o: ../user_code/application/chassis_task.h
+chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
+chassis\freertos.o: ../user_code/application/test_task.h
+chassis\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
+chassis\freertos.o: ../user_code/bsp/ws2812.h
+chassis\freertos.o: ../user_code/bsp/bsp_buzzer.h
+chassis\freertos.o: ../Core/Inc/tim.h

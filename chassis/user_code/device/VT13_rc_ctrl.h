@@ -1,85 +1,85 @@
-#ifndef VT13_RC_CTRL_H
-#define VT13_RC_CTRL_H
+// #ifndef VT13_RC_CTRL_H
+// #define VT13_RC_CTRL_H
 
-#include "struct_typedef.h"
-#include "remote_control.h"
+// #include "struct_typedef.h"
+// #include "remote_control.h"
 
 
-#define RC_CH_VALUE_OFFSET      ((uint16_t)1024)
-#define VT13_HEADER_SIZE        sizeof(VT13_RC_ctrl_t)
+// #define RC_CH_VALUE_OFFSET      ((uint16_t)1024)
+// #define VT13_HEADER_SIZE        sizeof(VT13_RC_ctrl_t)
 	
 
-/* ¼ì²â¼üÅÌ°´¼ü×´Ì¬ 
-   Èô¶ÔÓ¦°´¼ü±»°´ÏÂ£¬ÔòÂß¼­±í´ïÊ½µÄÖµÎª1£¬·ñÔòÎª0 */
-#define    IF_KEY_PRESSED_VT13         (  VT13_rc_ctrl.key.v  )
-#define    IF_KEY_PRESSED_W_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_W)     != 0 )
-#define    IF_KEY_PRESSED_S_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_S)     != 0 )
-#define    IF_KEY_PRESSED_A_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_A)     != 0 )
-#define    IF_KEY_PRESSED_D_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_D)     != 0 )
-#define    IF_KEY_PRESSED_Q_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Q)     != 0 )
-#define    IF_KEY_PRESSED_E_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_E)     != 0 )
-#define    IF_KEY_PRESSED_G_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_G)     != 0 )
-#define    IF_KEY_PRESSED_X_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_X)     != 0 )
-#define    IF_KEY_PRESSED_Z_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Z)     != 0 )
-#define    IF_KEY_PRESSED_C_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_C)     != 0 )
-#define    IF_KEY_PRESSED_B_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_B)     != 0 )
-#define    IF_KEY_PRESSED_V_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_V)     != 0 )
-#define    IF_KEY_PRESSED_F_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_F)     != 0 )
-#define    IF_KEY_PRESSED_R_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_R)     != 0 )
-#define    IF_KEY_PRESSED_CTRL_VT13    ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_CTRL)  != 0 )
-#define    IF_KEY_PRESSED_SHIFT_VT13   ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_SHIFT) != 0 )
+// /* ï¿½ï¿½ï¿½ï¿½ï¿½Ì°ï¿½ï¿½ï¿½×´Ì¬ 
+//    ï¿½ï¿½ï¿½ï¿½Ó¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â£ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½ï¿½Ê½ï¿½ï¿½ÖµÎª1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª0 */
+// #define    IF_KEY_PRESSED_VT13         (  VT13_rc_ctrl.key.v  )
+// #define    IF_KEY_PRESSED_W_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_W)     != 0 )
+// #define    IF_KEY_PRESSED_S_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_S)     != 0 )
+// #define    IF_KEY_PRESSED_A_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_A)     != 0 )
+// #define    IF_KEY_PRESSED_D_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_D)     != 0 )
+// #define    IF_KEY_PRESSED_Q_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Q)     != 0 )
+// #define    IF_KEY_PRESSED_E_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_E)     != 0 )
+// #define    IF_KEY_PRESSED_G_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_G)     != 0 )
+// #define    IF_KEY_PRESSED_X_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_X)     != 0 )
+// #define    IF_KEY_PRESSED_Z_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Z)     != 0 )
+// #define    IF_KEY_PRESSED_C_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_C)     != 0 )
+// #define    IF_KEY_PRESSED_B_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_B)     != 0 )
+// #define    IF_KEY_PRESSED_V_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_V)     != 0 )
+// #define    IF_KEY_PRESSED_F_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_F)     != 0 )
+// #define    IF_KEY_PRESSED_R_VT13       ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_R)     != 0 )
+// #define    IF_KEY_PRESSED_CTRL_VT13    ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_CTRL)  != 0 )
+// #define    IF_KEY_PRESSED_SHIFT_VT13   ( (VT13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_SHIFT) != 0 )
 
 
-/* ¼ì²âÊó±ê°´¼ü×´Ì¬ 
-   °´ÏÂÎª1£¬Ã»°´ÏÂÎª0*/
-#define    IF_MOUSE_PRESSED_LEFT_VT13    (VT13_rc_ctrl.mouse.press_l == 1)
-#define    IF_MOUSE_PRESSED_RIGH_VT13    (VT13_rc_ctrl.mouse.press_r == 1)
-#define    IF_MOUSE_PRESSED_MID_VT13     (VT13_rc_ctrl.mouse.middle == 1)
+// /* ï¿½ï¿½ï¿½ï¿½ï¿½ê°´ï¿½ï¿½×´Ì¬ 
+//    ï¿½ï¿½ï¿½ï¿½Îª1ï¿½ï¿½Ã»ï¿½ï¿½ï¿½ï¿½Îª0*/
+// #define    IF_MOUSE_PRESSED_LEFT_VT13    (VT13_rc_ctrl.mouse.press_l == 1)
+// #define    IF_MOUSE_PRESSED_RIGH_VT13    (VT13_rc_ctrl.mouse.press_r == 1)
+// #define    IF_MOUSE_PRESSED_MID_VT13     (VT13_rc_ctrl.mouse.middle == 1)
 
 
-/* »ñÈ¡Êó±êÈýÖáµÄÒÆ¶¯ËÙ¶È */
-#define    MOUSE_X_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.x)
-#define    MOUSE_Y_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.y)
-#define    MOUSE_Z_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.z)
+// /* ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½ï¿½Ù¶ï¿½ */
+// #define    MOUSE_X_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.x)
+// #define    MOUSE_Y_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.y)
+// #define    MOUSE_Z_MOVE_SPEED_VT13    (VT13_rc_ctrl.mouse.z)
 
-typedef __packed struct
-{
-        __packed struct
-        {
-                int16_t ch[4];
-                uint8_t mode_sw;
-                uint8_t stop;
-                uint8_t left_button;//fn;
-                uint8_t	right_button;
-                int16_t wheel;
-                uint8_t shutter;
-        } rc;
-        __packed struct
-        {
-                int16_t x;
-                int16_t y;
-                int16_t z;
-                uint8_t press_l;
-                uint8_t press_r;
-                uint8_t middle;
-        } mouse;
-        __packed struct
-        {
-                uint16_t v;
-        } key;
-        uint16_t crc16;
+// typedef __packed struct
+// {
+//         __packed struct
+//         {
+//                 int16_t ch[4];
+//                 uint8_t mode_sw;
+//                 uint8_t stop;
+//                 uint8_t left_button;//fn;
+//                 uint8_t	right_button;
+//                 int16_t wheel;
+//                 uint8_t shutter;
+//         } rc;
+//         __packed struct
+//         {
+//                 int16_t x;
+//                 int16_t y;
+//                 int16_t z;
+//                 uint8_t press_l;
+//                 uint8_t press_r;
+//                 uint8_t middle;
+//         } mouse;
+//         __packed struct
+//         {
+//                 uint16_t v;
+//         } key;
+//         uint16_t crc16;
 
-} VT13_RC_ctrl_t;
-
-
-extern VT13_RC_ctrl_t VT13_rc_ctrl;
-extern const VT13_RC_ctrl_t *get_VT13_remote_control_point(void);
+// } VT13_RC_ctrl_t;
 
 
-void VT13_to_rc(uint8_t *VT13_buf, VT13_RC_ctrl_t *rc_ctrl);
+// extern VT13_RC_ctrl_t VT13_rc_ctrl;
+// extern const VT13_RC_ctrl_t *get_VT13_remote_control_point(void);
+
+
+// void VT13_to_rc(uint8_t *VT13_buf, VT13_RC_ctrl_t *rc_ctrl);
 
 
 
 
-#endif
+// #endif
 

@@ -8,6 +8,7 @@
 #include "Referee.h"
 #include "Config.h"
 #include "ws2812.h"
+#include "Uart_receive.h"
 
 class Communicate
 {
@@ -17,9 +18,8 @@ public:
     void run();
 };
 
-//extern Remote_control remote_control;
-extern Can_receive can_receive;
-//extern Referee referee;
-extern Communicate communicate;
 
+extern Can_receive can_receive;
+extern Communicate communicate;
+extern Uart_receive uart_receive;
 #endif

@@ -8,19 +8,10 @@
 
 
 #define CHASSIS_CAN hfdcan1
-#define BOARD_COM_CAN hfdcan2
 
-// //底盘动力电机编号
-// enum motive_chassis_motor_id_e
-// {
-//   //底盘动力电机接收
-//   MOTIVE_FR_MOTOR = 0,
-//   MOTIVE_FL_MOTOR,
-//   MOTIVE_BL_MOTOR,
-//   MOTIVE_BR_MOTOR,
-// };
 
-/* CAN send and receive ID */
+
+
 typedef enum
 {
   //底盘动力电机接收ID  CAN1
@@ -29,23 +20,6 @@ typedef enum
   CAN_MOTIVE_BL_MOTOR_ID = 0x203,
   CAN_MOTIVE_BR_MOTOR_ID = 0x204,
   CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
-  
-  //板间通信ID
-  CAN_RC_BOARM_COM_ID = 0x101,
-  CAN_GIMBAL_BOARD_COM_ID = 0x102,
-  CAN_ID_COM_ID = 0x303 ,
-  CAN_SHOOTER_COM_ID = 0x304,
-  CAN_UI_COM_ID = 0x305,
-
-  //功率
-  CAN_WATT_ID = 0x212,
-  CAN_SUPER_CAP_safety_ID=0x006,
-  CAN_SUPER_CAP_init_ID=0x002,
-  CAN_SUPER_CAP_feedback_ID=0x003,
-  CAN_SUPER_CAP_crtl_ID=0x004,
-  CAN_SUPER_CAP_ready_ID=0x005,
-
-
 
 } can_msg_id_e;
 
@@ -118,24 +92,6 @@ void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
 void can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID);
 const dji_motor_measure_t *get_motor_chassis_measure_point(uint8_t i);
 
-//   //电机数据接收
-//   void get_motive_motor_measure(uint8_t num, uint8_t data[8]);
-//   void get_watt_measure(uint8_t data[8]);
-//   void can_cmd_chassis_motive_motor(int16_t motor1, int16_t motor2, int16_t motor3, int16_t motor4); //动力电机数据
-
-//   void can_cmd_chassis_motive_motor_reset_ID();
-
-//   const motor_measure_t *get_chassis_motive_motor_measure_point(uint8_t i);
-//   const chassis_watt_t *get_chaiisi_power_measure_point();
-//   //板间通信函数
-//   void receive_rc_board_com(uint8_t data[8]);
-
-//   void receive_gimbal_board_com(uint8_t data[8]);
-
-//   void receive_ui_board_com(uint8_t data[8]);
-
-//   void send_shooter_info(uint16_t shooter_barrel_heat_limit, uint16_t shooter_17mm_1_barrel_heat, fp32 bullet_speed);
-//   void send_id_borad_info(uint8_t color, uint8_t robot_id, uint8_t game_progress, uint8_t chassis_behaviour_mode,uint8_t level);
 
 };
 

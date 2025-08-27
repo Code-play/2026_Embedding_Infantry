@@ -1,88 +1,88 @@
-#include "VT13_rc_ctrl.h"
-#include "main.h"
-#include "CRC8_CRC16.h"
+// #include "VT13_rc_ctrl.h"
+// #include "main.h"
+// #include "CRC8_CRC16.h"
 
 
-// remote control data
-//Ò£¿ØÆ÷¿ØÖÆ±äÁ¿
-VT13_RC_ctrl_t VT13_rc_ctrl;
+// // remote control data
+// //Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ±ï¿½ï¿½ï¿½
+// VT13_RC_ctrl_t VT13_rc_ctrl;
 
-/**
- * @brief          »ñÈ¡Ò£¿ØÆ÷Êý¾ÝÖ¸Õë
- * @param[in]      none
- * @retval         Ò£¿ØÆ÷Êý¾ÝÖ¸Õë
- */
-const VT13_RC_ctrl_t *get_VT13_remote_control_point(void)
-{
-    return &VT13_rc_ctrl;
-}
+// /**
+//  * @brief          ï¿½ï¿½È¡Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+//  * @param[in]      none
+//  * @retval         Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+//  */
+// const VT13_RC_ctrl_t *get_VT13_remote_control_point(void)
+// {
+//     return &VT13_rc_ctrl;
+// }
 
-/**
- * @brief          Ò£¿ØÆ÷Ð­Òé½âÎö
- * @param[in]      VT13_buf: Ô­ÉúÊý¾ÝÖ¸Õë
- * @param[out]     rc_ctrl: Ò£¿ØÆ÷Êý¾ÝÖ¸
- * @retval         none
- */
-void VT13_to_rc(/*volatile const*/ uint8_t *VT13_buf, VT13_RC_ctrl_t *rc_ctrl)
-{
-    // ¼ì²éÊäÈëÖ¸ÕëÊÇ·ñÎª¿Õ
-    if (VT13_buf == NULL || rc_ctrl == NULL)
-    {
-        return;
-    }
+// /**
+//  * @brief          Ò£ï¿½ï¿½ï¿½ï¿½Ð­ï¿½ï¿½ï¿½ï¿½ï¿½
+//  * @param[in]      VT13_buf: Ô­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+//  * @param[out]     rc_ctrl: Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸
+//  * @retval         none
+//  */
+// void VT13_to_rc(/*volatile const*/ uint8_t *VT13_buf, VT13_RC_ctrl_t *rc_ctrl)
+// {
+//     // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½Ç·ï¿½Îªï¿½ï¿½
+//     if (VT13_buf == NULL || rc_ctrl == NULL)
+//     {
+//         return;
+//     }
 
-    // ¼ì²éVT13_bufµÄÇ°Á½¸ö×Ö½ÚÊÇ·ñÎªÌØ¶¨Öµ£¬²¢ÑéÖ¤CRC16Ð£ÑéºÍ
-	if(VT13_buf[0] == 0xa9 && VT13_buf[1] == 0x53 && verify_CRC16_check_sum(VT13_buf, 21)) 
-	{			
-	// ´ÓVT13_bufÖÐ½âÎöÍ¨µÀ0µÄÖµ
-		rc_ctrl->rc.ch[0] = (VT13_buf[2] | (VT13_buf[3] << 8)) & 0x07ff;        //!< Channel 0
-	// ´ÓVT13_bufÖÐ½âÎöÍ¨µÀ1µÄÖµ
-		rc_ctrl->rc.ch[1] = ((VT13_buf[3] >> 3) | (VT13_buf[4] << 5)) & 0x07ff; //!< Channel 1
-	// ´ÓVT13_bufÖÐ½âÎöÍ¨µÀ2µÄÖµ
-		rc_ctrl->rc.ch[2] = ((VT13_buf[4] >> 6) | (VT13_buf[5] << 2) |          //!< Channel 2
-													(VT13_buf[6] << 10)) & 0x07ff;
-	// ´ÓVT13_bufÖÐ½âÎöÍ¨µÀ3µÄÖµ
-		rc_ctrl->rc.ch[3] = ((VT13_buf[6] >> 1) | (VT13_buf[7] << 7)) & 0x07ff; //!< Channel 3
-	// ´ÓVT13_bufÖÐ½âÎöÄ£Ê½¿ª¹ØµÄÖµ
-		rc_ctrl->rc.mode_sw = ((VT13_buf[7] >> 4) & 0x0003); 
-	// ´ÓVT13_bufÖÐ½âÎöÍ£Ö¹°´Å¥µÄÖµ
-		rc_ctrl->rc.stop = ((VT13_buf[7] >> 6) & 0x01);
-	// ´ÓVT13_bufÖÐ½âÎö×ó°´Å¥µÄÖµ
-		rc_ctrl->rc.left_button = ((VT13_buf[7] >> 7) & 0x01);//fn
-	// ´ÓVT13_bufÖÐ½âÎöÓÒ°´Å¥µÄÖµ
-		rc_ctrl->rc.right_button = ((VT13_buf[8] >> 0) & 0x01);
-	// ´ÓVT13_bufÖÐ½âÎö¹öÂÖµÄÖµ
-		rc_ctrl->rc.wheel = ((VT13_buf[8] >> 1) | (VT13_buf[9] << 7)) & 0x07FF;
-	// ´ÓVT13_bufÖÐ½âÎö£¨°â»ú£©µÄÖµ
-		rc_ctrl->rc.shutter = (VT13_buf[9] >> 4) & 0x01;//°â»ú
+//     // ï¿½ï¿½ï¿½VT13_bufï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½Ö½ï¿½ï¿½Ç·ï¿½Îªï¿½Ø¶ï¿½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¤CRC16Ð£ï¿½ï¿½ï¿½
+// 	if(VT13_buf[0] == 0xa9 && VT13_buf[1] == 0x53 && verify_CRC16_check_sum(VT13_buf, 21)) 
+// 	{			
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½0ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.ch[0] = (VT13_buf[2] | (VT13_buf[3] << 8)) & 0x07ff;        //!< Channel 0
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½1ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.ch[1] = ((VT13_buf[3] >> 3) | (VT13_buf[4] << 5)) & 0x07ff; //!< Channel 1
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½2ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.ch[2] = ((VT13_buf[4] >> 6) | (VT13_buf[5] << 2) |          //!< Channel 2
+// 													(VT13_buf[6] << 10)) & 0x07ff;
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½3ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.ch[3] = ((VT13_buf[6] >> 1) | (VT13_buf[7] << 7)) & 0x07ff; //!< Channel 3
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Ä£Ê½ï¿½ï¿½ï¿½Øµï¿½Öµ
+// 		rc_ctrl->rc.mode_sw = ((VT13_buf[7] >> 4) & 0x0003); 
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½Í£Ö¹ï¿½ï¿½Å¥ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.stop = ((VT13_buf[7] >> 6) & 0x01);
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½Å¥ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.left_button = ((VT13_buf[7] >> 7) & 0x01);//fn
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½Ò°ï¿½Å¥ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.right_button = ((VT13_buf[8] >> 0) & 0x01);
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½Öµ
+// 		rc_ctrl->rc.wheel = ((VT13_buf[8] >> 1) | (VT13_buf[9] << 7)) & 0x07FF;
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
+// 		rc_ctrl->rc.shutter = (VT13_buf[9] >> 4) & 0x01;//ï¿½ï¿½ï¿½
 		
-	// ´ÓVT13_bufÖÐ½âÎöÊó±êXÖáµÄÖµ
-		rc_ctrl->mouse.x = (VT13_buf[10] | (VT13_buf[11] << 8));
-	// ´ÓVT13_bufÖÐ½âÎöÊó±êYÖáµÄÖµ
-		rc_ctrl->mouse.y = (VT13_buf[12] | (VT13_buf[13] << 8));
-	// ´ÓVT13_bufÖÐ½âÎöÊó±êZÖáµÄÖµ
-		rc_ctrl->mouse.z = (VT13_buf[14] | (VT13_buf[15] << 8));
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Xï¿½ï¿½ï¿½Öµ
+// 		rc_ctrl->mouse.x = (VT13_buf[10] | (VT13_buf[11] << 8));
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Yï¿½ï¿½ï¿½Öµ
+// 		rc_ctrl->mouse.y = (VT13_buf[12] | (VT13_buf[13] << 8));
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Zï¿½ï¿½ï¿½Öµ
+// 		rc_ctrl->mouse.z = (VT13_buf[14] | (VT13_buf[15] << 8));
 		
-	// ´ÓVT13_bufÖÐ½âÎöÊó±ê×ó¼üµÄ×´Ì¬
-		rc_ctrl->mouse.press_l = (VT13_buf[16] >> 0) & 0x03;
-	// ´ÓVT13_bufÖÐ½âÎöÊó±êÓÒ¼üµÄ×´Ì¬
-		rc_ctrl->mouse.press_r = (VT13_buf[16] >> 2) & 0x03;
-	// ´ÓVT13_bufÖÐ½âÎöÊó±êÖÐ¼üµÄ×´Ì¬
-		rc_ctrl->mouse.middle = (VT13_buf[16] >> 4) & 0x03;
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+// 		rc_ctrl->mouse.press_l = (VT13_buf[16] >> 0) & 0x03;
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò¼ï¿½ï¿½ï¿½×´Ì¬
+// 		rc_ctrl->mouse.press_r = (VT13_buf[16] >> 2) & 0x03;
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½×´Ì¬
+// 		rc_ctrl->mouse.middle = (VT13_buf[16] >> 4) & 0x03;
 		
-	// ´ÓVT13_bufÖÐ½âÎö¼üÖµ
-		rc_ctrl->key.v = (VT13_buf[17] | (VT13_buf[18] << 8));
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
+// 		rc_ctrl->key.v = (VT13_buf[17] | (VT13_buf[18] << 8));
 		
-	// ´ÓVT13_bufÖÐ½âÎöCRC16Ð£ÑéºÍ
-		rc_ctrl->crc16 = (VT13_buf[19] | (VT13_buf[20] << 8));
+// 	// ï¿½ï¿½VT13_bufï¿½Ð½ï¿½ï¿½ï¿½CRC16Ð£ï¿½ï¿½ï¿½
+// 		rc_ctrl->crc16 = (VT13_buf[19] | (VT13_buf[20] << 8));
 		
-	// ¶Ô½âÎö³öµÄÍ¨µÀÖµºÍ¹öÂÖÖµ½øÐÐÆ«ÒÆµ÷Õû
-		rc_ctrl->rc.ch[0] -= RC_CH_VALUE_OFFSET;
-		rc_ctrl->rc.ch[1] -= RC_CH_VALUE_OFFSET;
-		rc_ctrl->rc.ch[2] -= RC_CH_VALUE_OFFSET;
-		rc_ctrl->rc.ch[3] -= RC_CH_VALUE_OFFSET;
-		rc_ctrl->rc.wheel -= RC_CH_VALUE_OFFSET;
-	}
+// 	// ï¿½Ô½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½Öµï¿½Í¹ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½Æ«ï¿½Æµï¿½ï¿½ï¿½
+// 		rc_ctrl->rc.ch[0] -= RC_CH_VALUE_OFFSET;
+// 		rc_ctrl->rc.ch[1] -= RC_CH_VALUE_OFFSET;
+// 		rc_ctrl->rc.ch[2] -= RC_CH_VALUE_OFFSET;
+// 		rc_ctrl->rc.ch[3] -= RC_CH_VALUE_OFFSET;
+// 		rc_ctrl->rc.wheel -= RC_CH_VALUE_OFFSET;
+// 	}
    
-}
+// }
 

@@ -16,14 +16,6 @@ typedef struct
 
 
 
-extern UART_Struct UART1_Manage_Object;
-extern UART_Struct UART7_Manage_Object;
-extern UART_Struct UART10_Manage_Object;
-
-extern uint8_t UART1_Tx_Data[];
-extern uint8_t UART7_Tx_Data[];
-extern uint8_t UART10_Tx_Data[];
-
 
 void uart_bsp_init(UART_Struct *uart_obj, UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer_Size, UART_Call_Back Callback_Function);
 

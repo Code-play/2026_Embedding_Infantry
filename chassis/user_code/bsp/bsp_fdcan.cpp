@@ -9,7 +9,6 @@
 **/
 void can_bsp_init(void)
 {
-  WS2812_Ctrl(1,1,1);
 	can_filter_init();
 	HAL_FDCAN_Start(&hfdcan1);                               //开启FDCAN
 	HAL_FDCAN_Start(&hfdcan2);

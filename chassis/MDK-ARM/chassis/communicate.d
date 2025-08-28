@@ -61,11 +61,12 @@ chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_uart_ex
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
-chassis\communicate.o: ../user_code/protocol/Remote_control.h
 chassis\communicate.o: ../user_code/protocol/Can_receive.h
 chassis\communicate.o: ../user_code/bsp/bsp_fdcan.h
 chassis\communicate.o: ../Core/Inc/fdcan.h
 chassis\communicate.o: ../user_code/bsp/ws2812.h
 chassis\communicate.o: ../user_code/componet/include/struct_typedef.h
-chassis\communicate.o: ../user_code/protocol/Referee.h
-chassis\communicate.o: ..\user_code\module\Config.h
+chassis\communicate.o: ../user_code/device/Referee.h
+chassis\communicate.o: ../Core/Inc/usart.h
+chassis\communicate.o: ../user_code/device/DT7.h
+chassis\communicate.o: ../user_code/bsp/bsp_uart.h

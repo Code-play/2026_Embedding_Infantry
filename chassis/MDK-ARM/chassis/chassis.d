@@ -2,7 +2,6 @@ chassis\chassis.o: ..\user_code\module\chassis.cpp
 chassis\chassis.o: ..\user_code\module\chassis.h
 chassis\chassis.o: ../user_code/componet/include/struct_typedef.h
 chassis\chassis.o: ../user_code/algorithm/First_order_filter.h
-chassis\chassis.o: ../user_code/protocol/Remote_control.h
 chassis\chassis.o: ../user_code/device/Motor.h
 chassis\chassis.o: ../user_code/protocol/Can_receive.h
 chassis\chassis.o: ../Core/Inc/main.h
@@ -58,7 +57,6 @@ chassis\chassis.o: ../user_code/bsp/ws2812.h
 chassis\chassis.o: ../user_code/algorithm/Pid.h
 chassis\chassis.o: ../user_code/componet/support/user_lib.h
 chassis\chassis.o: ../user_code/device/Super_cap.h
-chassis\chassis.o: ..\user_code\module\Config.h
 chassis\chassis.o: ..\user_code\module\Communicate.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
@@ -74,8 +72,10 @@ chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/timers.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/semphr.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h
-chassis\chassis.o: ../user_code/protocol/Remote_control.h
-chassis\chassis.o: ../user_code/protocol/Referee.h
+chassis\chassis.o: ../user_code/device/Referee.h
+chassis\chassis.o: ../Core/Inc/usart.h
+chassis\chassis.o: ../user_code/device/DT7.h
+chassis\chassis.o: ../user_code/bsp/bsp_uart.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis.o: ../user_code/componet/include/arm_math.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/core_cm7.h

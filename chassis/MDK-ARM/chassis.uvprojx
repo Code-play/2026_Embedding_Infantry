@@ -800,6 +800,11 @@
               <FileType>8</FileType>
               <FilePath>..\user_code\device\VT13_rc_ctrl.cpp</FilePath>
             </File>
+            <File>
+              <FileName>DT7.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\device\DT7.cpp</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -834,16 +839,6 @@
               <FileName>Can_receive.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>..\user_code\protocol\Can_receive.cpp</FilePath>
-            </File>
-            <File>
-              <FileName>Referee.cpp</FileName>
-              <FileType>8</FileType>
-              <FilePath>..\user_code\protocol\Referee.cpp</FilePath>
-            </File>
-            <File>
-              <FileName>remote_control.cpp</FileName>
-              <FileType>8</FileType>
-              <FilePath>..\user_code\protocol\remote_control.cpp</FilePath>
             </File>
           </Files>
         </Group>

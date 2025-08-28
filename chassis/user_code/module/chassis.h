@@ -3,11 +3,11 @@
 
 #include "struct_typedef.h"
 #include "First_order_filter.h"
-#include "Remote_control.h"
+
 #include "Motor.h"
 #include "Pid.h"
 #include "Super_cap.h"
-#include "Config.h"
+
 
 #define rc_deadband_limit(input, output, dealine)        \
     {                                                    \

@@ -3,12 +3,15 @@
 
 #include "cmsis_os.h"
 #include "main.h"
-#include "Remote_control.h"
 #include "Can_receive.h"
 #include "Referee.h"
-#include "Config.h"
 #include "ws2812.h"
-#include "Uart_receive.h"
+#include "usart.h"
+#include "DT7.h"
+#define UART_REFEREE USART10
+
+#define UART_BOARD UART7
+#define UART_VT13 USART1
 
 class Communicate
 {
@@ -18,8 +21,8 @@ public:
     void run();
 };
 
-
+extern DT7 dt7;
 extern Can_receive can_receive;
 extern Communicate communicate;
-extern Uart_receive uart_receive;
+
 #endif

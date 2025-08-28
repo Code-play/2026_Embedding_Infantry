@@ -64,7 +64,6 @@ void MX_FREERTOS_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
 /* USER CODE END 0 */
 
 /**
@@ -100,7 +99,6 @@ int main(void)
   MX_TIM12_Init();
   MX_SPI1_Init();
   MX_SPI6_Init();
-  MX_SPI2_Init();
   MX_TIM3_Init();
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
@@ -114,8 +112,9 @@ int main(void)
   MX_TIM2_Init();
   MX_OCTOSPI2_Init();
   MX_USB_OTG_HS_PCD_Init();
+  MX_UART5_Init();
   /* USER CODE BEGIN 2 */
-
+  
   /* USER CODE END 2 */
 
   /* Call init function for freertos objects (in freertos.c) */

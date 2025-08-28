@@ -64,7 +64,6 @@ chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex
 chassis\chassis_task.o: ../user_code/module/chassis.h
 chassis\chassis_task.o: ../user_code/componet/include/struct_typedef.h
 chassis\chassis_task.o: ../user_code/algorithm/First_order_filter.h
-chassis\chassis_task.o: ../user_code/protocol/Remote_control.h
 chassis\chassis_task.o: ../user_code/device/Motor.h
 chassis\chassis_task.o: ../user_code/protocol/Can_receive.h
 chassis\chassis_task.o: ../user_code/bsp/bsp_fdcan.h
@@ -73,4 +72,3 @@ chassis\chassis_task.o: ../user_code/bsp/ws2812.h
 chassis\chassis_task.o: ../user_code/algorithm/Pid.h
 chassis\chassis_task.o: ../user_code/componet/support/user_lib.h
 chassis\chassis_task.o: ../user_code/device/Super_cap.h
-chassis\chassis_task.o: ../user_code/module/Config.h

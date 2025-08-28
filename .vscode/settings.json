@@ -1,5 +1,6 @@
 {
     "files.associations": {
-        "test_task.h": "c"
+        "test_task.h": "c",
+        "usart.h": "c"
     }
 }

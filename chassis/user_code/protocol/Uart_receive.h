@@ -5,17 +5,33 @@
 #include "bsp_uart.h"
 #include "struct_typedef.h"
 
-#define UART_REFEREE USART10
-#define UART_REMOTE_CONTROL USART1
-#define UART_BOARD UART7
+
+
+#define VT13_Rx_Data_Size 256
+#define BOARD_Rx_Data_Size 256
+#define DT7_Rx_Data_Size 256
+#define REFEREE_Rx_Data_Size 256
 
 class Uart_receive{
 public:
 
+uint8_t *referee_Rx_Data;
+uint8_t *DT7_Rx_Data;
+uint8_t *VT13_Rx_Data;
+uint8_t *board_Rx_Data;
+
+uint16_t referee_rx_data_Size;
+uint16_t DT7_rx_data_Size;
+uint16_t VT13_rx_data_Size;
+uint16_t board_rx_data_Size;
+
 UART_Struct referee_receive;
-UART_Struct remote_control;
+UART_Struct DT7_receive;
+UART_Struct VT13_receive;
 UART_Struct board_contact;
-void init(UART_Struct *obj,UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer_Size, UART_Call_Back Callback_Function);
+
+void init(void (*Callback_Function)(uint8_t *Buffer));
+
 
 };
 

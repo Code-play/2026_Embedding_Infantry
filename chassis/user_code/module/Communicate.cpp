@@ -1,5 +1,5 @@
 #include "communicate.h"
-#include "main.h"
+
 
 
 Can_receive can_receive;
@@ -102,45 +102,32 @@ void fdcan3_rx_callback(void)
 }
 
 
-#ifdef __cplusplus
-extern "C" {
-
-void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef * huart, uint16_t Size)
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
-
-	if(huart->Instance == UART5)
+	
+	
+	//选择回调函数
+	if (huart->Instance == UART_REFEREE)
 	{
-		 WS2812_Ctrl(1,88,1);
+		// uart_receive.referee_receive.Callback_Function(uart_receive.referee_receive.Rx_Buffer);
+		// HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.referee_receive.Rx_Buffer, uart_receive.referee_receive.Rx_Buffer_Size);
 	}
-}
+	 if (huart->Instance == UART_DT7)
+	 {
+		dt7.unpack();
+		HAL_UARTEx_ReceiveToIdle_DMA(huart, dt7.Rx_Buffer , dt7.Rx_Buffer_Size);
+	 }
+	else if (huart->Instance == UART_BOARD)
+	{
+		// uart_receive.board_contact.Callback_Function(uart_receive.board_contact.Rx_Buffer);
+		// HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.board_contact.Rx_Buffer, uart_receive.board_contact.Rx_Buffer_Size);
+	}
+	else if (huart->Instance == UART_VT13)
+	{
+	// 	uart_receive.VT13_receive.Callback_Function(uart_receive.VT13_receive.Rx_Buffer);
+	// 	HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.remote_control.Rx_Buffer, uart_receive.remote_control.Rx_Buffer_Size);
+		
+	}
+	}
+	
 
-
-}
-#endif
-	// void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
-	// {
-
-
-	// 	//选择回调函数
-	// 	if (huart->Instance == UART_REFEREE)
-	// 	{
-	// 		// uart_receive.referee_receive.Callback_Function(uart_receive.referee_receive.Rx_Buffer);
-	// 		// HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.referee_receive.Rx_Buffer, uart_receive.referee_receive.Rx_Buffer_Size);
-	// 	}
-	// 	else if (huart->Instance == UART_DT7)
-	// 	{
-	// 		dt7.unpack();
-	// 		HAL_UARTEx_ReceiveToIdle_DMA(huart, dt7.Rx_Buffer , dt7.Rx_Buffer_Size);
-	// 	}
-	// 	else if (huart->Instance == UART_BOARD)
-	// 	{
-	// 		// uart_receive.board_contact.Callback_Function(uart_receive.board_contact.Rx_Buffer);
-	// 		// HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.board_contact.Rx_Buffer, uart_receive.board_contact.Rx_Buffer_Size);
-	// 	}
-	// 	else if (huart->Instance == UART_VT13)
-	// 	{
-	// 	// 	uart_receive.VT13_receive.Callback_Function(uart_receive.VT13_receive.Rx_Buffer);
-	// 	// 	HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.remote_control.Rx_Buffer, uart_receive.remote_control.Rx_Buffer_Size);
-			
-	// 	}
-	// }

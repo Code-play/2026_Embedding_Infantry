@@ -6,7 +6,6 @@
 #include "Can_receive.h"
 #include "Referee.h"
 #include "ws2812.h"
-#include "usart.h"
 #include "DT7.h"
 #define UART_REFEREE USART10
 

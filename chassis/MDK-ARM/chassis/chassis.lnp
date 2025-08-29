@@ -62,6 +62,7 @@
 "chassis\ws2812.o"
 "chassis\bsp_buzzer.o"
 "chassis\bsp_fdcan.o"
+"chassis\bsp_uart.o"
 "chassis\motor.o"
 "chassis\super_cap.o"
 "chassis\vt13_rc_ctrl.o"

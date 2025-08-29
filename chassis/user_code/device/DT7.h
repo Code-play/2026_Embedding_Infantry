@@ -25,7 +25,7 @@
 #include "ws2812.h"
 
 #define UART_DT7 UART5
-#define DT7_RX_BUFFER_SIZE 64
+#define DT7_RX_BUFFER_SIZE 18
 #define DT7_UART (&huart5)
 //遥控器出错数据上限
 #define RC_CHANNAL_ERROR_VALUE 700

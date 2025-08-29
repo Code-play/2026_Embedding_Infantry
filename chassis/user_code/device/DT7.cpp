@@ -3,12 +3,17 @@
 
 uint8_t DT7_Rx_Buffer[DT7_RX_BUFFER_SIZE];
 
-
+int o=0;
 void DT7::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
 {
     this->Rx_Buffer = Rx_buf;
     this->Rx_Buffer_Size = Rx_buf_size;
-    HAL_UARTEx_ReceiveToIdle_DMA(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
+    // HAL_UARTEx_ReceiveToIdle_DMA(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
+    HAL_UART_DMAStop(&huart5);
+    if (HAL_UARTEx_ReceiveToIdle_DMA(&huart5, this->Rx_Buffer, this->Rx_Buffer_Size) != HAL_OK)
+    {
+        o=1;
+    }
 }
 
 

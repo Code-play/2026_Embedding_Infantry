@@ -73,9 +73,9 @@ chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/semphr.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h
 chassis\chassis.o: ../user_code/device/Referee.h
-chassis\chassis.o: ../Core/Inc/usart.h
 chassis\chassis.o: ../user_code/device/DT7.h
 chassis\chassis.o: ../user_code/bsp/bsp_uart.h
+chassis\chassis.o: ../Core/Inc/usart.h
 chassis\chassis.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis.o: ../user_code/componet/include/arm_math.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/core_cm7.h

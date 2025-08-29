@@ -69,6 +69,6 @@ chassis\communicate_task.o: ../Core/Inc/fdcan.h
 chassis\communicate_task.o: ../user_code/bsp/ws2812.h
 chassis\communicate_task.o: ../user_code/componet/include/struct_typedef.h
 chassis\communicate_task.o: ../user_code/device/Referee.h
-chassis\communicate_task.o: ../Core/Inc/usart.h
 chassis\communicate_task.o: ../user_code/device/DT7.h
 chassis\communicate_task.o: ../user_code/bsp/bsp_uart.h
+chassis\communicate_task.o: ../Core/Inc/usart.h

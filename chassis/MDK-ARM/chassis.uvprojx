@@ -780,6 +780,11 @@
               <FileType>8</FileType>
               <FilePath>..\user_code\bsp\bsp_fdcan.cpp</FilePath>
             </File>
+            <File>
+              <FileName>bsp_uart.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\bsp\bsp_uart.cpp</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

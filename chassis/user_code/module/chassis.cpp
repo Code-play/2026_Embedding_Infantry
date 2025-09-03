@@ -1,8 +1,5 @@
 #include "chassis.h"
-#include "Communicate.h"
-#include "cmsis_os.h"
-#include "arm_math.h"
-#include "user_lib.h"
+
 
 
 //底盘模块 对象
@@ -41,9 +38,9 @@ uint16_t  CHASSIS_CANID[4]={CAN_MOTIVE_FR_MOTOR_ID,CAN_MOTIVE_FL_MOTOR_ID,CAN_MO
  */
 void Chassis::init()
 {
-    // //获取遥控器指针
-    // chassis_RC = remote_control.get_remote_control_point();
-    // last_chassis_RC = remote_control.get_last_remote_control_point();
+    
+    chassis_RC = dt7.get_remote_control_point();
+    last_chassis_RC = dt7.get_last_remote_control_point();
 
     chassis_last_key_v = 0;
     
@@ -87,7 +84,21 @@ void Chassis::init()
  */
 void Chassis::set_mode()
 {
-    chassis_behaviour_mode_set();
+    last_chassis_behaviour_mode = chassis_behaviour_mode;
+
+    //遥控器设置模式
+    if (switch_is_up(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆上 底盘行为 跟随云台
+    {
+        chassis_behaviour_mode = CHASSIS_TOP;
+    }
+    else if (switch_is_mid(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆中 底盘行为 自主运动
+    {
+        chassis_behaviour_mode = CHASSIS_FREE;
+    }
+    else if (switch_is_down(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆下 底盘行为 无力
+    {
+        chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
+    }
 }
 
 /**
@@ -97,10 +108,6 @@ void Chassis::set_mode()
  */
 void Chassis::feedback_update()
 {
-    //记录上一次遥控器值
-    // last_chassis_RC->key.v = chassis_RC->key.v;
-    //chassis_last_key_v = chassis_RC->key.v;
-
     //更新电机数据
     for (uint8_t i = 0; i < 4; ++i)
     {
@@ -108,7 +115,6 @@ void Chassis::feedback_update()
     }
 
     //更新底盘x, y, z速度值,右手坐标系
-
 
     //TODO,理论解释
     x.speed = (-chassis_motive_motor[0]->speed + chassis_motive_motor[1]->speed + chassis_motive_motor[2]->speed - chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
@@ -221,36 +227,12 @@ void Chassis::output()
         }
     }
 
-    // can_receive.can_cmd_dji_motor(chassis_motive_motor[0]->current_give, chassis_motive_motor[1]->current_give,
-    //                             chassis_motive_motor[2]->current_give, chassis_motive_motor[3]->current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
-        can_receive.can_cmd_dji_motor(1000, 1000,
-                                1000, 1000,CAN_CHASSIS_MOTIVE_ALL_ID);
-}
-
-/**
- * @brief          通过逻辑判断，赋值"chassis_behaviour_mode"成哪种模式
- * @param[in]
- * @retval         none
- */
-void Chassis::chassis_behaviour_mode_set()
-{
-    last_chassis_behaviour_mode = chassis_behaviour_mode;
-
-    // //遥控器设置模式
-    // if (switch_is_up(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆上 底盘行为 跟随云台
-    // {
-    //     chassis_behaviour_mode = CHASSIS_TOP;
-    // }
-    // else if (switch_is_mid(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆中 底盘行为 自主运动
-    // {
-    //     chassis_behaviour_mode = CHASSIS_FREE;
-    // }
-    // else if (switch_is_down(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆下 底盘行为 无力
-    // {
-    //     chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
-    // }
+     can_receive.can_cmd_dji_motor(chassis_motive_motor[0]->current_give, chassis_motive_motor[1]->current_give,
+                                 chassis_motive_motor[2]->current_give, chassis_motive_motor[3]->current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
 
 }
+
+
 
 /**
  * @brief          设置控制量.根据不同底盘控制模式，三个参数会控制不同运动.在这个函数里面，会调用不同的控制函数.
@@ -281,7 +263,6 @@ void Chassis::chassis_behaviour_control_set(fp32 *vx_set, fp32 *vy_set, fp32 *an
         chassis_free_control(vx_set, vy_set, angle_set);
     }
 
-    //last_chassis_RC->key.v = chassis_RC->key.v;
 }
 
 /**
@@ -318,13 +299,13 @@ uint8_t top_wz_ctrl_i = 0;
  */
 void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
 {
-    // if (vx_set == NULL || vy_set == NULL || angle_set == NULL)
-    // {
-    //     return;
-    // }
+    if (vx_set == NULL || vy_set == NULL || angle_set == NULL)
+    {
+        return;
+    }
 
-    // //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
-    // chassis_rc_to_control_vector(vx_set, vy_set);
+    //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
+    chassis_rc_to_control_vector(vx_set, vy_set);
 
     // /**************************小陀螺控制输入********************************/
     // //单击F开启和关闭小陀螺
@@ -373,7 +354,6 @@ void Chassis::chassis_free_control(fp32 *vx_set, fp32 *vy_set, fp32 *wz_set)
     }
 
     chassis_rc_to_control_vector(vx_set, vy_set);
-    // *wz_set = -CHASSIS_WZ_RC_SEN * chassis_RC->rc.ch[CHASSIS_WZ_CHANNEL];
 }
 
 
@@ -387,19 +367,19 @@ void Chassis::chassis_free_control(fp32 *vx_set, fp32 *vy_set, fp32 *wz_set)
  */
 void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
 {
-    // if (vx_set == NULL || vy_set == NULL)
-    // {
-    //     return;
-    // }
+    if (vx_set == NULL || vy_set == NULL)
+    {
+        return;
+    }
 
-    // int16_t vx_channel, vy_channel;
-    // fp32 vx_set_channel, vy_set_channel;
-    // //死区限制，因为遥控器可能存在差异 摇杆在中间，其值不为0
-    // rc_deadband_limit(chassis_RC->rc.ch[CHASSIS_X_CHANNEL], vx_channel, CHASSIS_RC_DEADLINE);
-    // rc_deadband_limit(chassis_RC->rc.ch[CHASSIS_Y_CHANNEL], vy_channel, CHASSIS_RC_DEADLINE);
+    int16_t vx_channel, vy_channel;
+    fp32 vx_set_channel, vy_set_channel;
+    //死区限制，因为遥控器可能存在差异 摇杆在中间，其值不为0
+    rc_deadband_limit(chassis_RC->rc.ch[CHASSIS_X_CHANNEL], vx_channel, CHASSIS_RC_DEADLINE);
+    rc_deadband_limit(chassis_RC->rc.ch[CHASSIS_Y_CHANNEL], vy_channel, CHASSIS_RC_DEADLINE);
 
-    // vx_set_channel = vx_channel * CHASSIS_VX_RC_SEN;
-    // vy_set_channel = vy_channel * -CHASSIS_VY_RC_SEN;
+    vx_set_channel = vx_channel * CHASSIS_VX_RC_SEN;
+    vy_set_channel = vy_channel * -CHASSIS_VY_RC_SEN;
 
     // //键盘控制
     // if (KEY_CHASSIS_FRONT)
@@ -420,9 +400,9 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
     //     vy_set_channel = y.min_speed;
     // }
 
-    // //一阶低通滤波代替斜波作为底盘速度输入
-    // chassis_cmd_slow_set_vx.first_order_filter_cali(vx_set_channel);
-    // chassis_cmd_slow_set_vy.first_order_filter_cali(vy_set_channel);
+    //一阶低通滤波代替斜波作为底盘速度输入
+    chassis_cmd_slow_set_vx.first_order_filter_cali(vx_set_channel);
+    chassis_cmd_slow_set_vy.first_order_filter_cali(vy_set_channel);
 
     // //停止信号，不需要缓慢加速，直接减速到零
     // if (vx_set_channel < CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN && vx_set_channel > -CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN)
@@ -435,8 +415,8 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
     //     chassis_cmd_slow_set_vy.out = 0.0f;
     // }
 
-    // *vx_set = chassis_cmd_slow_set_vx.out;
-    // *vy_set = chassis_cmd_slow_set_vy.out;
+    *vx_set = chassis_cmd_slow_set_vx.out;
+    *vy_set = chassis_cmd_slow_set_vy.out;
 }
 
 /**
@@ -449,14 +429,6 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
  */
 void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
 {
-
-    // normal
-    //旋转的时候， 由于云台靠前，所以是前面两轮 0 ，1 旋转的速度变慢， 后面两轮 2,3 旋转的速度变快
-    //  wheel_speed[0] = -x.speed_set - y.speed_set + (CHASSIS_WZ_SET_SCALE - 1.0f) * MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    //  wheel_speed[1] = x.speed_set - y.speed_set + (CHASSIS_WZ_SET_SCALE - 1.0f) * MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    //  wheel_speed[2] = x.speed_set + y.speed_set + (-CHASSIS_WZ_SET_SCALE - 1.0f) * MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    //  wheel_speed[3] = -x.speed_set + y.speed_set + (-CHASSIS_WZ_SET_SCALE - 1.0f) * MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-
     wheel_speed[0] = -x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
     wheel_speed[1] = x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
     wheel_speed[2] = x.speed_set + y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;

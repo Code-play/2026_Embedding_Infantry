@@ -4,14 +4,14 @@
 
 Can_receive can_receive;
 DT7 dt7;
-
+Board board;
 Communicate communicate;
 
 
 void Communicate::init(){
     can_receive.init();
 	dt7.init(DT7_UART,DT7_Rx_Buffer,DT7_RX_BUFFER_SIZE);
- 
+    board.init(BOARD_UART, Board_Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
 }
 
 void Communicate::run(){
@@ -119,8 +119,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	 }
 	else if (huart->Instance == UART_BOARD)
 	{
-		// uart_receive.board_contact.Callback_Function(uart_receive.board_contact.Rx_Buffer);
-		// HAL_UARTEx_ReceiveToIdle_IT(huart, uart_receive.board_contact.Rx_Buffer, uart_receive.board_contact.Rx_Buffer_Size);
+		board.unpack();
+		HAL_UARTEx_ReceiveToIdle_IT(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
 	}
 	else if (huart->Instance == UART_VT13)
 	{

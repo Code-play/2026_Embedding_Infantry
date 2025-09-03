@@ -3,10 +3,15 @@
 
 #include "struct_typedef.h"
 #include "First_order_filter.h"
-
+#include "DT7.h"
 #include "Motor.h"
 #include "Pid.h"
 #include "Super_cap.h"
+#include "communicate.h"
+#include "cmsis_os.h"
+#include "arm_math.h"
+#include "user_lib.h"
+
 
 
 #define rc_deadband_limit(input, output, dealine)        \
@@ -147,8 +152,8 @@ struct speed_t
 class Chassis {
 public:
 
-    // const RC_ctrl_t *chassis_RC; //底盘使用的遥控器指针
-    // RC_ctrl_t *last_chassis_RC; //底盘使用的遥控器指针
+    const RC_Ctrl *chassis_RC; //底盘使用的遥控器指针
+    RC_Ctrl *last_chassis_RC; //底盘使用的遥控器指针
 
     uint16_t chassis_last_key_v;  //遥控器上次按键
 

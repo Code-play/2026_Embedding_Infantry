@@ -3,25 +3,9 @@
 #include "usart.h"
 
 
-typedef void (*UART_Call_Back)(uint8_t *Buffer);
-
-
-typedef struct 
-{
-    UART_HandleTypeDef *UART_Handler;
-    uint8_t *Rx_Buffer;
-    uint16_t Rx_Buffer_Size;
-    UART_Call_Back Callback_Function;
-}UART_Struct;
-
-
-
-
-void uart_bsp_init(UART_Struct *uart_obj, UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer_Size, UART_Call_Back Callback_Function);
-
 uint8_t UART_Send_Data(UART_HandleTypeDef *huart, uint8_t *Data, uint16_t Length);
+void UART_Init(UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer_Size);
 
-void TIM_UART_PeriodElapsedCallback();
 
 #endif
 

@@ -7,6 +7,8 @@
 #include "Referee.h"
 #include "ws2812.h"
 #include "DT7.h"
+#include "Board.h"
+
 #define UART_REFEREE USART10
 
 #define UART_BOARD UART7
@@ -23,5 +25,5 @@ public:
 extern DT7 dt7;
 extern Can_receive can_receive;
 extern Communicate communicate;
-
+extern Board board;
 #endif

@@ -2,8 +2,8 @@ chassis\communicate.o: ..\user_code\module\Communicate.cpp
 chassis\communicate.o: ..\user_code\module\communicate.h
 chassis\communicate.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\communicate.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\communicate.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\communicate.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\communicate.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
+chassis\communicate.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
 chassis\communicate.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\communicate.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\communicate.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
@@ -31,7 +31,7 @@ chassis\communicate.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\communicate.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\communicate.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\math.h
+chassis\communicate.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\communicate.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h
@@ -70,3 +70,4 @@ chassis\communicate.o: ../user_code/device/Referee.h
 chassis\communicate.o: ../user_code/device/DT7.h
 chassis\communicate.o: ../user_code/bsp/bsp_uart.h
 chassis\communicate.o: ../Core/Inc/usart.h
+chassis\communicate.o: ../user_code/device/Board.h

@@ -28,6 +28,7 @@
 #include "usart.h"
 #include "usb_otg.h"
 #include "gpio.h"
+#include "imu.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -114,6 +115,8 @@ int main(void)
   MX_OCTOSPI2_Init();
   MX_USB_OTG_HS_PCD_Init();
   MX_UART5_Init();
+  
+  imu_init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */

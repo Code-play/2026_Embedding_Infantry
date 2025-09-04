@@ -31,7 +31,7 @@ void can_filter_init(void)
     
     fdcan_filter.IdType = FDCAN_STANDARD_ID;                       //标准ID
     fdcan_filter.FilterIndex = 0;                                  //滤波器索引                   
-    fdcan_filter.FilterType = FDCAN_FILTER_RANGE;                 
+    fdcan_filter.FilterType = FDCAN_FILTER_RANGE;                  //允许接收双ID                 
     fdcan_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;           //过滤器0关联到FIFO0  
     fdcan_filter.FilterID1 = 0x000;
     fdcan_filter.FilterID2 = 0x7FF;                                

@@ -2,8 +2,8 @@ chassis\test_task.o: ..\user_code\application\test_task.cpp
 chassis\test_task.o: ..\user_code\application\test_task.h
 chassis\test_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\test_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\test_task.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\test_task.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\test_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
+chassis\test_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
 chassis\test_task.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\test_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\test_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
@@ -31,7 +31,7 @@ chassis\test_task.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\test_task.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\test_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\test_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\test_task.o: D:\keil_mdk\ARM\ARMCC\Bin\..\include\math.h
+chassis\test_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
 chassis\test_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\test_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\test_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h

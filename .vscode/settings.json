@@ -1,6 +1,7 @@
 {
     "files.associations": {
         "test_task.h": "c",
-        "usart.h": "c"
+        "usart.h": "c",
+        "gpio.h": "c"
     }
 }

@@ -16,6 +16,7 @@ typedef struct
     fp32 Kp;
     fp32 Ki;
     fp32 Kd;
+    fp32 kf;
 
     fp32 max_iout; //最大积分输出
     fp32 max_out;  //最大输出
@@ -23,6 +24,7 @@ typedef struct
 
     fp32 *set;
     fp32 *ref;
+    fp32 ref_last; //上次的反馈值
     fp32 error;
     fp32 last_error;
 
@@ -32,6 +34,7 @@ typedef struct
     fp32 Pout;
     fp32 Iout;
     fp32 Dout;
+    fp32 Fout;
 } pid_data_t;
 
 

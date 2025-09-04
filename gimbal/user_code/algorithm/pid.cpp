@@ -1,3 +1,4 @@
+
 #include "Pid.h"
 
 #include "user_lib.h"
@@ -27,9 +28,11 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
     c=pid_parm[0];
     data.Ki = pid_parm[1];
     data.Kd = pid_parm[2];
-    data.max_iout = pid_parm[3];
-    data.max_out = pid_parm[4];
-
+    data.kf = pid_parm[3];
+    data.max_iout = pid_parm[4];
+    data.max_out = pid_parm[5];
+    
+    data.ref_last = *ref_;
     data.set = set_;
     data.ref = ref_;
     data.error = *set_ - *ref_;
@@ -63,10 +66,12 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
      data.Pout = data.Kp * data.error;
      data.Iout += data.Ki * data.error;
      data.Dout = data.Kd * (data.error_delta);
-
+    data.Fout = data.kf * (*data.ref - data.ref_last);
+     
      LimitMax(data.Iout, data.max_iout);
-
-     data.out = data.Pout + data.Iout + data.Dout;
+     
+    data.ref_last = *data.ref;
+     data.out = data.Pout + data.Iout + data.Dout + data.Fout;
      LimitMax(data.out, data.max_out);
 
      return data.out;
@@ -88,6 +93,7 @@ void Pid::pid_clear()
     data.Pout = 0;
     data.Iout = 0;
     data.Dout = 0;
+    data.Fout = 0;
 }
 
 void Pid::Clear()
@@ -96,7 +102,5 @@ void Pid::Clear()
     data.Iout = 0;
     data.Dout = 0;
     data.out = 0;
-    
+    data.Fout = 0;
 }
-
-

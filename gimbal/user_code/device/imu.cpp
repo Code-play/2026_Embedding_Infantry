@@ -1,71 +1,55 @@
 #include "imu.h"
-#include <cstring>
-#include "fdcan.h" 
-#include "gpio.h"// 包含 gpio.h 以获取 GPIO_5V_PowerOn 的声明
 
-extern FDCAN_HandleTypeDef hfdcan3; // 外部CAN句柄
+//类成员函数实现 
 
+//目前按照 IMU模块运行逻辑 排版 --创建实例--初始化--更新--中断处理--获取数据
 
 
-//  C++驱动类的完整实现
-class ImuDriver
-{
-public:
-    ImuDriver(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id);
-    void init();
-    void update();
-    void process_message(const FDCAN_RxHeaderTypeDef& rx_header, const uint8_t* rx_data);
-    const imu_data_t& get_data() const;
-
-private:
-
-    static float uint_to_float(int x_int, float x_min, float x_max, int bits);    //浮点数转换
-    void request_data(uint8_t reg);                                               // 请求数据
-    void update_accel(const uint8_t* pData);                                      // 更新加速度
-    void update_gyro(const uint8_t* pData);                                       // 更新陀螺仪
-    void update_euler(const uint8_t* pData);                                      // 更新欧拉角           
-    void update_quaternion(const uint8_t* pData);                                 // 更新四元数
-    
-   
-    FDCAN_HandleTypeDef* const hfdcan_;   // FDCAN句柄指针
-    const uint16_t imu_can_id_;           // IMU的CAN ID
-    imu_data_t imu_data_{};               // 存储IMU数据的结构体
-    uint32_t last_request_tick_ = 0;      // 用于轮询请求的时间戳
-    uint8_t request_sequence_ = 0;        // 用于轮询不同数据的序列号
-};
-
-// --- C++驱动类的函数实现 ---
+// 构造函数体，目前所有成员都在声明时初始化
 ImuDriver::ImuDriver(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id)
-    : hfdcan_(hfdcan), imu_can_id_(imu_can_id) {}
+    : hfdcan_(hfdcan), imu_can_id_(imu_can_id){}
 
+// IMU模块初始化
 void ImuDriver::init()
 {
-    GPIO_5V_PowerOn(); // 在这里完成硬件上电
-}
+    //配置CAN过滤器，只接收来自本IMU ID的消息
+    FDCAN_FilterTypeDef filter_config;
+    filter_config.IdType = FDCAN_STANDARD_ID;
+    filter_config.FilterIndex = 0; // 选择一个过滤器索引 
+    filter_config.FilterType = FDCAN_FILTER_MASK;
+    filter_config.FilterConfig = FDCAN_FILTER_TO_RX_FIFO0; // 将通过的消息存入FIFO0
+    filter_config.FilterID1 = imu_can_id_; // 设置要匹配的ID
+    filter_config.FilterID2 = 0x7FF; // 掩码0x7FF表示ID必须完全匹配
 
-void ImuDriver::update()
-{   
-    // 使用HAL_GetTick()作为时间基准，实现1ms间隔的轮询调度
-    uint32_t current_tick = HAL_GetTick();
-    if (current_tick != last_request_tick_)
-    {   
-         // 依次请求加速度、陀螺仪、欧拉角、四元数
-        // 序列号范围 1-4
-        last_request_tick_ = current_tick;
-        request_sequence_ = (request_sequence_ % 4) + 1;
-        request_data(request_sequence_);
+    if (HAL_FDCAN_ConfigFilter(hfdcan_, &filter_config) != HAL_OK)
+    {
+        Error_Handler(); // 如果配置失败，进入错误处理
+    }
+
+    //激活接收FIFO0新消息通知
+    if (HAL_FDCAN_ActivateNotification(hfdcan_, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    //启动FDCAN外设
+    if (HAL_FDCAN_Start(hfdcan_) != HAL_OK)
+    {
+        Error_Handler();
     }
 }
 
+
+//分发消息 写在全局CAN回调函数中
 void ImuDriver::process_message(const FDCAN_RxHeaderTypeDef& rx_header, const uint8_t* rx_data)
-{   // 检查CAN ID是否为本IMU的ID，以及数据长度是否正确
-    // 假设IMU回复的ID就是它自身的CAN ID
+{
+    // 检查CAN ID是否为本IMU的ID，以及数据长度是否正确
     if (rx_header.Identifier == imu_can_id_ && rx_header.DataLength == FDCAN_DLC_BYTES_8)
-    {    
+    {
         // 根据数据帧的第一个字节判断数据类型
         switch (rx_data[0]) {
             case 1: update_accel(rx_data);      break;
-            case 2: update_gyro(rx_data);       break;
+            case 2: update_gyro(rx_data);       break;  
             case 3: update_euler(rx_data);      break;
             case 4: update_quaternion(rx_data); break;
             default: break;
@@ -73,15 +57,7 @@ void ImuDriver::process_message(const FDCAN_RxHeaderTypeDef& rx_header, const ui
     }
 }
 
-const imu_data_t& ImuDriver::get_data() const { return imu_data_; }
-
-float ImuDriver::uint_to_float(int x_int, float x_min, float x_max, int bits)
-{
-    float span = x_max - x_min;
-    float offset = x_min;
-    return static_cast<float>(x_int) * span / static_cast<float>((1 << bits) - 1) + offset;
-}
-
+//向IMU发送数据请求 获取IMU测量值对应寄存器地址
 void ImuDriver::request_data(uint8_t reg)
 {
     FDCAN_TxHeaderTypeDef tx_header;
@@ -100,49 +76,60 @@ void ImuDriver::request_data(uint8_t reg)
     tx_header.BitRateSwitch = FDCAN_BRS_OFF;
     tx_header.FDFormat = FDCAN_CLASSIC_CAN;
     tx_header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
-    tx_header.MessageMarker = 0;
+    tx_header.MessageMarker = 0x00;
 
     // 发送前检查TX FIFO是否有空闲空间
-    if (HAL_FDCAN_GetTxFifoFreeLevel(hfdcan_) > 0)
+    if (HAL_FDCAN_GetTxFifoFreeLevel(hfdcan_) > 2)
     {
         HAL_FDCAN_AddMessageToTxFifoQ(hfdcan_, &tx_header, cmd);
     }
 }
 
+//将CAN总线接收的无符号整数转换为对应的浮点数
+float ImuDriver::uint_to_float(int x_int, float x_min, float x_max, int bits)
+{
+    float span = x_max - x_min;
+    float offset = x_min;
+    return static_cast<float>(x_int) * span / static_cast<float>((1 << bits) - 1) + offset;
+}
+
+//加速度数据解包
 void ImuDriver::update_accel(const uint8_t* pData)
 {
     int16_t raw_data[3];
-    // 从pData[2]开始拷贝6个字节到raw_data数组
-    std::memcpy(raw_data, &pData[2], sizeof(raw_data));
+    // 使用memcpy保证内存对齐安全
+    memcpy(raw_data, &pData[2], sizeof(raw_data));
 
     imu_data_.accel_x = uint_to_float(raw_data[0], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
     imu_data_.accel_y = uint_to_float(raw_data[1], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
     imu_data_.accel_z = uint_to_float(raw_data[2], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
 }
 
+//角速度数据解包
 void ImuDriver::update_gyro(const uint8_t* pData)
 {
     int16_t raw_data[3];
-    std::memcpy(raw_data, &pData[2], sizeof(raw_data));
-    
+    memcpy(raw_data, &pData[2], sizeof(raw_data));
+
     imu_data_.gyro_x = uint_to_float(raw_data[0], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
     imu_data_.gyro_y = uint_to_float(raw_data[1], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
     imu_data_.gyro_z = uint_to_float(raw_data[2], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
 }
 
+//欧拉角数据解包
 void ImuDriver::update_euler(const uint8_t* pData)
 {
     int16_t raw_data[3];
-    std::memcpy(raw_data, &pData[2], sizeof(raw_data));
+    memcpy(raw_data, &pData[2], sizeof(raw_data));
 
     imu_data_.pitch = uint_to_float(raw_data[0], PITCH_CAN_MIN, PITCH_CAN_MAX, 16);
     imu_data_.yaw   = uint_to_float(raw_data[1], YAW_CAN_MIN, YAW_CAN_MAX, 16);
     imu_data_.roll  = uint_to_float(raw_data[2], ROLL_CAN_MIN, ROLL_CAN_MAX, 16);
 }
 
+//四元数数据解包
 void ImuDriver::update_quaternion(const uint8_t* pData)
 {
-    
     int w = (pData[1] << 6) | ((pData[2] & 0xF8) >> 2);
     int x = ((pData[2] & 0x03) << 12) | (pData[3] << 4) | ((pData[4] & 0xF0) >> 4);
     int y = ((pData[4] & 0x0F) << 10) | (pData[5] << 2) | ((pData[6] & 0xC0) >> 6);
@@ -154,36 +141,23 @@ void ImuDriver::update_quaternion(const uint8_t* pData)
     imu_data_.q_z = uint_to_float(z, QUATERNION_MIN, QUATERNION_MAX, 14);
 }
 
-// =================================================================
-//          创建静态的IMU模块实例
-// =================================================================
-
-static ImuDriver imu_instance(&hfdcan3, 0x01); // 假设ID为0x01 后续补充增加
-
-
-// =================================================================
-//          实现暴露给外部的C接口函数
-// =================================================================
-void imu_init(void)
+//更新函数，用于轮询发送数据请求
+void ImuDriver::update()
 {
-    imu_instance.init();
-}
-
-void imu_update(void)
-{
-    imu_instance.update();
-}
-
-const imu_data_t* get_imu_data(void)
-{
-    return &imu_instance.get_data();
-}
-
-void imu_message_process(const FDCAN_RxHeaderTypeDef* rx_header, const uint8_t* rx_data)
-{
-    // C++的引用不能直接暴露给C，这里进行转换
-    if (rx_header && rx_data) {
-        imu_instance.process_message(*rx_header, rx_data);
+    // 使用HAL_GetTick()作为时间基准，实现1ms间隔的轮询调度
+    uint32_t current_tick = HAL_GetTick();
+    if (current_tick != last_request_tick_)
+    {
+    // 依次请求加速度、陀螺仪、欧拉角、四元数 (序列号1-4)
+        last_request_tick_ = current_tick;
+        request_sequence_ = (request_sequence_ % 4) + 1;
+        request_data(request_sequence_);
     }
+}
+
+//获取IMU数据  指向IMU数据结构体的只读引用
+const imu_data_t& ImuDriver::get_data() const
+{
+    return imu_data_;
 }
 

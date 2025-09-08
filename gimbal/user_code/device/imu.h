@@ -4,7 +4,8 @@
 #include <cstdint>
 #include "main.h"
 #include "fdcan.h"
-#include <cstring>     // 用于 memcpy
+#include <cstring> // 用于 memcpy
+#include <string.h>
 
 //宏定义 
 
@@ -36,7 +37,7 @@ struct imu_data_t
 
 
 //类定义 
-class ImuDriver
+class Imu
 {
 public:
     /**
@@ -44,7 +45,7 @@ public:
      * @param hfdcan 指向IMU所连接的FDCAN总线句柄的指针
      * @param imu_can_id IMU模块的CAN ID
      */
-    ImuDriver(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id);
+    Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id);
 
     //任务流程函数
     

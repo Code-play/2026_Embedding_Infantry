@@ -116,7 +116,7 @@ int main(void)
   MX_USB_OTG_HS_PCD_Init();
   MX_UART5_Init();
   
-  imu_init();
+  Imu_init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */

@@ -79,3 +79,4 @@ void DJI_Motor::update()
     this->speed = motor_measure->speed_rpm * DJI_RPM_TO_RAD;
     this->encode_angle = ecd_to_angle(motor_measure->ecd);
 }
+ 

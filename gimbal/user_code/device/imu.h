@@ -43,9 +43,9 @@ public:
     /**
      * @brief 构造函数
      * @param hfdcan 指向IMU所连接的FDCAN总线句柄的指针
-     * @param imu_can_id IMU模块的CAN ID
+     * @param imu_master_id IMU模块的CAN ID
      */
-    Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id);
+    Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id, uint16_t imu_master_id);
 
     //任务流程函数
     
@@ -79,6 +79,7 @@ private:
     // 类成员变量 
     FDCAN_HandleTypeDef* const hfdcan_;   // FDCAN句柄指针
     const uint16_t imu_can_id_;           // IMU的CAN ID
+    const uint16_t imu_master_id_;         // IMU模块的MASTER ID
     imu_data_t imu_data_{};               // 存储IMU数据的结构体
     uint32_t last_request_tick_ = 0;      // 用于轮询请求的时间戳
     uint8_t request_sequence_ = 0;        // 用于轮询不同数据的序列号

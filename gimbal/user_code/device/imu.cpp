@@ -1,13 +1,16 @@
 #include "imu.h"
 
-//类成员函数实现 
+
 
 //目前按照 IMU模块运行逻辑 排版 --创建实例--初始化--更新--中断处理--获取数据
+//谨记IMU模块的输出配置以及ID配置需要在上位机软件进行确认与写入
+//目前上位机已经配置：CAN_ID:0X01 MASTER_ID:0X11
+//即在创建对象的时候传入0X01 0X11
 
-
+//类成员函数实现 
 // 构造函数体，目前所有成员都在声明时初始化
-Imu::Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id)
-    : hfdcan_(hfdcan), imu_can_id_(imu_can_id){}
+Imu::Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id, uint16_t imu_master_id)
+    : hfdcan_(hfdcan), imu_can_id_(imu_can_id), imu_master_id_(imu_master_id){}
 
 // IMU模块初始化
 // void Imu::init()
@@ -44,11 +47,12 @@ Imu::Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id)
 //分发消息 写在全局CAN回调函数中
 void Imu::process_message(const FDCAN_RxHeaderTypeDef& rx_header, const uint8_t* rx_data)
 {
-    // 检查CAN ID是否为本IMU的ID，以及数据长度是否正确
-    if (rx_header.Identifier == imu_can_id_ && rx_header.DataLength == FDCAN_DLC_BYTES_8)
+    // 检查IMU模块的master id 是否同上位机设置，以及数据长度是否正确
+    if (rx_header.Identifier == imu_master_id_ && rx_header.DataLength == FDCAN_DLC_BYTES_8)
     {
         // 根据数据帧的第一个字节判断数据类型
-        switch (rx_data[0]) {
+        switch (rx_data[0]) 
+        {
             case 1: update_accel(rx_data);      break;
             case 2: update_gyro(rx_data);       break;  
             case 3: update_euler(rx_data);      break;
@@ -62,6 +66,7 @@ void Imu::process_message(const FDCAN_RxHeaderTypeDef& rx_header, const uint8_t*
 void Imu::request_data(uint8_t reg)
 {
     FDCAN_TxHeaderTypeDef tx_header;
+
     uint8_t cmd[4] = {
         (uint8_t)(imu_can_id_ & 0xFF), // CAN ID 低字节
         (uint8_t)(imu_can_id_ >> 8),   // CAN ID 高字节

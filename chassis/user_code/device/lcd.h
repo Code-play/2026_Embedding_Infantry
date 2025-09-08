@@ -1,33 +1,56 @@
 #ifndef __LCD_H
 #define __LCD_H
 
-
 #include "main.h"
 #include "spi.h"
+#include "lcdfont.h"
 
+// 屏幕方向定义
+typedef enum {
+    LCD_PORTRAIT = 0,           // 竖屏
+    LCD_PORTRAIT_REVERSE = 1,   // 竖屏反转
+    LCD_LANDSCAPE = 2,          // 横屏
+    LCD_LANDSCAPE_REVERSE = 3   // 横屏反转
+} LCDOrientation;
 
-#define USE_ANALOG_SPI 0	// 可选的软件SPI或者硬件SPI		0: 硬件SPI  1: 软件SPI
-#define USE_HORIZONTAL 2  // 设置横屏或者竖屏显示 0或1为竖屏 2或3为横屏
+// 字体大小定义
+typedef enum {
+    FONT_12 = 12,
+    FONT_16 = 16,
+    FONT_24 = 24,
+    FONT_32 = 32
+} FontSize;
 
-#if USE_HORIZONTAL==0||USE_HORIZONTAL==1
-#define LCD_W 240
-#define LCD_H 280
+// 颜色定义
+#define WHITE         0xFFFF
+#define BLACK         0x0000  
+#define BLUE          0x001F  
+#define BRED          0XF81F
+#define GRED          0XFFE0
+#define GBLUE         0X07FF
+#define RED           0xF800
+#define MAGENTA       0xF81F
+#define GREEN         0x07E0
+#define CYAN          0x7FFF
+#define YELLOW        0xFFE0
+#define BROWN         0XBC40 //棕色
+#define BRRED         0XFC07 //棕红色
+#define GRAY          0X8430 //灰色
+#define DARKBLUE      0X01CF //深蓝色
+#define LIGHTBLUE     0X7D7C //浅蓝色
+#define GRAYBLUE      0X5458 //灰蓝色
+#define LIGHTGREEN    0X841F //浅绿色
+#define LGRAY         0XC618 //浅灰色(PANNEL),窗体背景色
+#define LGRAYBLUE     0XA651 //浅灰蓝色(中间层颜色)
+#define LBBLUE        0X2B12 //浅棕蓝色(选择条目的反色)
 
-#else
-#define LCD_W 280
-#define LCD_H 240
-#endif
-
- 
-//-----------------LCD引脚定义---------------- 
-#if USE_ANALOG_SPI
+#if useAnalogSPI
 #define LCD_SCLK_Clr() HAL_GPIO_WritePin(LCD_SCK_GPIO_Port,LCD_SCK_Pin, GPIO_PIN_RESET)//SCL=SCLK
 #define LCD_SCLK_Set() HAL_GPIO_WritePin(LCD_SCK_GPIO_Port,LCD_SCK_Pin, GPIO_PIN_SET)
 
 #define LCD_MOSI_Clr() HAL_GPIO_WritePin(LCD_DC_GPIO_Port,LCD_SDA_Pin, GPIO_PIN_RESET)//SDA=MOSI
 #define LCD_MOSI_Set() HAL_GPIO_WritePin(LCD_DC_GPIO_Port,LCD_SDA_Pin, GPIO_PIN_SET)
 #endif
-
 #define LCD_RES_Clr()  HAL_GPIO_WritePin(LCD_RES_GPIO_Port,LCD_RES_Pin, GPIO_PIN_RESET)//RES
 #define LCD_RES_Set()  HAL_GPIO_WritePin(LCD_RES_GPIO_Port,LCD_RES_Pin, GPIO_PIN_SET)
 
@@ -40,54 +63,65 @@
 #define LCD_BLK_Clr(x)  HAL_GPIO_WritePin(LCD_BLK_GPIO_Port,LCD_BLK_Pin, GPIO_PIN_RESET)//BLK TIM1->CCR1=x//
 #define LCD_BLK_Set(x)  HAL_GPIO_WritePin(LCD_BLK_GPIO_Port,LCD_BLK_Pin, GPIO_PIN_SET)//TIM1->CCR1=x//
 
-void LCD_Init(void); 						//LCD初始化
-void LCD_Writ_Bus(uint8_t dat);	// 模拟SPI时序
-void LCD_WR_DATA8(uint8_t dat);	// 写入一个字节
-void LCD_WR_DATA(uint16_t dat);	// 写入两个字节
-void LCD_WR_REG(uint8_t dat);		// 写入一个指令
-void LCD_Address_Set(uint16_t x1,uint16_t y1,uint16_t x2,uint16_t y2); // 设置坐标函数
-
-void LCD_Fill(uint16_t xsta,uint16_t ysta,uint16_t xend,uint16_t yend,uint16_t color); // 指定区域填充颜色
-void LCD_DrawPoint(uint16_t x,uint16_t y,uint16_t color); // 在指定位置画一个点
-void LCD_DrawLine(uint16_t x1,uint16_t y1,uint16_t x2,uint16_t y2,uint16_t color); // 在指定位置画一条线
-void LCD_DrawRectangle(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2,uint16_t color); // 在指定位置画一个矩形
-void Draw_Circle(uint16_t x0,uint16_t y0,uint8_t r,uint16_t color); // 在指定位置画一个圆
 
 
-void LCD_ShowChar(uint16_t x,uint16_t y,uint8_t num,uint16_t fc,uint16_t bc,uint8_t sizey,uint8_t mode);				// 显示一个字符
-void LCD_ShowString(uint16_t x,uint16_t y,const uint8_t *p,uint16_t fc,uint16_t bc,uint8_t sizey,uint8_t mode); // 显示字符串
-uint32_t mypow(uint8_t m,uint8_t n); // 求幂
-void LCD_ShowIntNum(uint16_t x,uint16_t y,uint16_t num,uint8_t len,uint16_t fc,uint16_t bc,uint8_t sizey); // 显示整数变量
-void LCD_ShowFloatNum(uint16_t x, uint16_t y, float num, uint8_t len, uint8_t decimal, uint16_t fc, uint16_t bc, uint8_t sizey);	// 显示带符号的浮点数
-void LCD_ShowFloatNum1(uint16_t x, uint16_t y, float num, uint8_t len, uint8_t decimal, uint16_t fc, uint16_t bc, uint8_t sizey);	// 显示正的浮点数
-void LCD_ShowPicture(uint16_t x,uint16_t y,uint16_t length,uint16_t width,const uint8_t pic[]); //显示图片
-void LCD_Show(uint8_t x,uint8_t y,const uint8_t * name,uint16_t data,uint8_t len);
-void LCD_Showf(uint8_t x,uint8_t y,const uint8_t * name,float data,uint8_t len,uint8_t lenf);
-//画笔颜色
-#define WHITE         	 0xFFFF
-#define BLACK         	 0x0000	  
-#define BLUE           	 0x001F  
-#define BRED             0XF81F
-#define GRED 			       0XFFE0
-#define GBLUE			       0X07FF
-#define RED           	 0xF800
-#define MAGENTA       	 0xF81F
-#define GREEN         	 0x07E0
-#define CYAN          	 0x7FFF
-#define YELLOW        	 0xFFE0
-#define BROWN 			     0XBC40 //棕色
-#define BRRED 			     0XFC07 //棕红色
-#define GRAY  			     0X8430 //灰色
-#define DARKBLUE      	 0X01CF	//深蓝色
-#define LIGHTBLUE      	 0X7D7C	//浅蓝色
-#define GRAYBLUE       	 0X5458 //灰蓝色
-#define LIGHTGREEN     	 0X841F //浅绿色
-#define LGRAY 			     0XC618 //浅灰色(PANNEL),窗体背景色
-#define LGRAYBLUE        0XA651 //浅灰蓝色(中间层颜色)
-#define LBBLUE           0X2B12 //浅棕蓝色(选择条目的反色)
-#endif
+class LCD {
+public:
+    // 构造函数
+    LCD(SPI_HandleTypeDef* spi, LCDOrientation orient, bool analogSPI) 
+    :hspi(spi), orientation(orient) ,useAnalogSPI(analogSPI){
+    if(orientation == LCD_PORTRAIT || orientation == LCD_PORTRAIT_REVERSE) {
+        lcdWidth = 240;
+        lcdHeight = 280;
+    } else {
+        lcdWidth = 280;
+        lcdHeight = 240;
+    }
+}
+    
+    // 初始化函数
+    void init();
+    
+    // 基础绘图函数
+    void fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+    void LCD_DrawPoint(uint16_t x,uint16_t y,uint16_t color);
+    // 文本显示函数
+    void drawChar(uint16_t x, uint16_t y, char c, uint16_t fg, uint16_t bg, FontSize size, bool mode = false);
+    void drawString(uint16_t x, uint16_t y, const char* str, uint16_t fg, uint16_t bg, FontSize size, bool mode = false);
+    
+    // 数字显示函数
+    void drawNumber(uint16_t x, uint16_t y, uint16_t num, uint8_t len, uint16_t fg, uint16_t bg, FontSize size=FONT_24);
+    void drawFloat(uint16_t x, uint16_t y, float num, uint8_t intLen, uint8_t fracLen, uint16_t fg, uint16_t bg, FontSize size=FONT_24);
+    
+    // 高级显示函数
+    void showValue(uint16_t x, uint16_t y, const char* name, uint16_t value, uint8_t len,FontSize size=FONT_24);
+    void showFloat(uint16_t x, uint16_t y, const char* name, float value, uint8_t intLen, uint8_t fracLen,FontSize size=FONT_24);
+    
+    // 设置屏幕方向
+    void setOrientation(LCDOrientation orientation);
+    // 获取屏幕尺寸
+    uint16_t width() const;
+    uint16_t height() const;
 
+private:
+    // 底层通信函数
+    void writeBus(uint8_t dat);
+    void writeData8(uint8_t dat);
+    void writeData16(uint16_t dat);
+    void writeReg(uint8_t dat);
+    void setAddress(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2);
+    
+    // 辅助函数
+    uint32_t power(uint8_t m, uint8_t n) const;
+    
+    // 配置参数
+    bool useAnalogSPI;
+    SPI_HandleTypeDef* hspi;
+    LCDOrientation orientation;
+    
+    // 屏幕尺寸
+    uint16_t lcdWidth;
+    uint16_t lcdHeight;
+};
 
-
-
-
+#endif // __LCD_H

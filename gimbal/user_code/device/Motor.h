@@ -103,15 +103,11 @@ public:
     esc_inf_t tmp;      //映射表
     motor_ctrl_t ctrl;  //控制参数
 
-    //the zero point ecd
-    uint16_t offset_ecd;
-    //the whole ecd
-    uint16_t max_ecd;
-
-    DM_Motor(){}   
+    
+    DM_Motor(motor_id,master_id,){}   
     const dm_motor_measure_t *motor_measure;
-    DM_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dji_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
-    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
+    DM_Motor(uint16_t id,uint16_t mst_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dm_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
+    Motor(motor_id, master_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
 
     void update();
 

@@ -2,23 +2,31 @@
 #define CAN_RECEIVE_H
 
 #include "main.h"
+#include "fdcan.h"
+#include "ws2812.h"
+#include "cmsis_os.h"
 #include "bsp_fdcan.h"
 #include "struct_typedef.h"
-#include "ws2812.h"
 
-
-#define GIMBAL_PITCH_CAN hfdcanx
-#define GIMBAL_YAW_CAN  hfdcanx
-
+//DM设备和DJI设备CAN总线分离
+#define SHOOT_CAN hfdcan1
+#define GIMBAL_CAN hfdcan2
 
 typedef enum
 {
-  //底盘动力电机接收ID  CAN1
-  CAN_MOTIVE_FR_MOTOR_ID = 0x201,
-  CAN_MOTIVE_FL_MOTOR_ID = 0x202,
-  CAN_MOTIVE_BL_MOTOR_ID = 0x203,
-  CAN_MOTIVE_BR_MOTOR_ID = 0x204,
-  CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
+
+  //云台发射机构电机接收ID fdcan1
+    CAN_LEFT_FRIC_MOTOR_ID = 0x201, //左摩擦轮
+    CAN_RIGHT_FRIC_MOTOR_ID = 0x202,//右摩擦轮
+    CAN_TRIGGER_MOTOR_ID = 0x203,   //拨弹轮
+    CAN_SHOOT_ALL_ID = 0x200,     
+
+    //云台控制机构电机接收ID fdcan2
+    CAN_YAW_MOTOR_ID = 0x01, //yaw轴
+    CAN_PITCH_MOTOR_ID = 0x02, //pitch轴
+    CAN_GIMBAL_ALL_ID = 0x1FF,
+
+    //板间通信ID 不再使用CAN通信
 
 } can_msg_id_e;
 
@@ -42,40 +50,25 @@ typedef struct
   int t_int;
   fp32 Tmos;
   fp32 Tcoil;
-}dm_mototr_measure_t;
+} dm_motor_measure_t;
 
-
-
-//底盘接收数据结构体
-typedef struct
+// DM 电机参数设置结构体
+typedef struct 
 {
-  //遥控器数据
-  int16_t ch_0;
-  int16_t ch_2;
-  int16_t ch_3;
-  uint16_t v;
+    uint8_t mode;
+    fp32 pos_set;
+    fp32 vel_set;
+    fp32 tor_set;
+    fp32 cur_set;
+    fp32 kp_set;
+    fp32 kd_set;
+} motor_ctrl_t;
 
-  //云台状态
-  uint8_t s1;
-  uint8_t gimbal_behaviour;
-  fp32 gimbal_yaw_angle;
-
-} chassis_receive_t;
-
-//底盘发送数据结构体
-typedef struct
-{
-  //测试热量及ID
-  uint16_t shooter_barrel_heat_limit;//17mm测速热量上限
-  uint16_t shooter_17mm_1_barrel_heat; //1号17mm测速实时热量
-  fp32 bullet_speed;        // 17mm测速实时射速
-
-  uint8_t color;               //判断红蓝方
-  uint8_t robot_id;            //机器人编号
-  uint8_t chassis_behaviour;
-  uint8_t game_progress;
-
-} chassis_send_t;
+typedef struct {
+    fp32 pmax;
+    fp32 vmax;
+    fp32 tmax;
+} esc_inf_t;
 
 
 
@@ -83,26 +76,37 @@ typedef struct
 class Can_receive{
 public:
 
-//底盘电机
-//dji_motor_measure_t chassis_motive_motor[4];
+
+//云台控制机构电机反馈数据结构体
+dm_motor_measure_t gimbal_dm_motor[2];
+
+//云台发射机构电机反馈数据结构体
+dji_motor_measure_t shoot_motor[3];
 
 //发送数组
 uint8_t can_send_data[8];
 
+//板间通信 现使用串口
 
-//板间通信
-//底盘接收信息
-chassis_receive_t chassis_receive;
-//底盘发送信息
-chassis_send_t chassis_send;
-
-
-
+//初始化CAN通信
 void init();
-void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
-void can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID);
-const dji_motor_measure_t *get_motor_chassis_measure_point(uint8_t i);
 
+//云台发射机构电机数据接收
+void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
+void can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID);
+const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
+
+//云台控制机构电机数据接收
+void get_dm_motor_measure(dm_motor_measure_t *dm_motor, uint8_t data[8]);
+void can_cmd_dm_motor(int16_t yaw,int16_t pitch,uint16_t ID);
+const dm_motor_measure_t *get_dm_motor_measure_point(uint8_t i);
+void mit_ctrl(fp32 pos, fp32 kp, fp32 kd,fp32 vel,fp32 tor, uint16_t id, uint16_t mode_id,esc_inf_t tmp);
+int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
+fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
+void ENABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
+void DISABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
+
+//ui...
 
 };
 

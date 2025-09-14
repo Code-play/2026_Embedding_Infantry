@@ -229,8 +229,8 @@ public:
     gimbal_mode_e gimbal_mode;      //云台行为模式
     gimbal_mode_e last_gimbal_mode; //云台上次控制状态机
 
-    Gimbal_YAW_motor gimbal_yaw_motor;   //云台yaw电机数据
-    Gimbal_motor gimbal_pitch_motor; //云台pitch电机数据
+    DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
+    DM_Motor gimbal_pitch_motor; //云台pitch电机数据
 
     First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
     First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波

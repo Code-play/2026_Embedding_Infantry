@@ -2,7 +2,7 @@
 
 void UART_Init(UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer_Size)
 {
-    HAL_UARTEx_ReceiveToIdle_DMA(huart, Rx_Buffer, Rx_Buffer_Size);
+    HAL_UARTEx_ReceiveToIdle_IT(huart, Rx_Buffer, Rx_Buffer_Size);
 }
 
 

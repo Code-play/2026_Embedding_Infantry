@@ -116,7 +116,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		//这里还需要加点什么，涉及队列
 		referee.unpack();
-		HAL_UARTEx_ReceiveToIdle_IT(huart, referee.Rx_Buffer, referee.Rx_Buffer_Size);
+		HAL_UARTEx_ReceiveToIdle_DMA(huart, referee.Rx_Buffer, referee.Rx_Buffer_Size);
 	}
 	 if (huart->Instance == UART_DT7)
 	 {
@@ -126,12 +126,12 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	else if (huart->Instance == UART_BOARD)
 	{
 		board.unpack();
-		HAL_UARTEx_ReceiveToIdle_IT(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
+		HAL_UARTEx_ReceiveToIdle_DMA(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
 	}
 	else if (huart->Instance == UART_VT13)
 	{
 		vt13.unpack();
-		HAL_UARTEx_ReceiveToIdle_IT(huart, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
+		HAL_UARTEx_ReceiveToIdle_DMA(huart, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 		
 	}
 	}

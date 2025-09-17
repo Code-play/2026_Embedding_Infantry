@@ -7,8 +7,8 @@
 
 #define RC_CH_VALUE_OFFSET      ((uint16_t)1024)
 #define VT13_HEADER_SIZE        sizeof(VT13_RC_ctrl_t)
-#define UART_VT13             USART1
-#define VT13_UART               (&huart1)
+#define UART_VT13             UART7
+#define VT13_UART               (&huart7)
 #define VT13_RX_BUFFER_SIZE     21
 
 /* 键盘按键偏移定义 */

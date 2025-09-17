@@ -1,46 +1,14 @@
 #include "Gimbal.h"
-#include "Shoot.h"
-#include "Communicate.h"
-#include "INS.h"
-#include "detect_task.h"
 
-#include "math.h"
-#include "First_order_filter.h"
-#include "Motor.h"
-#include "vision.h"
-uint16_t a=0;
-//电机编码值规整 0—8191
-#define ecd_format(ecd)         \
-    {                           \
-        if ((ecd) > ECD_RANGE)  \
-            (ecd) -= ECD_RANGE; \
-        else if ((ecd) < 0)     \
-            (ecd) += ECD_RANGE; \
-    }
 
-/**
- * @brief          遥控器的死区判断，因为遥控器的拨杆在中位的时候，不一定为0，
- * @param          输入的遥控器值
- * @param          输出的死区处理后遥控器值
- * @param          死区值
- */
-#define rc_deadband_limit(input, output, dealine)        \
-    {                                                    \
-        if ((input) > (dealine) || (input) < -(dealine)) \
-        {                                                \
-            (output) = (input);                          \
-        }                                                \
-        else                                             \
-        {                                                \
-            (output) = 0;                                \
-        }                                                \
-    }
 
 //自瞄相关数据
 bool_t auto_switch = 0; //自瞄开关
 
 //云台模块 对象
 Gimbal gimbal;
+//IMU模块 对象
+Imu imu(&hfdcan2, 0x01, 0x11); //IMU模块CAN ID 0X01 MASTER_ID 0X11（暂未确认）
 
 /**
  * @brief          初始化云台
@@ -60,42 +28,12 @@ void Gimbal::init()
     gimbal_mode = GIMBAL_ZERO_FORCE;
     last_gimbal_mode = gimbal_mode;
 
-    /*---------------------------yaw电机---------------------------------*/
-    gimbal_yaw_motor.init_data_point(can_receive.get_gimbal_yaw_motor_measure_point());
-    gimbal_yaw_motor.init_pid_param();
-    gimbal_yaw_motor.dm_motor_init();
-    //设置Yaw轴电机角度限幅和中值
-    gimbal_yaw_motor.init_gimbal_yaw_offset();
-
-    /*--------------------------pitch电机--------------------------------*/
-    //获取Pitch轴电机数据指针
-    gimbal_pitch_motor.init_data_point(can_receive.get_gimbal_pitch_motor_measure_point());
-
-    //初始化Pitch轴PID数据
-    gimbal_pitch_motor.init_pid_param(PITCH);
-
-    //设置Pitch轴电机角度限幅和中值
-    gimbal_pitch_motor.init_gimbal_offset(PITCH);
-
     /*--------------------------滤波值初始化-----------------------------*/
     const static fp32 gimbal_yaw_high_pass_filter_para[1] = {GIMBAL_ACCEL_YAW_NUM};
     const static fp32 gimbal_pitch_high_pass_filter_para[1] = {GIMBAL_ACCEL_PITCH_NUM};
     //一阶高通滤波初始化
     gimbal_yaw_high_pass_filter.init(GIMBAL_CONTROL_TIME, gimbal_yaw_high_pass_filter_para);
     gimbal_pitch_high_pass_filter.init(GIMBAL_CONTROL_TIME, gimbal_pitch_high_pass_filter_para);
-
-    /*----------------------------陀螺仪指针-----------------------------*/
-    //陀螺仪数据指针获取
-    gimbal_INT_angle_point = imu.get_INS_angle_point();//绑定
-    gimbal_INT_gyro_point = imu.get_gyro_data_point();
-
-    /*--------------------------设定初始设置值----------------------------*/
-    gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
-    gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;                 
-    //gimbal_yaw_motor.speed_set = gimbal_yaw_motor.speed_set;//？
-    gimbal_yaw_motor.speed_set = 0.0f;
-    gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
-    gimbal_pitch_motor.speed_set = gimbal_pitch_motor.speed_set;
 
     /*--------------------------Flag变量初始化----------------------------*/
     //云台自锁Flag初始化
@@ -113,7 +51,6 @@ void Gimbal::feedback_update()
     //按键数据更新
     key_state_update();
     //模式切换数据保存
-
     mode_change_save();
     last_gimbal_mode = gimbal_mode;
     gimbal_data_update();
@@ -128,7 +65,6 @@ void Gimbal::mode_change_save()
     if (last_gimbal_mode != GIMBAL_CHASSIS && gimbal_mode == GIMBAL_CHASSIS)
     {
         
-
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
         gimbal_pitch_motor.gyro_angle_set = gimbal_pitch_motor.gyro_angle;
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
@@ -151,19 +87,10 @@ void Gimbal::mode_change_save()
  */
 void Gimbal::gimbal_data_update()
 {
-    
-    /*------------------------pitch电机数据更新----------------------------  */
-    // pitch电机
-    gimbal_pitch_motor.gyro_angle = -gimbal_INT_angle_point[INS_PITCH_ADDRESS_OFFSET];
-    gimbal_pitch_motor.encode_angle = motor_ecd_to_angle_change(gimbal_pitch_motor.motor_measure->ecd,
-                                                                gimbal_pitch_motor.offset_ecd);
-    gimbal_pitch_motor.speed = GM6020_MOTOR_RPM_TO_VECTOR * gimbal_pitch_motor.motor_measure->speed_rpm;
- 
-    /*------------------------yaw电机数据更新----------------------------  */
-    gimbal_yaw_motor.gyro_angle = gimbal_INT_angle_point[INS_YAW_ADDRESS_OFFSET];
-    gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);
-    gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
-
+    //pitch轴电机数据更新
+    gimbal_pitch_motor.update();
+    //yaw轴电机数据更新
+    gimbal_yaw_motor.update();
 }
 
 /**
@@ -252,9 +179,6 @@ void Gimbal::set_mode()
 {
     //记录上一次的模式
     last_gimbal_mode = gimbal_mode;
-    //判断是否需要进入校准模式
-    if (need_cali())//有个cali_step，判断是否结束cali
-        return;
 
     //归中模式
     if (gimbal_mode == GIMBAL_TO_MID)
@@ -281,25 +205,7 @@ void Gimbal::set_mode()
     pitch_up_control();
 #endif
 }
-/**
- * @brief          判断是否需要进行校准行为
- * @Author         WSJ
- */
-bool_t Gimbal::need_cali()
-{
-    //校准行为，return 不会设置其他的模式
-    if (gimbal_mode == GIMBAL_CALI && gimbal_cali.step != GIMBAL_CALI_END_STEP)
-    {
-        return true;
-    }
-    //如果外部使得校准步骤从0 变成 start，则进入校准模式
-    if (gimbal_cali.step == GIMBAL_CALI_START_STEP && !toe_is_error(DBUS_TOE))
-    {
-        gimbal_mode = GIMBAL_CALI;
-        return true;
-    }
-    return false;
-}
+
 /**
  * @brief          云台归中
  * @Author         WSJ
@@ -358,46 +264,6 @@ void Gimbal::switch_control()
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
-}
-/**
- * @brief          摩擦轮上电抬头控制
- * @Author         WSJ
- */
-void Gimbal::pitch_up_control()
-{
-    //云台抬头时间
-    static uint16_t gimbal_pitch_up_time = 0;
-    //当摩擦轮刚开启,云台抬头
-    if (shoot_open_fric_cmd_to_gimbal_up() == 1 && gimbal_pitch_up_time < 400)
-    {
-        gimbal.gimbal_pitch_motor.encode_angle_set = PITCH_TO_MID_SET + 0.3f;
-        gimbal_pitch_up_time++;
-    }
-    else if (shoot_open_fric_cmd_to_gimbal_up() == 0)
-    {
-        gimbal_pitch_up_time = 0;
-    }
-}
-/**
- * @brief          计算ecd与offset_ecd之间的相对角度
- * @param[in]      ecd: 电机当前编码
- * @param[in]      offset_ecd: 电机中值编码
- * @retval         相对角度，单位rad
- * @Author         summerpray
- */
-fp32 Gimbal::motor_ecd_to_angle_change(uint16_t ecd, uint16_t offset_ecd)
-{
-    int32_t relative_ecd = ecd - offset_ecd;
-    if (relative_ecd > HALF_ECD_RANGE)
-    {
-        relative_ecd -= ECD_RANGE;
-    }
-    else if (relative_ecd < -HALF_ECD_RANGE)
-    {
-        relative_ecd += ECD_RANGE;
-    }
-
-    return relative_ecd * MOTOR_ECD_TO_RAD;
 }
 
 /**
@@ -462,6 +328,24 @@ void Gimbal::gimbal_to_mid_control(fp32 *yaw, fp32 *pitch)
 }
 
 /**
+ * @brief          遥控器的死区判断，因为遥控器的拨杆在中位的时候，不一定为0，
+ * @param          输入的遥控器值
+ * @param          输出的死区处理后遥控器值
+ * @param          死区值
+ */
+#define rc_deadband_limit(input, output, dealine)        
+    {                                                    
+        if ((input) > (dealine) || (input) < -(dealine)) 
+        {                                                
+            (output) = (input);                          
+        }                                                
+        else                                             
+        {                                                
+            (output) = 0;                                
+        }                                                
+    }
+
+/**
  * @brief          云台陀螺仪控制，电机是陀螺仪角度控制，
  * @param[out]     yaw: yaw轴角度控制，为角度的增量 单位 rad
  * @param[out]     pitch:pitch轴角度控制，为角度的增量 单位 rad
@@ -507,8 +391,6 @@ void Gimbal::gimbal_chassis_control(fp32 *yaw, fp32 *pitch)
         *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
 
-        //掉头控制
-        //turn_around_control(yaw);
     }
     //云台自锁功能
     if (gimbal_stop_flag)
@@ -529,46 +411,6 @@ void Gimbal::gimbal_chassis_control(fp32 *yaw, fp32 *pitch)
     last_gimbal_RC->key.v = gimbal_RC->key.v;
 }
 
-/**
- * @brief          掉头控制
- * @retval         none
- */
-void Gimbal::turn_around_control(fp32 *yaw)
-{
-    static uint16_t last_turn_key_value = 0;
-    static uint8_t gimbal_turn_flag = 0;
-    static fp32 gimbal_end_angle = 0.0f;
-
-    if (if_key_singal_pessed(gimbal_RC->key.v, last_turn_key_value, KEY_PRESSED_GIMBAL_TURN_180))
-    {
-        if (gimbal_turn_flag == 0)
-        {
-            gimbal_turn_flag = 1;
-            //保存掉头的目标值
-            gimbal_end_angle = rad_format(gimbal_yaw_motor.gyro_angle + PI);
-        }
-    }
-
-    last_turn_key_value = gimbal_RC->key.v;
-
-    if (gimbal_turn_flag)
-    {
-        //不断控制到掉头的目标值，正转，反装是随机
-        if (rad_format(gimbal_end_angle - gimbal_yaw_motor.gyro_angle) > 0.0f)
-        {
-            *yaw += TURN_SPEED;
-        }
-        else
-        {
-            *yaw -= TURN_SPEED;
-        }
-    }
-    //到达pi （180°）后停止
-    if (gimbal_turn_flag && fabs(rad_format(gimbal_end_angle - gimbal_yaw_motor.gyro_angle)) < 0.01f)
-    {
-        gimbal_turn_flag = 0;
-    }
-}
 /**
  * @brief          云台编码值控制，电机是相对角度控制，
  * @param[in]      yaw: yaw轴角度控制，为角度的增量 单位 rad
@@ -680,150 +522,15 @@ void Gimbal::output()
     gimbal_pitch_motor.current_give = 0;
 #endif
 
-    //can_receive.can_cmd_yaw_motor(gimbal_yaw_motor.current_give);
-    can_receive.can_cmd_pitch_motor(gimbal_pitch_motor.current_give);
-
-    //pos,kp,kd,vel,tor
+    //mit格式:pos,kp,kd,vel,tor
+    //pitch轴
+    can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
-    //can_receive.mit_ctrl(0,0,0,0,,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
-} //改yyh
-/*****************************(C) CALI GIMBAL *******************************/
-/**
- * @brief          云台校准计算，将校准记录的中值,最大 最小值
- * @param[out]     yaw 中值 指针
- * @param[out]     pitch 中值 指针
- * @param[out]     yaw 最大相对角度 指针
- * @param[out]     yaw 最小相对角度 指针
- * @param[out]     pitch 最大相对角度 指针
- * @param[out]     pitch 最小相对角度 指针
- * @retval         none
- */
+    
+} 
 
-void Gimbal::calc_gimbal_cali(const gimbal_step_cali_t *gimbal_cali, uint16_t *yaw_offset, uint16_t *pitch_offset, fp32 *max_yaw, fp32 *min_yaw, fp32 *max_pitch, fp32 *min_pitch)
-{
-    if (gimbal_cali == NULL || yaw_offset == NULL || pitch_offset == NULL || max_yaw == NULL || min_yaw == NULL || max_pitch == NULL || min_pitch == NULL)
-    {
-        return;
-    }
 
-    int16_t temp_max_ecd = 0, temp_min_ecd = 0, temp_ecd = 0;
-
-#if YAW_TURN
-    temp_ecd = gimbal_cali->min_yaw_ecd - gimbal_cali->max_yaw_ecd;
-
-    if (temp_ecd < 0)
-    {
-        temp_ecd += ECD_RANGE;
-    }
-    temp_ecd = gimbal_cali->max_yaw_ecd + (temp_ecd / 2);
-
-    ecd_format(temp_ecd);
-    *yaw_offset = temp_ecd;
-    *max_yaw = -motor_ecd_to_angle_change(gimbal_cali->max_yaw_ecd, *yaw_offset);
-    *min_yaw = -motor_ecd_to_angle_change(gimbal_cali->min_yaw_ecd, *yaw_offset);
-
-#else
-
-    temp_ecd = gimbal_cali->max_yaw_ecd - gimbal_cali->min_yaw_ecd;
-
-    if (temp_ecd < 0)
-    {
-        temp_ecd += ECD_RANGE;
-    }
-    temp_ecd = gimbal_cali->max_yaw_ecd - (temp_ecd / 2);
-
-    ecd_format(temp_ecd);
-    *yaw_offset = temp_ecd;
-    *max_yaw = motor_ecd_to_angle_change(gimbal_cali->max_yaw_ecd, *yaw_offset);
-    *min_yaw = motor_ecd_to_angle_change(gimbal_cali->min_yaw_ecd, *yaw_offset);
-
-#endif
-
-#if PITCH_TURN
-
-    temp_ecd = (int16_t)(gimbal_cali->max_pitch / MOTOR_ECD_TO_RAD);
-    temp_max_ecd = gimbal_cali->max_pitch_ecd + temp_ecd;
-    temp_ecd = (int16_t)(gimbal_cali->min_pitch / MOTOR_ECD_TO_RAD);
-    temp_min_ecd = gimbal_cali->min_pitch_ecd + temp_ecd;
-
-    ecd_format(temp_max_ecd);
-    ecd_format(temp_min_ecd);
-
-    temp_ecd = temp_max_ecd - temp_min_ecd;
-
-    if (temp_ecd > HALF_ECD_RANGE)
-    {
-        temp_ecd -= ECD_RANGE;
-    }
-    else if (temp_ecd < -HALF_ECD_RANGE)
-    {
-        temp_ecd += ECD_RANGE;
-    }
-
-    if (temp_max_ecd > temp_min_ecd)
-    {
-        temp_min_ecd += ECD_RANGE;
-    }
-
-    temp_ecd = temp_max_ecd - temp_ecd / 2;
-
-    ecd_format(temp_ecd);
-
-    *pitch_offset = temp_ecd;
-
-    *max_pitch = -motor_ecd_to_angle_change(gimbal_cali->max_pitch_ecd, *pitch_offset);
-    *min_pitch = -motor_ecd_to_angle_change(gimbal_cali->min_pitch_ecd, *pitch_offset);
-
-#else
-    temp_ecd = (int16_t)(gimbal_cali->max_pitch / MOTOR_ECD_TO_RAD);
-    temp_max_ecd = gimbal_cali->max_pitch_ecd - temp_ecd;
-    temp_ecd = (int16_t)(gimbal_cali->min_pitch / MOTOR_ECD_TO_RAD);
-    temp_min_ecd = gimbal_cali->min_pitch_ecd - temp_ecd;
-
-    ecd_format(temp_max_ecd);
-    ecd_format(temp_min_ecd);
-
-    temp_ecd = temp_max_ecd - temp_min_ecd;
-
-    if (temp_ecd > HALF_ECD_RANGE)
-    {
-        temp_ecd -= ECD_RANGE;
-    }
-    else if (temp_ecd < -HALF_ECD_RANGE)
-    {
-        temp_ecd += ECD_RANGE;
-    }
-
-    temp_ecd = temp_max_ecd - temp_ecd / 2;
-
-    ecd_format(temp_ecd);
-
-    *pitch_offset = temp_ecd;
-
-    *max_pitch = motor_ecd_to_angle_change(gimbal_cali->max_pitch_ecd, *pitch_offset);
-    *min_pitch = motor_ecd_to_angle_change(gimbal_cali->min_pitch_ecd, *pitch_offset);
-#endif
-}
-
-/**
-  * @brief          云台设备校准
-  * @param[in][out] cali:指针指向云台数据,当cmd为CALI_FUNC_CMD_INIT, 参数是输入,CALI_FUNC_CMD_ON,参数是输出
-  * @param[in]      cmd:
-                    CALI_FUNC_CMD_INIT: 代表用校准数据初始化原始数据
-                    CALI_FUNC_CMD_ON: 代表需要校准
-  * @retval         0:校准任务还没有完
-                    1:校准任务已经完成
-  */
-void Gimbal::set_cali_gimbal_hook(const uint16_t yaw_offset, const uint16_t pitch_offset, const fp32 max_yaw, const fp32 min_yaw, const fp32 max_pitch, const fp32 min_pitch)
-{
-    gimbal_yaw_motor.offset_ecd = yaw_offset;
-    gimbal_yaw_motor.max_encode_angle = max_yaw;
-    gimbal_yaw_motor.min_encode_angle = min_yaw;
-
-    gimbal_pitch_motor.offset_ecd = pitch_offset;
-    gimbal_pitch_motor.max_encode_angle = max_pitch;
-    gimbal_pitch_motor.min_encode_angle = min_pitch;
-}
 
 /*
  * @brief          手动设置云台编码器中值，最小最大机械相对角度
@@ -847,54 +554,6 @@ void Gimbal::set_hand_operator_gimbal_hook(const uint16_t yaw_offset, const uint
     gimbal_pitch_motor.min_encode_angle = min_pitch;
 }
 
-/**
- * @brief          云台校准计算，将校准记录的中值,最大 最小值返回
- * @param[out]     yaw 中 指针
- * @param[out]     pitch 中值 指针
- * @param[out]     yaw 最大相对角度 指针
- * @param[out]     yaw 最小相对角度 指针
- * @param[out]     pitch 最大相对角度 指针
- * @param[out]     pitch 最小相对角度 指针
- * @retval         返回1 代表成功校准完毕， 返回0 代表未校准完
- * @waring         这个函数使用到gimbal_control 静态变量导致函数不适用以上通用指针复用
- */
-/*bool_t Gimbal::cmd_cali_gimbal_hook(uint16_t *yaw_offset, uint16_t *pitch_offset, fp32 *max_yaw, fp32 *min_yaw, fp32 *max_pitch, fp32 *min_pitch)
-{
-    if (gimbal_cali.step == 0)
-    {
-        gimbal_cali.step = GIMBAL_CALI_START_STEP;
-        //保存进入时候的数据，作为起始数据，来判断最大，最小值
-        gimbal_cali.max_pitch = gimbal_pitch_motor.gyro_angle;
-        gimbal_cali.max_pitch_ecd = gimbal_pitch_motor.motor_measure->ecd;
-        gimbal_cali.max_yaw = gimbal_yaw_motor.gyro_angle;
-        gimbal_cali.max_yaw_ecd = gimbal_yaw_motor.motor_measure->ecd;
-        gimbal_cali.min_pitch = gimbal_pitch_motor.gyro_angle;
-        gimbal_cali.min_pitch_ecd = gimbal_pitch_motor.motor_measure->ecd;
-        gimbal_cali.min_yaw = gimbal_yaw_motor.gyro_angle;
-        gimbal_cali.min_yaw_ecd = gimbal_yaw_motor.motor_measure->ecd;
-        return 0;
-    }
-    else if (gimbal_cali.step == GIMBAL_CALI_END_STEP)
-    {
-        calc_gimbal_cali(&gimbal_cali, yaw_offset, pitch_offset, max_yaw, min_yaw, max_pitch, min_pitch);
-        (*max_yaw) -= GIMBAL_CALI_REDUNDANT_ANGLE;
-        (*min_yaw) += GIMBAL_CALI_REDUNDANT_ANGLE;
-        (*max_pitch) -= GIMBAL_CALI_REDUNDANT_ANGLE;
-        (*min_pitch) += GIMBAL_CALI_REDUNDANT_ANGLE;
-        gimbal_yaw_motor.offset_ecd = *yaw_offset;
-        gimbal_yaw_motor.max_encode_angle = *max_yaw;
-        gimbal_yaw_motor.min_encode_angle = *min_yaw;
-        gimbal_pitch_motor.offset_ecd = *pitch_offset;
-        gimbal_pitch_motor.max_encode_angle = *max_pitch;
-        gimbal_pitch_motor.min_encode_angle = *min_pitch;
-        gimbal_cali.step = 0;
-        return true;
-    }
-    else
-    {
-        return false;
-    }
-}*/
 
 /**
  * @brief          云台在某些行为下，需要射击停止
@@ -914,18 +573,3 @@ bool_t gimbal_cmd_to_shoot_stop(void)
     }
 }
 
-int Gimbal::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
-{
-	fp32 span = x_max - x_min;
-	fp32 offset = x_min;
-	return (int) ((x_float-offset)*((fp32)((1<<bits)-1))/span);
-}
-
-
-fp32 Gimbal::uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits)
-{
-	/* converts unsigned int to float, given range and number of bits */
-	fp32 span = x_max - x_min;
-	fp32 offset = x_min;
-	return ((fp32)x_int)*span/((fp32)((1<<bits)-1)) + offset;
-}

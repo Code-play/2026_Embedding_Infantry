@@ -1,33 +1,25 @@
-//
-// Created by WSJ on 2021/11/2.
-//
-
 #ifndef GIMBAL_H
 #define GIMBAL_H
 
+//暂时未对导入的库进行分类和删减
+#include "imu.h"
+#include "math.h"
+#include "fdcan.h"
 #include "Motor.h"
-#include "struct_typedef.h"
-#include "First_high_pass_filter.h"
-#include "Remote_control.h"
-#include "Can_receive.h"
-#include "user_lib.h"
-#include "INS.h"
-#include "Communicate.h"
-
+#include "Shoot.h"
+#include "vision.h"
 #include "config.h"
-
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
-#include "bsp_buzzer.h"
-
-#ifdef __cplusplus
-}
-#endif
-
+#include "user_lib.h"
+#include "Can_receive.h"
 #include "gimbal_task.h"
+#include "detect_task.h"
+#include "Communicate.h"
+#include "Remote_control.h"
+#include "struct_typedef.h"
+#include "First_order_filter.h"
+#include "First_high_pass_filter.h"
+
+
 
 /*------------------------速度环pid-----------------------------*/
 // bigyaw 速度环
@@ -116,9 +108,9 @@ extern "C"
 #define GIMBAL_CONTROL_TIME 0.001f
 
 /*---------------------云台限幅与安装参数--------------------*/
+
 //电机measure数组的索引
-#define YAW 0
-#define PITCH 1
+
 
 //电机正反装所对应的
 #define YAW_TURN 1
@@ -158,18 +150,7 @@ extern "C"
 #define YAW_TO_MID_SET 0.0f
 #define PITCH_TO_MID_SET 0.0f
 
-//云台校准中值的时候，发送原始电流值，以及堵转时间，通过陀螺仪判断堵转
-#define GIMBAL_CALI_MOTOR_SET 8000
-#define GIMBAL_CALI_STEP_TIME 2000
-#define GIMBAL_CALI_STEP_TIME 0.1f
 
-#define GIMBAL_CALI_PITCH_MAX_STEP 1
-#define GIMBAL_CALI_PITCH_MIN_STEP 2
-#define GIMBAL_CALI_YAW_MAX_STEP 3
-#define GIMBAL_CALI_YAW_MIN_STEP 4
-
-#define GIMBAL_CALI_START_STEP GIMBAL_CALI_PITCH_MAX_STEP
-#define GIMBAL_CALI_END_STEP 5
 
 //判断遥控器无输入的时间以及遥控器无输入判断，设置云台yaw回中值以防陀螺仪漂移
 #define GIMBAL_MOTIONLESS_RC_DEADLINE 10
@@ -192,9 +173,8 @@ typedef enum
 {
     GIMBAL_ZERO_FORCE = 0,//无力
     GIMBAL_TO_MID,        //归中
-    GIMBAL_CALI,          //校准
-    GIMBAL_CHASSIS,       //跟随底盘？？？
-    GIMBAL_FREE,          //自由？？？？？
+    GIMBAL_CHASSIS,       //跟随底盘
+    GIMBAL_FREE,          //自由
 } gimbal_mode_e;
 
 //云台校准结构体
@@ -235,9 +215,6 @@ public:
     First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
     First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波
 
-    //陀螺仪接口
-    const fp32 *gimbal_INT_angle_point; //获取陀螺仪角度值
-    const fp32 *gimbal_INT_gyro_point;  //获取陀螺仪角速度值
     uint8_t step;
 
     bool_t gimbal_stop_flag; //云台自锁Flag
@@ -247,15 +224,11 @@ public:
     bool_t last_press_C;
     uint16_t press_stop_time; //按键时间
 
-    //mychange
-    int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
-    fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
 
     void init();                         //云台初始化
     void set_mode();                     //设置云台控制模式
     void feedback_update();              //云台数据反馈
     void key_state_update();             //按键信息更新
-    bool_t need_cali();                  //判断云台是否要进行校准
     bool_t gimbal_to_mid();              //云台归中
     void switch_control();               //拨杆控制模式
     void pitch_up_control();             //摩擦轮上电抬头控制
@@ -263,8 +236,6 @@ public:
     void gimbal_data_update();           //云台数据计算更新
     void set_control();                  //设置云台控制量
     void update_auto_pid();              //更新自瞄模式PID
-    void recover_normal_pid();           //返回正常PID
-    void turn_around_control(fp32 *yaw); //掉头控制
     void solve();                        //云台控制PID计算
     void output();                       //输出电流
 
@@ -275,24 +246,12 @@ public:
     void gimbal_motionless_control(fp32 *yaw, fp32 *pitch); //无输入控制模式
     /***************************(C) GIMBAL control *******************************/
 
-    static fp32 motor_ecd_to_angle_change(uint16_t ecd, uint16_t offset_ecd);
-
-    /***************************(C) GIMBAL CALI *******************************/
-    gimbal_step_cali_t gimbal_cali;
-    void set_cali_gimbal_hook(const uint16_t yaw_offset, const uint16_t pitch_offset, const fp32 max_yaw, const fp32 min_yaw, const fp32 max_pitch, const fp32 min_pitch);
-
-    void set_hand_operator_gimbal_hook(const uint16_t yaw_offset, const uint16_t pitch_offset, const fp32 max_yaw, const fp32 min_yaw, const fp32 max_pitch, const fp32 min_pitch);
-
-    //云台校准设置
-    bool_t cmd_cali_gimbal_hook(uint16_t *yaw_offset, uint16_t *pitch_offset, fp32 *max_yaw, fp32 *min_yaw, fp32 *max_pitch, fp32 *min_pitch);
-    //云台校准发送
-    static void calc_gimbal_cali(const gimbal_step_cali_t *gimbal_cali, uint16_t *yaw_offset, uint16_t *pitch_offset, fp32 *max_yaw, fp32 *min_yaw, fp32 *max_pitch, fp32 *min_pitch);
-    //云台校准计算
-    /***************************(C) GIMBAL CALI *******************************/
 };
 
 bool_t gimbal_cmd_to_shoot_stop(void);
 
+//因为imu和gimbal都是全局对象，所以可以直接访问
 extern Gimbal gimbal;
+extern Imu imu;
 
 #endif

@@ -1,7 +1,6 @@
 #include "imu.h"
 
 
-
 //目前按照 IMU模块运行逻辑 排版 --创建实例--初始化--更新--中断处理--获取数据
 //谨记IMU模块的输出配置以及ID配置需要在上位机软件进行确认与写入
 //目前上位机已经配置：CAN_ID:0X01 MASTER_ID:0X11
@@ -43,6 +42,7 @@ Imu::Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id, uint16_t imu_master_i
 // }
 //现在觉得init完全没有必要 后续这些初始化会全部写在can_receive.cpp的can_bsp_init()中
 //因为所有CAN设备都在同一个CAN总线上 只需要初始化一次CAN外
+//校准和恒温操作都可在上位机进行
 
 //分发消息 写在全局CAN回调函数中
 void Imu::process_message(const FDCAN_RxHeaderTypeDef& rx_header, const uint8_t* rx_data)
@@ -102,35 +102,35 @@ float Imu::uint_to_float(int x_int, float x_min, float x_max, int bits)
 //加速度数据解包
 void Imu::update_accel(const uint8_t* pData)
 {
-    int16_t raw_data[3];
+    //int16_t raw_data[3];
     // 使用memcpy保证内存对齐安全
-    memcpy(raw_data, &pData[2], sizeof(raw_data));
+    memcpy(raw_data, &pData[2], sizeof(accel));
 
-    imu_data_.accel_x = uint_to_float(raw_data[0], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
-    imu_data_.accel_y = uint_to_float(raw_data[1], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
-    imu_data_.accel_z = uint_to_float(raw_data[2], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
+    imu_data_.accel_x = uint_to_float(accel[0], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
+    imu_data_.accel_y = uint_to_float(accel[1], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
+    imu_data_.accel_z = uint_to_float(accel[2], ACCEL_CAN_MIN, ACCEL_CAN_MAX, 16);
 }
 
 //角速度数据解包
 void Imu::update_gyro(const uint8_t* pData)
 {
-    int16_t raw_data[3];
-    memcpy(raw_data, &pData[2], sizeof(raw_data));
+    
+    memcpy(gyro, &pData[2], sizeof(gyro));
 
-    imu_data_.gyro_x = uint_to_float(raw_data[0], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
-    imu_data_.gyro_y = uint_to_float(raw_data[1], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
-    imu_data_.gyro_z = uint_to_float(raw_data[2], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
+    imu_data_.gyro_x = uint_to_float(gyro[0], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
+    imu_data_.gyro_y = uint_to_float(gyro[1], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
+    imu_data_.gyro_z = uint_to_float(gyro[2], GYRO_CAN_MIN, GYRO_CAN_MAX, 16);
 }
 
 //欧拉角数据解包
 void Imu::update_euler(const uint8_t* pData)
 {
-    int16_t raw_data[3];
-    memcpy(raw_data, &pData[2], sizeof(raw_data));
+   
+    memcpy(euler, &pData[2], sizeof(euler));
 
-    imu_data_.pitch = uint_to_float(raw_data[0], PITCH_CAN_MIN, PITCH_CAN_MAX, 16);
-    imu_data_.yaw   = uint_to_float(raw_data[1], YAW_CAN_MIN, YAW_CAN_MAX, 16);
-    imu_data_.roll  = uint_to_float(raw_data[2], ROLL_CAN_MIN, ROLL_CAN_MAX, 16);
+    imu_data_.pitch = uint_to_float(euler[0], PITCH_CAN_MIN, PITCH_CAN_MAX, 16);
+    imu_data_.yaw   = uint_to_float(euler[1], YAW_CAN_MIN, YAW_CAN_MAX, 16);
+    imu_data_.roll  = uint_to_float(euler[2], ROLL_CAN_MIN, ROLL_CAN_MAX, 16);
 }
 
 //四元数数据解包
@@ -141,13 +141,16 @@ void Imu::update_quaternion(const uint8_t* pData)
     int y = ((pData[4] & 0x0F) << 10) | (pData[5] << 2) | ((pData[6] & 0xC0) >> 6);
     int z = ((pData[6] & 0x3F) << 8) | pData[7];
 
-    imu_data_.q_w = uint_to_float(w, QUATERNION_MIN, QUATERNION_MAX, 14);
-    imu_data_.q_x = uint_to_float(x, QUATERNION_MIN, QUATERNION_MAX, 14);
-    imu_data_.q_y = uint_to_float(y, QUATERNION_MIN, QUATERNION_MAX, 14);
-    imu_data_.q_z = uint_to_float(z, QUATERNION_MIN, QUATERNION_MAX, 14);
+    memcpy(quat, &pData[2], sizeof(quat));
+
+    imu_data_.q_w = uint_to_float(quat[0], QUATERNION_MIN, QUATERNION_MAX, 14);
+    imu_data_.q_x = uint_to_float(quat[1], QUATERNION_MIN, QUATERNION_MAX, 14);
+    imu_data_.q_y = uint_to_float(quat[3], QUATERNION_MIN, QUATERNION_MAX, 14);
+    imu_data_.q_z = uint_to_float(quat[4], QUATERNION_MIN, QUATERNION_MAX, 14);
+
 }
 
-//更新函数，用于轮询发送数据请求
+//更新函数，用于轮询发送数据请求 目前看来需要重写内部逻辑
 void Imu::update()
 {
     // 使用HAL_GetTick()作为时间基准，实现1ms间隔的轮询调度

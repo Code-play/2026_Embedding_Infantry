@@ -24,7 +24,7 @@ typedef enum
     //云台控制机构电机接收ID fdcan2
     CAN_YAW_MOTOR_ID = 0x01, //yaw轴
     CAN_PITCH_MOTOR_ID = 0x02, //pitch轴
-    CAN_GIMBAL_ALL_ID = 0x1FF,
+    CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
 
     //板间通信ID 不再使用CAN通信
 

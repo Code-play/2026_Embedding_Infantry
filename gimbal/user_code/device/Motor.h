@@ -19,6 +19,8 @@
 #define	TMAX 10.0f		//扭矩映射范围
 
 #define DJI_RPM_TO_RAD 0.1047f //2*PI/60
+#define DM_DEG_TO_RAD 0.0174532925f ////IMU角度转弧度
+
 /*
 电机父类
 分析所有电机，共性如下
@@ -38,9 +40,14 @@
 
 */
 
+class Imu;//前置声明 
 
 class Motor{
 public:
+
+    //imu data pointer
+    const Imu* imu_ptr
+
     //speed & speed_set rad/s
     float speed;
     float speed_set;
@@ -64,9 +71,9 @@ public:
     Pid encode_angle_pid;
 
     float current_give;
-
+   
     Motor(){}
-    Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm);
+    Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const Imu* imu_ptr);
                                                                                                                         
     void update();
     void set(float set,uint8_t mode);
@@ -86,8 +93,9 @@ public:
 
     DJI_Motor(){}
     const dji_motor_measure_t *motor_measure;
-    DJI_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dji_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
-    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
+
+    DJI_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dji_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd,const Imu* imu_ptr):
+    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm,imu_ptr),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
     fp32 ecd_to_angle(uint16_t ecd);
 
     void update();
@@ -98,16 +106,17 @@ class DM_Motor : public Motor
 {
 public:
 
-     uint16_t id;        //控制帧id
+    //成员变量
+    uint16_t id;        //控制帧id
     uint16_t mst_id;    //反馈帧id
-    esc_inf_t tmp;      //映射表
-    motor_ctrl_t ctrl;  //控制参数
+    esc_inf_t *tmp;      //映射表
+    motor_ctrl_t *ctrl;  //控制参数
+    const dm_motor_measure_t *motor_measure;  //电机反馈数据
 
-    
-    DM_Motor(motor_id,master_id,){}   
-    const dm_motor_measure_t *motor_measure;
-    DM_Motor(uint16_t id,uint16_t mst_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dm_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
-    Motor(motor_id, master_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
+    //构造函数
+    DM_Motor(){}
+    DM_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,uint16_t id,uint16_t mst_id,const dm_motor_measure_t* motor_measure,esc_inf_t tmp,motor_ctrl_t ctrl,const Imu* imu_ptr):
+    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm,imu_ptr),id(id),mst_id(mst_id),ctrl(ctrl),motor_measure(motor_measure),tmp(tmp){}
 
     void update();
 

@@ -33,6 +33,7 @@ struct imu_data_t
     float accel_x, accel_y, accel_z;
     // 四元数
     float q_w, q_x, q_y, q_z;
+    
 };
 
 
@@ -40,11 +41,15 @@ struct imu_data_t
 class Imu
 {
 public:
-    /**
-     * @brief 构造函数
-     * @param hfdcan 指向IMU所连接的FDCAN总线句柄的指针
-     * @param imu_master_id IMU模块的CAN ID
-     */
+
+    //数据包-->欧拉角--角速度--加速度--四元数
+    //对应关系同imu_data_t结构体定义顺序：euler[0] pitch...
+      fp32 euler[3];
+      fp32 gyro[3];
+      fp32 accel[3];
+      fp32 quat[4];
+     
+   //构造函数 指向IMU所连接的FDCAN总线句柄的指针
     Imu(FDCAN_HandleTypeDef* hfdcan, uint16_t imu_can_id, uint16_t imu_master_id);
 
     //任务流程函数

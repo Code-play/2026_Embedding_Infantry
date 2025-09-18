@@ -11,11 +11,6 @@
 #define CHASSIS_CONTROL_TIME_MS 2
 
 
-/**
-  * @brief          chassis_task
-  * @param[in]      pvParameters: NULL
-  * @retval         none
-  */
 
 
 #ifdef __cplusplus

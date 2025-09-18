@@ -3,103 +3,69 @@
 
 //暂时未对导入的库进行分类和删减
 #include "imu.h"
-#include "math.h"
-#include "fdcan.h"
 #include "Motor.h"
-#include "Shoot.h"
-#include "vision.h"
-#include "config.h"
-#include "user_lib.h"
+
 #include "Can_receive.h"
 #include "gimbal_task.h"
-#include "detect_task.h"
 #include "Communicate.h"
-#include "Remote_control.h"
-#include "struct_typedef.h"
 #include "First_order_filter.h"
-#include "First_high_pass_filter.h"
 
 
+// /*------------------------速度环pid-----------------------------*/
+// // bigyaw 速度环
+// #define YAW_SPEED_PID_KP 1000.0f //
+// #define YAW_SPEED_PID_KI 220.0f
+// #define YAW_SPEED_PID_KD 2400.0f
+// #define YAW_SPEED_PID_KF 0.0f
+// #define YAW_SPEED_PID_MAX_IOUT 2300.0f
+// #define YAW_SPEED_PID_MAX_OUT 2500.0f //15000
 
-/*------------------------速度环pid-----------------------------*/
-// bigyaw 速度环
-#define YAW_SPEED_PID_KP 1000.0f //
-#define YAW_SPEED_PID_KI 220.0f
-#define YAW_SPEED_PID_KD 2400.0f
-#define YAW_SPEED_PID_KF 0.0f
-#define YAW_SPEED_PID_MAX_IOUT 2300.0f
-#define YAW_SPEED_PID_MAX_OUT 2500.0f //15000
+// // pitch 速度环
+// #define PITCH_SPEED_PID_KP 3333.0f // 2900
+// #define PITCH_SPEED_PID_KI 0.0f
+// #define PITCH_SPEED_PID_KD 0.0f
+// #define PITCH_SPEED_PID_KF 0.0f
+// #define PITCH_SPEED_PID_MAX_IOUT 10.0f
+// #define PITCH_SPEED_PID_MAX_OUT 20000.0f //15000
 
-// pitch 速度环
-#define PITCH_SPEED_PID_KP 3333.0f // 2900
-#define PITCH_SPEED_PID_KI 0.0f
-#define PITCH_SPEED_PID_KD 0.0f
-#define PITCH_SPEED_PID_KF 0.0f
-#define PITCH_SPEED_PID_MAX_IOUT 10.0f
-#define PITCH_SPEED_PID_MAX_OUT 20000.0f //15000
+// /*------------------------------陀螺仪PID------------------------*/
+// // yaw轴陀螺仪PID 由陀螺仪角度控制
+// #define YAW_GYRO_PID_KP 35.0f
+// #define YAW_GYRO_PID_KI 0.1f
+// #define YAW_GYRO_PID_KD 600.0f
+// #define YAW_GYRO_PID_KF 0.0f
+// #define YAW_GYRO_PID_MAX_IOUT 0.2f
+// #define YAW_GYRO_PID_MAX_OUT 120.0f
 
-/*------------------------------陀螺仪PID------------------------*/
-// yaw轴陀螺仪PID 由陀螺仪角度控制
-#define YAW_GYRO_PID_KP 35.0f
-#define YAW_GYRO_PID_KI 0.1f
-#define YAW_GYRO_PID_KD 600.0f
-#define YAW_GYRO_PID_KF 0.0f
-#define YAW_GYRO_PID_MAX_IOUT 0.2f
-#define YAW_GYRO_PID_MAX_OUT 120.0f
-
-//pitch轴陀螺仪PID 由陀螺仪角度控制
-#define PITCH_GYRO_PID_KP 30.0f
-#define PITCH_GYRO_PID_KI 0.01f
-#define PITCH_GYRO_PID_KD 12.0f
-#define PITCH_GYRO_PID_KF 0.0f
-#define PITCH_GYRO_PID_MAX_IOUT 1.0f
-#define PITCH_GYRO_PID_MAX_OUT 100.0f
-
-
-/*------------------------------编码器PID------------------------*/
-//bigyaw编码器PID 由编码器角度控制
-#define YAW_ENCODE_PID_KP 8.0f
-#define YAW_ENCODE_PID_KI 0.0f
-#define YAW_ENCODE_PID_KD 15.0f
-#define YAW_ENCODE_PID_KF 300.0f
-#define YAW_ENCODE_PID_MAX_IOUT 0.0f
-#define YAW_ENCODE_PID_MAX_OUT 16.0f
-
-// pitch轴编码器PID 由编码器角度控制
-#define PITCH_ENCODE_PID_KP 30.0f
-#define PITCH_ENCODE_PID_KI 0.01f
-#define PITCH_ENCODE_PID_KD 3.0f
-#define PITCH_ENCODE_PID_KF 0.0f
-#define PITCH_ENCODE_PID_MAX_IOUT 1.0f
-#define PITCH_ENCODE_PID_MAX_OUT 100.0f
+// //pitch轴陀螺仪PID 由陀螺仪角度控制
+// #define PITCH_GYRO_PID_KP 30.0f
+// #define PITCH_GYRO_PID_KI 0.01f
+// #define PITCH_GYRO_PID_KD 12.0f
+// #define PITCH_GYRO_PID_KF 0.0f
+// #define PITCH_GYRO_PID_MAX_IOUT 1.0f
+// #define PITCH_GYRO_PID_MAX_OUT 100.0f
 
 
-/*---------------------按键--------------------*/
-// yaw,pitch控制通道以及状态开关通道
-#define YAW_CHANNEL 0
-#define PITCH_CHANNEL 1
-#define GIMBAL_MODE_CHANNEL 0
+// /*------------------------------编码器PID------------------------*/
+// //bigyaw编码器PID 由编码器角度控制
+// #define YAW_ENCODE_PID_KP 8.0f
+// #define YAW_ENCODE_PID_KI 0.0f
+// #define YAW_ENCODE_PID_KD 15.0f
+// #define YAW_ENCODE_PID_KF 300.0f
+// #define YAW_ENCODE_PID_MAX_IOUT 0.0f
+// #define YAW_ENCODE_PID_MAX_OUT 16.0f
 
-//掉头云台速度
-#define TURN_SPEED 0.04f
+// // pitch轴编码器PID 由编码器角度控制
+// #define PITCH_ENCODE_PID_KP 30.0f
+// #define PITCH_ENCODE_PID_KI 0.01f
+// #define PITCH_ENCODE_PID_KD 3.0f
+// #define PITCH_ENCODE_PID_KF 0.0f
+// #define PITCH_ENCODE_PID_MAX_IOUT 1.0f
+// #define PITCH_ENCODE_PID_MAX_OUT 100.0f
 
-//遥控器输入死区，因为遥控器存在差异，摇杆在中间，其值不一定为零
-#define RC_DEADBAND 10
-//云台 遥控器速度
-#define YAW_RC_SEN  -0.00001f // 右手系 z轴逆时针为正 但是遥控器通道向右为正 故加负号
-#define PITCH_RC_SEN -0.000010f
 
-//云台 鼠标速度
-#define YAW_MOUSE_SEN   -0.0001f
-#define PITCH_MOUSE_SEN 0.0001f
-
-#define YAW_ENCODE_SEN 0.01f
-#define PITCH_ENCODE_SEN 0.01f
-
-#define GIMBAL_CONTROL_TIME 1
-
-//云台测试模式 宏定义 0 为不使用测试模式
-#define GIMBAL_TEST_MODE 0
+#define PITCH_MAX_ANGLE 1.2f
+#define PITCH_MIN_ANGLE -0.5f
 
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
@@ -107,123 +73,45 @@
 
 #define GIMBAL_CONTROL_TIME 0.001f
 
-/*---------------------云台限幅与安装参数--------------------*/
-
-//电机measure数组的索引
-
-
-//电机正反装所对应的
-#define YAW_TURN 1
-#define PITCH_TURN 1
-
-//电机码盘值半圈的编码值
-#define HALF_ECD_RANGE 4096
-//电机码盘值一圈的编码值
-#define ECD_RANGE 8191
-
-//云台中值(中值所对应的编码器编码值) 0x0125
-#define ECD_YAW_MID 6015
-#define ECD_PITCH_MID 293
-
-//限幅
-#define MAX_GYRO_YAW PI
-#define MIN_GYRO_YAW -PI
-
-#define MAX_GYRO_PITCH 0.60f
-#define MIN_GYRO_PITCH -0.20f
-
-#define MAX_ENCODE_YAW PI
-#define MIN_ENCODE_YAW -PI
-
-#define MAX_ENCODE_PITCH 0.45f
-#define MIN_ENCODE_PITCH -0.34f
-
-//云台初始化回中值，允许的误差,并且在误差范围内停止一段时间以及最大时间6s后解除初始化状态，
-#define GIMBAL_TO_MID_ERROR 0.05f
-#define GIMBAL_TO_MID_STOP_TIME 200 
-#define GIMBAL_TO_MID_TIME 3000
-#define GIMBAL_CALI_REDUNDANT_ANGLE 0.1f
-// //云台初始化回中值的速度以及控制到的角度
-#define GIMBAL_TO_MID_PITCH_SPEED 0.001f 
-#define GIMBAL_TO_MID_YAW_SPEED 0.003f   
-
-#define YAW_TO_MID_SET 0.0f
-#define PITCH_TO_MID_SET 0.0f
 
 
 
-//判断遥控器无输入的时间以及遥控器无输入判断，设置云台yaw回中值以防陀螺仪漂移
-#define GIMBAL_MOTIONLESS_RC_DEADLINE 10
-#define GIMBAL_MOTIONLESS_TIME_MAX 3000
 
-//电机编码值转化成角度值
-#ifndef MOTOR_ECD_TO_RAD
-#define MOTOR_ECD_TO_RAD 0.000766990394f //      2*  PI  /8192
-#endif
-
-// gm6020转化成底盘角速度(rad/s)的比例，
-#define GM6020_MOTOR_RPM_TO_VECTOR PI/30
-
-//云台自锁C键长按判断
-#define PRESS_STOP_LONG_TIME 100
-#define KEY_STOP_GIMBAL if_key_singal_pessed(gimbal_RC, last_gimbal_RC, KEY_PRESSED_STOP_GIMBAL)
 
 //云台行为模式
 typedef enum
 {
     GIMBAL_ZERO_FORCE = 0,//无力
     GIMBAL_TO_MID,        //归中
-    GIMBAL_CHASSIS,       //跟随底盘
+    GIMBAL_TOP,       //跟随底盘
     GIMBAL_FREE,          //自由
 } gimbal_mode_e;
 
-//云台校准结构体
-typedef struct
-{
-    fp32 max_yaw;
-    fp32 min_yaw;
-    fp32 max_pitch;
-    fp32 min_pitch;
-    uint16_t max_yaw_ecd;
-    uint16_t min_yaw_ecd;
-    uint16_t max_pitch_ecd;
-    uint16_t min_pitch_ecd;
-    uint8_t step;
-} gimbal_step_cali_t;
+
 
 class Gimbal
 {
 public:
-    const RC_ctrl_t *gimbal_RC; //云台使用的遥控器指针
-    RC_ctrl_t *last_gimbal_RC;  //云台使用的遥控器指针
+    const VT13_RC_ctrl_t *gimbal_RC; //云台使用的遥控器指针
+    VT13_RC_ctrl_t *last_gimbal_RC;  //云台使用的遥控器指针
     //鼠标右键状态(用于自瞄判断)
-    bool_t press_r;
-    bool_t press_l;
-    bool_t is_shoot;
-    bool_t last_press_r;
-    uint16_t press_r_time;
-    uint16_t press_l_time;
 
-    uint16_t gimbal_last_key_v; //遥控器上次按键
 
-    gimbal_mode_e gimbal_mode;      //云台行为模式
-    gimbal_mode_e last_gimbal_mode; //云台上次控制状态机
-
+    Imu imu;
     DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
     DM_Motor gimbal_pitch_motor; //云台pitch电机数据
 
     First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
     First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波
 
-    uint8_t step;
-
-    bool_t gimbal_stop_flag; //云台自锁Flag
-
-    //云台自锁按键状态
-    bool_t press_stop;
-    bool_t last_press_C;
-    uint16_t press_stop_time; //按键时间
-
+    // uint16_t gimbal_last_key_v; //上一次的按键值
+    // uint8_t press_r;            //鼠标右键状态
+    // uint8_t last_press_r;       //上一次鼠标右键状态
+    // uint16_t press_r_time;      //鼠标右键按下计时
+    // uint8_t press_l;            //鼠标左键状态
+    // uint16_t press_l_time;      //鼠标左键按下计时 
+    uint16_t gimbal_mode;
+    uint16_t last_gimbal_mode;
 
     void init();                         //云台初始化
     void set_mode();                     //设置云台控制模式
@@ -235,23 +123,21 @@ public:
     void mode_change_save();             //模式切换数据保存
     void gimbal_data_update();           //云台数据计算更新
     void set_control();                  //设置云台控制量
-    void update_auto_pid();              //更新自瞄模式PID
     void solve();                        //云台控制PID计算
     void output();                       //输出电流
 
     /***************************(C) GIMBAL control *******************************/
-    void gimbal_to_mid_control(fp32 *yaw, fp32 *pitch);     //初始化模式
-    void gimbal_chassis_control(fp32 *yaw, fp32 *pitch);    //陀螺仪模式
+    void gimbal_top_control(fp32 *yaw, fp32 *pitch);    //陀螺仪模式
     void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //编码器模式
-    void gimbal_motionless_control(fp32 *yaw, fp32 *pitch); //无输入控制模式
+    fp32 gimbal_free_angle_limit(fp32 angle); //自由模式下的角度限幅
     /***************************(C) GIMBAL control *******************************/
 
 };
 
-bool_t gimbal_cmd_to_shoot_stop(void);
+
 
 //因为imu和gimbal都是全局对象，所以可以直接访问
 extern Gimbal gimbal;
-extern Imu imu;
+
 
 #endif

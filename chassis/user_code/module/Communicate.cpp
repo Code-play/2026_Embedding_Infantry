@@ -1,4 +1,4 @@
-#include "communicate.h"
+#include "Communicate.h"
 
 
 
@@ -13,10 +13,9 @@ Communicate communicate;
 
 void Communicate::init(){
     can_receive.init();
-	dt7.init(DT7_UART,DT7_Rx_Buffer,DT7_RX_BUFFER_SIZE);
     board.init(BOARD_UART, Board_Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
 	referee.init(&huart6, referee.Rx_Buffer, REFEREE_RX_BUFFER_SIZE);
-	vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
+	//vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
 }
 
 void Communicate::run(){
@@ -114,7 +113,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	//选择回调函数
 	if (huart->Instance == UART_REFEREE)
 	{
-		//这里还需要加点什么，涉及队列
 		referee.unpack();
 		HAL_UARTEx_ReceiveToIdle_IT(huart, referee.Rx_Buffer, referee.Rx_Buffer_Size);
 	}
@@ -132,9 +130,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		vt13.unpack();
 		HAL_UARTEx_ReceiveToIdle_IT(huart, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
-		
 	}
 	}
 	
-
-//para：huart,RX_Buffer, RX_Buffer_Size,

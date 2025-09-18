@@ -79,11 +79,7 @@ void DJI_Motor::update()
     this->encode_angle = ecd_to_angle(motor_measure->ecd);
 }
  
-DM_Motor::DM_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dm_motor_measure_t* motor_measure,esc_inf_t tmp,const Imu* imu_ptr = nullptr):
-    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm,imu_ptr),motor_measure(motor_measure),tmp(tmp)
-    {
-        
-    }
+
 
 void DM_Motor::update()
 {

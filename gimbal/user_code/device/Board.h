@@ -1,3 +1,6 @@
+#ifndef BOARD_H
+#define BOARD_H
+
 #include "main.h"
 #include "bsp_uart.h"
 #include "ws2812.h"
@@ -63,3 +66,5 @@ public:
     void unpack();
    
 };
+
+#endif  

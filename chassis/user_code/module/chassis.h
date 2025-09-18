@@ -152,8 +152,8 @@ struct speed_t
 class Chassis {
 public:
 
-    const RC_Ctrl *chassis_RC; //底盘使用的遥控器指针
-    RC_Ctrl *last_chassis_RC; //底盘使用的遥控器指针
+    const VT13_RC_ctrl_t *chassis_RC; //底盘使用的遥控器指针
+    VT13_RC_ctrl_t *last_chassis_RC; //底盘使用的遥控器指针
 
     uint16_t chassis_last_key_v;  //遥控器上次按键
 

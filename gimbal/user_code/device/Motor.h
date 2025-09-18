@@ -40,13 +40,10 @@
 
 */
 
-class Imu;//前置声明 
-
 class Motor{
 public:
 
-    //imu data pointer
-    const Imu* imu_ptr
+
 
     //speed & speed_set rad/s
     float speed;

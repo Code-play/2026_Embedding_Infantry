@@ -26,7 +26,7 @@ typedef enum
     CAN_PITCH_MOTOR_ID = 0x02, //pitch轴
     CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
 
-    //板间通信ID 不再使用CAN通信
+    
 
 } can_msg_id_e;
 
@@ -86,7 +86,7 @@ dji_motor_measure_t shoot_motor[3];
 //发送数组
 uint8_t can_send_data[8];
 
-//板间通信 现使用串口
+
 
 //初始化CAN通信
 void init();
@@ -98,7 +98,6 @@ const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
 
 //云台控制机构电机数据接收
 void get_dm_motor_measure(dm_motor_measure_t *dm_motor, uint8_t data[8]);
-void can_cmd_dm_motor(int16_t yaw,int16_t pitch,uint16_t ID);
 const dm_motor_measure_t *get_dm_motor_measure_point(uint8_t i);
 void mit_ctrl(fp32 pos, fp32 kp, fp32 kd,fp32 vel,fp32 tor, uint16_t id, uint16_t mode_id,esc_inf_t tmp);
 int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);

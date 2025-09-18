@@ -1,24 +1,26 @@
-#include "VT13_rc_ctrl.h"
+#include "VT13.h"
 #include "CRC8_CRC16.h"
 
+uint8_t VT13_Rx_Buffer[VT13_RX_BUFFER_SIZE];
 
-void VT13_receive::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
+void VT13::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
 {
+    this->Rx_Buffer = Rx_buf;
     this->Rx_Buffer_Size = Rx_buf_size;
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
 }
 
-const VT13_RC_ctrl_t *VT13_receive::get_vt13_remote_control_point()
+const VT13_RC_ctrl_t *VT13::get_vt13_remote_control_point()
 {
     return &vt13_rc_ctrl;
 }
 
-VT13_RC_ctrl_t *VT13_receive::get_last_vt13_remote_control_point()
+VT13_RC_ctrl_t *VT13::get_last_vt13_remote_control_point()
 {
     return &last_vt13_rc_ctrl;
 }
 
-void VT13_receive::unpack()
+void VT13::unpack()
 {
     // 保留上一次遥控器值
     last_vt13_rc_ctrl = vt13_rc_ctrl;

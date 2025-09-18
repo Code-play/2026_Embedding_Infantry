@@ -87,14 +87,17 @@ typedef __packed struct
 
 } VT13_RC_ctrl_t;
 
-class VT13_receive
+
+extern uint8_t VT13_Rx_Buffer[VT13_RX_BUFFER_SIZE];
+
+class VT13
 {
 public:
     VT13_RC_ctrl_t vt13_rc_ctrl;
     VT13_RC_ctrl_t last_vt13_rc_ctrl;
     
     // 数据接收
-    uint8_t Rx_Buffer[VT13_RX_BUFFER_SIZE];
+    uint8_t *Rx_Buffer;
     uint16_t Rx_Buffer_Size;
 
     // 初始化

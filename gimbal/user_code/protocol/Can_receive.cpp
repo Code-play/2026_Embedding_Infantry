@@ -41,24 +41,6 @@ void Can_receive::get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t 
 }
 
 
-/**
- * @brief          发送发射电机控制电流(0x201,0x202,0x203)
- * @param[in]      left_fric: (0x201) 3508电机控制电流, 范围 [-16384,16384]
- * @param[in]      right_fric: (0x202) 3508电机控制电流, 范围 [-16384,16384]
- * @param[in]      trigger: (0x203) 3508电机控制电流, 范围 [-16384,16384]
- * @retval         none
- */
-void Can_receive::can_cmd_shoot_motor(int16_t left_fric,int16_t right_fric,int16_t trigger,uint16_t ID)
-{
-    can_send_data[0] = left_fric >> 8;
-    can_send_data[1] = left_fric;
-    can_send_data[2] = right_fric >> 8;
-    can_send_data[3] = right_fric;
-    can_send_data[4] = trigger >> 8;
-    can_send_data[5] = trigger;
-
-    fdcanx_send_data(&SHOOT_CAN, ID , can_send_data, sizeof(can_send_data));
-}
 
 //---------------------------达妙电机控制相关函数 开始----------------------//
 //    发送控制结构电机（yaw轴或Pitch轴电机）电流(直接使用mit_ctrl函数即可)

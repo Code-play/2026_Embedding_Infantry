@@ -20,27 +20,23 @@ extern bool_t super_cap_switch;
 
 
 //底盘电机速度环PID       p     i    D     IOUT     OUT
-float SPEED_PID[5] = {6000.0f,0.0f,2.0f,2000.0f,6000.0f};
+float SPEED_PID[6] = {6000.0f,0.0f,2.0f,0.0f,2000.0f,6000.0f};
 
-float ENCODE_PID[5] = {0.0f,0.0f,0.0f,0.0f,0.0f};
+float ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
-float GYRO_PID[5] ={ 0.0f,0.0f,0.0f,0.0f,0.0f};
+float GYRO_PID[6] ={ 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
 //底盘跟随PID
-float FOLLOW_PID[5] = {16.66666f,0.0099999f,666.0f,0.233333f,10.0f};
+float FOLLOW_PID[5] = {16.66666f,0.0099999f,666.0f,0.0f,0.233333f,10.0f};
 
 uint16_t  CHASSIS_CANID[4]={CAN_MOTIVE_FR_MOTOR_ID,CAN_MOTIVE_FL_MOTOR_ID,CAN_MOTIVE_BL_MOTOR_ID,CAN_MOTIVE_BR_MOTOR_ID};
 
-/**
- * @brief          初始化变量，包括pid初始化， 遥控器指针初始化，3508底盘电机指针初始化，云台电机初始化，陀螺仪角度指针初始化
- * @param[out]
- * @retval         none
- */
+
 void Chassis::init()
 {
     
-    chassis_RC = dt7.get_remote_control_point();
-    last_chassis_RC = dt7.get_last_remote_control_point();
+    chassis_RC = vt13.get_remote_control_point();
+    last_chassis_RC = vt13.get_last_remote_control_point();
 
     chassis_last_key_v = 0;
     
@@ -185,38 +181,29 @@ void Chassis::set_contorl()
         z.speed_set = 0;
     }
 
-}
-
-/**
- * @brief          解算数据,并进行pid计算
- * @param[out]
- * @retval         none
- */
-void Chassis::solve()
-{
-    fp32 max_vector = 0.0f, vector_rate = 0.0f;
-    fp32 temp = 0.0f;
     fp32 wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度
 
-
-    //TODO 待完善
-    //全向运动分解
     chassis_vector_to_mecanum_wheel_speed(wheel_speed);
 
     for (int i = 0; i < 4; i++)
     {
         chassis_motive_motor[i]->set(wheel_speed[i], SPEED);
+    }
+
+}
+
+
+void Chassis::solve()
+{
+    for (int i = 0; i < 4; i++)
+    {
         chassis_motive_motor[i]->solve(SPEED);
     }
 }
 
 
 
-/**
- * @brief         输出电流
- * @param[in]
- * @retval         none
- */
+
 void Chassis::output()
 {
     if (chassis_behaviour_mode == CHASSIS_ZERO_FORCE)
@@ -265,14 +252,7 @@ void Chassis::chassis_behaviour_control_set(fp32 *vx_set, fp32 *vy_set, fp32 *an
 
 }
 
-/**
- * @brief          底盘无力的行为状态机下，底盘模式是raw，故而设定值会直接发送到can总线上故而将设定值都设置为0
- * @author         RM
- * @param[in]      vx_set前进的速度 设定值将直接发送到can总线上
- * @param[in]      vy_set左右的速度 设定值将直接发送到can总线上
- * @param[in]      wz_set旋转的速度 设定值将直接发送到can总线上
- * @retval         返回空
- */
+ 
 void Chassis::chassis_zero_force_control(fp32 *vx_can_set, fp32 *vy_can_set, fp32 *wz_can_set)
 {
     if (vx_can_set == NULL || vy_can_set == NULL || wz_can_set == NULL)

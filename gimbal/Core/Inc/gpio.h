@@ -40,7 +40,6 @@ void MX_GPIO_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 
-void GPIO_5V_PowerOn(void);
 
 /* USER CODE END Prototypes */
 

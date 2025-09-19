@@ -7,8 +7,8 @@
 
 #define RC_CH_VALUE_OFFSET      ((uint16_t)1024)
 #define VT13_HEADER_SIZE        sizeof(VT13_RC_ctrl_t)
-#define UART_VT13             UART7
-#define VT13_UART               (&huart7)
+#define UART_VT13             USART1
+#define VT13_UART               (&huart1)
 #define VT13_RX_BUFFER_SIZE     21
 
 /* 键盘按键偏移定义 */
@@ -87,14 +87,17 @@ typedef __packed struct
 
 } VT13_RC_ctrl_t;
 
-class VT13_receive
+
+extern uint8_t VT13_Rx_Buffer[VT13_RX_BUFFER_SIZE];
+
+class VT13
 {
 public:
     VT13_RC_ctrl_t vt13_rc_ctrl;
     VT13_RC_ctrl_t last_vt13_rc_ctrl;
     
     // 数据接收
-    uint8_t Rx_Buffer[VT13_RX_BUFFER_SIZE];
+    uint8_t *Rx_Buffer;
     uint16_t Rx_Buffer_Size;
 
     // 初始化

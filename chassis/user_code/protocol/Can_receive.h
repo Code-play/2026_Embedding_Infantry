@@ -35,36 +35,7 @@ typedef struct
 
 
 
-//底盘接收数据结构体
-typedef struct
-{
-  //遥控器数据
-  int16_t ch_0;
-  int16_t ch_2;
-  int16_t ch_3;
-  uint16_t v;
 
-  //云台状态
-  uint8_t s1;
-  uint8_t gimbal_behaviour;
-  fp32 gimbal_yaw_angle;
-
-} chassis_receive_t;
-
-//底盘发送数据结构体
-typedef struct
-{
-  //测试热量及ID
-  uint16_t shooter_barrel_heat_limit;//17mm测速热量上限
-  uint16_t shooter_17mm_1_barrel_heat; //1号17mm测速实时热量
-  fp32 bullet_speed;        // 17mm测速实时射速
-
-  uint8_t color;               //判断红蓝方
-  uint8_t robot_id;            //机器人编号
-  uint8_t chassis_behaviour;
-  uint8_t game_progress;
-
-} chassis_send_t;
 
 
 
@@ -79,11 +50,7 @@ dji_motor_measure_t chassis_motive_motor[4];
 uint8_t can_send_data[8];
 
 
-//板间通信
-//底盘接收信息
-chassis_receive_t chassis_receive;
-//底盘发送信息
-chassis_send_t chassis_send;
+
 
 
 

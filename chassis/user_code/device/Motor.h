@@ -31,19 +31,12 @@
 */
 
 
-class Motor{
+class Motor
+{
 public:
-    //speed & speed_set rad/s
-    float speed;
-    float speed_set;
 
-    //encode_angle & encode_angle_set  rad
-    float encode_angle;
-    float encode_angle_set;
-    
-    //gyro_angle & gyro_angle_set rad
-    float gyro_angle;
-    float gyro_angle_set;
+    Motor(){}
+    Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm);
 
     //MST canID
     uint16_t motor_id;
@@ -55,13 +48,26 @@ public:
     //encode_angle_PID
     Pid encode_angle_pid;
 
-    float current_give;
-    Motor(){}
-    Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm);
-                                                                                                                        
+    //speed & speed_set rad/s
+    float speed;
+    float speed_set;
+
+    //encode_angle & encode_angle_set  rad
+    float encode_angle;
+    float encode_angle_set;
+
+    //gyro_angle & gyro_angle_set rad
+    float gyro_angle;
+    float gyro_angle_set;
+
+     float current_give;
+    
+    // update the data  & set the mode &slove the pid
     void update();
     void set(float set,uint8_t mode);
     void solve(uint8_t mode);
+    
+                                                                                                                        
 
 };
 
@@ -83,6 +89,8 @@ public:
     void update();
 
 };
+
+
 
 
 

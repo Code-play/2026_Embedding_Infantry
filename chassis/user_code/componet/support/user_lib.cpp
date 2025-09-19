@@ -1,7 +1,7 @@
 #include "user_lib.h"
 #include "arm_math.h"
 
-//¿ìËÙ¿ª·½
+//ï¿½ï¿½ï¿½Ù¿ï¿½ï¿½ï¿½
 fp32 invSqrt(fp32 num)
 {
     fp32 halfnum = 0.5f * num;
@@ -13,29 +13,12 @@ fp32 invSqrt(fp32 num)
     return y;
 }
 
-/**
-  * @brief          Ð±²¨º¯Êý³õÊ¼»¯
-  * @author         RM
-  * @param[in]      Ð±²¨º¯Êý½á¹¹Ìå
-  * @param[in]      ¼ä¸ôµÄÊ±¼ä£¬µ¥Î» s
-  * @param[in]      ×î´óÖµ
-  * @param[in]      ×îÐ¡Öµ
-  * @retval         ·µ»Ø¿Õ
-  */
-void ramp_init(ramp_function_source_t *ramp_source_type, fp32 frame_period, fp32 max, fp32 min)
-{
-    ramp_source_type->frame_period = frame_period;
-    ramp_source_type->max_value = max;
-    ramp_source_type->min_value = min;
-    ramp_source_type->input = 0.0f;
-    ramp_source_type->out = 0.0f;
-}
 
 
 /**
-  * @brief  Ð±ÆÂº¯Êý
-  * @param  ÒªÔÚµ±Ç°Êä³öÁ¿ÉÏÀÛ¼ÓµÄÖµ£¬Ä¿±êÊä³öÁ¿£¬Ôö³¤ËÙÂÊ
-  * @retval Ä¿±êÊä³öÁ¿
+  * @brief  Ð±ï¿½Âºï¿½ï¿½ï¿½
+  * @param  Òªï¿½Úµï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Û¼Óµï¿½Öµï¿½ï¿½Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+  * @retval Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
   * @attention  
   */
 float RAMP_float( float final, float now, float ramp )
@@ -73,34 +56,14 @@ float RAMP_float( float final, float now, float ramp )
 
 
 
+
 /**
-  * @brief          Ð±²¨º¯Êý¼ÆËã£¬¸ù¾ÝÊäÈëµÄÖµ½øÐÐµþ¼Ó£¬ ÊäÈëµ¥Î»Îª /s ¼´Ò»ÃëºóÔö¼ÓÊäÈëµÄÖµ
+  * @brief          Ò»ï¿½×µï¿½Í¨ï¿½Ë²ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½
   * @author         RM
-  * @param[in]      Ð±²¨º¯Êý½á¹¹Ìå
-  * @param[in]      ÊäÈëÖµ
-  * @param[in]      ÂË²¨²ÎÊý
-  * @retval         ·µ»Ø¿Õ
-  */
-void ramp_calc(ramp_function_source_t *ramp_source_type, fp32 input)
-{
-    ramp_source_type->input = input;
-    ramp_source_type->out += ramp_source_type->input * ramp_source_type->frame_period;
-    if (ramp_source_type->out > ramp_source_type->max_value)
-    {
-        ramp_source_type->out = ramp_source_type->max_value;
-    }
-    else if (ramp_source_type->out < ramp_source_type->min_value)
-    {
-        ramp_source_type->out = ramp_source_type->min_value;
-    }
-}
-/**
-  * @brief          Ò»½×µÍÍ¨ÂË²¨³õÊ¼»¯
-  * @author         RM
-  * @param[in]      Ò»½×µÍÍ¨ÂË²¨½á¹¹Ìå
-  * @param[in]      ¼ä¸ôµÄÊ±¼ä£¬µ¥Î» s
-  * @param[in]      ÂË²¨²ÎÊý
-  * @retval         ·µ»Ø¿Õ
+  * @param[in]      Ò»ï¿½×µï¿½Í¨ï¿½Ë²ï¿½ï¿½á¹¹ï¿½ï¿½
+  * @param[in]      ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£¬ï¿½ï¿½Î» s
+  * @param[in]      ï¿½Ë²ï¿½ï¿½ï¿½ï¿½ï¿½
+  * @retval         ï¿½ï¿½ï¿½Ø¿ï¿½
   */
 void first_order_filter_init(first_order_filter_type_t *first_order_filter_type, fp32 frame_period, const fp32 num[1])
 {
@@ -112,33 +75,11 @@ void first_order_filter_init(first_order_filter_type_t *first_order_filter_type,
 
 
 
-//¾ø¶ÔÏÞÖÆ
-void abs_limit(fp32 *num, fp32 Limit)
-{
-    if (*num > Limit)
-    {
-        *num = Limit;
-    }
-    else if (*num < -Limit)
-    {
-        *num = -Limit;
-    }
-}
 
-//ÅÐ¶Ï·ûºÅÎ»
-fp32 sign(fp32 value)
-{
-    if (value >= 0.0f)
-    {
-        return 1.0f;
-    }
-    else
-    {
-        return -1.0f;
-    }
-}
 
-//¸¡µãËÀÇø
+
+
+//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 fp32 fp32_deadline(fp32 Value, fp32 minValue, fp32 maxValue)
 {
     if (Value < maxValue && Value > minValue)
@@ -148,7 +89,7 @@ fp32 fp32_deadline(fp32 Value, fp32 minValue, fp32 maxValue)
     return Value;
 }
 
-//int26ËÀÇø
+//int26ï¿½ï¿½ï¿½ï¿½
 int16_t int16_deadline(int16_t Value, int16_t minValue, int16_t maxValue)
 {
     if (Value < maxValue && Value > minValue)
@@ -158,7 +99,7 @@ int16_t int16_deadline(int16_t Value, int16_t minValue, int16_t maxValue)
     return Value;
 }
 
-//ÏÞ·ùº¯Êý
+//ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½
 fp32 fp32_constrain(fp32 Value, fp32 minValue, fp32 maxValue)
 {
     if (Value < minValue)
@@ -169,7 +110,7 @@ fp32 fp32_constrain(fp32 Value, fp32 minValue, fp32 maxValue)
         return Value;
 }
 
-//ÏÞ·ùº¯Êý
+//ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½
 int16_t int16_constrain(int16_t Value, int16_t minValue, int16_t maxValue)
 {
     if (Value < minValue)
@@ -180,7 +121,7 @@ int16_t int16_constrain(int16_t Value, int16_t minValue, int16_t maxValue)
         return Value;
 }
 
-//Ñ­»·ÏÞ·ùº¯Êý
+//Ñ­ï¿½ï¿½ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½
 fp32 loop_fp32_constrain(fp32 Input, fp32 minValue, fp32 maxValue)
 {
     if (maxValue < minValue)
@@ -207,10 +148,3 @@ fp32 loop_fp32_constrain(fp32 Input, fp32 minValue, fp32 maxValue)
     return Input;
 }
 
-//»¡¶È¸ñÊ½»¯Îª-PI~PI
-
-//½Ç¶È¸ñÊ½»¯Îª-180~180
-fp32 theta_format(fp32 Ang)
-{
-    return loop_fp32_constrain(Ang, -180.0f, 180.0f);
-}

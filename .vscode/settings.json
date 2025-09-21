@@ -4,7 +4,8 @@
     "usart.h": "c",
     "gpio.h": "c",
     "cstring": "cpp",
-    "macro_mutex.h": "c"
+    "macro_mutex.h": "c",
+    "cmath": "cpp"
   },
   "C_Cpp_Runner.cCompilerPath": "gcc",
   "C_Cpp_Runner.cppCompilerPath": "g++",

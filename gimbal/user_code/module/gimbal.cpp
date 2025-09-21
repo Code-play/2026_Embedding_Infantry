@@ -173,15 +173,15 @@ void Gimbal::set_mode()
 
 void Gimbal::switch_control()
 {
-    if (switch_is_up(gimbal_RC->rc.s[GIMBAL_MODE_CHANNEL]))
+    if (switch_is_up(gimbal_RC->rc.mode_sw))
     {
         gimbal_mode = GIMBAL_TOP;
     }
-    else if (switch_is_mid(gimbal_RC->rc.s[GIMBAL_MODE_CHANNEL]))
+    else if (switch_is_mid(gimbal_RC->rc.mode_sw))
     {
         gimbal_mode = GIMBAL_FREE;
     }
-    else if (switch_is_down(gimbal_RC->rc.s[GIMBAL_MODE_CHANNEL]))
+    else if (switch_is_down(gimbal_RC->rc.mode_sw))
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
@@ -261,7 +261,7 @@ void Gimbal::gimbal_top_control()
  * @param[in]      pitch: pitch轴角度控制，为角度的增量 单位 rad
  * @retval         none
  */
-void Gimbal::gimbal_free_control()
+void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 {
     if (yaw == NULL || pitch == NULL)
     {
@@ -270,13 +270,12 @@ void Gimbal::gimbal_free_control()
 
     //遥控器交互
     fp32 yaw_channel = 0, pitch_channel = 0;
-
+    
     rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
     rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
 
     *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
     *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
-
 
     gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.encode_angle_set+*yaw) , ENCODE_ANGLE);

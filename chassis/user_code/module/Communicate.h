@@ -6,8 +6,7 @@
 #include "Can_receive.h"
 #include "Referee.h"
 #include "ws2812.h"
-#include "DT7.h"
-#include "VT13_rc_ctrl.h"
+#include "VT13.h"
 #include "Board.h"
 
 //#define UART_REFEREE USART10
@@ -22,10 +21,8 @@ public:
 
     void run();
 };
+#endif
 
+extern VT13 vt13;
 extern Can_receive can_receive;
 extern Communicate communicate;
-extern Board board;
-extern DT7 dt7;
-extern VT13_receive vt13;
-#endif

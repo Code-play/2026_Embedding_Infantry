@@ -3,7 +3,7 @@
 
 #include "struct_typedef.h"
 #include "First_order_filter.h"
-#include "DT7.h"
+//#include "DT7.h"
 #include "Motor.h"
 #include "Pid.h"
 #include "Super_cap.h"
@@ -118,6 +118,10 @@
 #define MISS_BEGIN 1
 #define MISS_OVER 2
 
+//云台行为模式判断
+#define switch_is_down(x) ((x) == 0)
+#define switch_is_mid(x) ((x) == 1)
+#define switch_is_up(x)  ((x) == 2)
 
 #define CHASSIS_CONTROL_TIME 0.002f
 #define PISA_DELAY_TIME 500

@@ -1,8 +1,8 @@
 chassis\heap_4.o: ../Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.c
-chassis\heap_4.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+chassis\heap_4.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
 chassis\heap_4.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\heap_4.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\heap_4.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\heap_4.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\heap_4.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\heap_4.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\heap_4.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\heap_4.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h

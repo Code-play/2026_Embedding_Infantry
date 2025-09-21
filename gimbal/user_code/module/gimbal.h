@@ -73,6 +73,25 @@
 
 #define GIMBAL_CONTROL_TIME 0.001f
 
+//云台双轴遥控器通道定义
+#define YAW_CHANNEL 2
+#define PITCH_CHANNEL 3
+
+//云台行为模式判断
+#define switch_is_down(x) ((x) == 0)
+#define switch_is_mid(x) ((x) == 1)
+#define switch_is_up(x)  ((x) == 2)
+
+//遥控器死区
+#define RC_DEADBAND 10
+
+//云台 遥控器速度
+#define YAW_RC_SEN  -0.00001f // 右手系 z轴逆时针为正 但是遥控器通道向右为正 故加负号
+#define PITCH_RC_SEN -0.000010f
+
+//云台 鼠标速度
+#define YAW_MOUSE_SEN   -0.0001f
+#define PITCH_MOUSE_SEN 0.0001f
 
 
 

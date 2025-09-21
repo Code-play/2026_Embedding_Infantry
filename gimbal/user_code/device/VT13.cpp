@@ -46,7 +46,7 @@ void VT13::unpack()
         vt13_rc_ctrl.rc.right_button = ((Rx_Buffer[8] >> 0) & 0x01);
         // 解析轮子值
         vt13_rc_ctrl.rc.wheel = ((Rx_Buffer[8] >> 1) | (Rx_Buffer[9] << 7)) & 0x07FF;
-        // 解析快门值
+        // 解析扳机值
         vt13_rc_ctrl.rc.shutter = (Rx_Buffer[9] >> 4) & 0x01;
         
         // 解析鼠标X轴值

@@ -1,9 +1,9 @@
 #include "VT13.h"
-#include "CRC8_CRC16.h"
+
 
 
 void VT13::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
-{
+{   
     this->Rx_Buffer_Size = Rx_buf_size;
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
 }

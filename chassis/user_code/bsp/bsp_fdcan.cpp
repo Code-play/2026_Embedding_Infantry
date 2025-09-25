@@ -1,4 +1,5 @@
 #include "bsp_fdcan.h"
+int yyyhhh=0;
 /**
 ************************************************************************
 * @brief:      	can_bsp_init(void)
@@ -10,12 +11,18 @@
 void can_bsp_init(void)
 {
 	can_filter_init();
-	HAL_FDCAN_Start(&hfdcan1);                               //开启FDCAN
+	if (HAL_FDCAN_Start(&hfdcan1) != HAL_OK)
+    {
+        
+        while(1){yyyhhh++;}; 
+    }                               //开启FDCAN
 	HAL_FDCAN_Start(&hfdcan2);
 	HAL_FDCAN_Start(&hfdcan3);
 	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
 	HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
 	HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+  
+
 }
 /**
 ************************************************************************
@@ -68,15 +75,16 @@ uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data
   TxHeader.Identifier = id;
   TxHeader.IdType = FDCAN_STANDARD_ID;																// 标准ID 
   TxHeader.TxFrameType = FDCAN_DATA_FRAME;														// 数据帧 
-  TxHeader.DataLength = len << 16;																		// 发送数据长度 
+  TxHeader.DataLength =8 ;																	// 发送数据长度 
   TxHeader.ErrorStateIndicator = FDCAN_ESI_ACTIVE;										// 设置错误状态指示 								
   TxHeader.BitRateSwitch = FDCAN_BRS_OFF;															// 不开启可变波特率 
   TxHeader.FDFormat = FDCAN_CLASSIC_CAN;															// 普通CAN格式 
   TxHeader.TxEventFifoControl = FDCAN_NO_TX_EVENTS;										// 用于发送事件FIFO控制, 不存储 
   TxHeader.MessageMarker = 0x00; 			// 用于复制到TX EVENT FIFO的消息Maker来识别消息状态，范围0到0xFF                
     
-  if(HAL_FDCAN_AddMessageToTxFifoQ(hfdcan, &TxHeader, data)!=HAL_OK){
-    
+  if(HAL_FDCAN_AddMessageToTxFifoQ(hfdcan, &TxHeader, data)!=HAL_OK)
+  {
+
 		return 1;//发送
   }
 	return 0;	

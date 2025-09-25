@@ -1,6 +1,8 @@
 #include "Pid.h"
 
 #include "user_lib.h"
+fp32 yyyh=0;
+fp32 yyyyh=0;
 fp32 c=0;
 #define NOW 0
 #define OLD 1
@@ -17,8 +19,27 @@ fp32 c=0;
             input = -max;      \
         }                      \
     }
+//yyh
+void Pid::init(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32 erro_delta_)
+{
+    mode = mode_;
+    data.Kp = pid_parm[0];
+    data.Ki = pid_parm[1];
+    data.Kd = pid_parm[2];
+    data.kf = pid_parm[3];
+    data.max_iout = pid_parm[3];
+    data.max_out = pid_parm[4];
+    data.ref_last = *ref_;
+    data.set = set_;
+    data.ref = ref_;
+    data.error = *set_ - *ref_;
 
-
+    yyyh=data.error;
+    yyyyh=data.ref_last;
+    
+    if (data.mode == PID_ANGLE)
+         data.error_delta = erro_delta_;
+}
 
 Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
 {

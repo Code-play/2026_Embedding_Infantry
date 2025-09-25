@@ -1,9 +1,7 @@
 #include "Motor.h"
+fp32 yyh=0;
 
-
-Motor::Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm): 
-    speed_pid(PID_SPEED, speed_pid_parm, &speed, &speed_set),encode_angle_pid(PID_ANGLE, encode_angle_pid_parm, &encode_angle, &encode_angle_set),
-    gyro_angle_pid(PID_ANGLE, gyro_angle_pid_parm, &gyro_angle, &gyro_angle_set),motor_id(motor_id)
+Motor::Motor(uint16_t motor_id): motor_id(motor_id)
     {
         this->speed=0;
         this->speed_set=0;
@@ -43,6 +41,7 @@ void Motor::solve(uint8_t mode)
     {
     case SPEED:
         current_give = speed_pid.pid_calc();
+        yyh = current_give;
         break;
     case ENCODE_ANGLE:
         speed_set = encode_angle_pid.pid_calc();

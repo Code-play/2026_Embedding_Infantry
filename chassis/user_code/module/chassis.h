@@ -164,7 +164,7 @@ public:
     chassis_behaviour_e chassis_behaviour_mode; //底盘行为状态机
     chassis_behaviour_e last_chassis_behaviour_mode; //底盘上次行为状态机
 
-    DJI_Motor* chassis_motive_motor[4]; //底盘动力电机数据
+    DJI_Motor chassis_motive_motor[4]; //底盘动力电机数据
 
     First_order_filter chassis_cmd_slow_set_vx;        //使用一阶低通滤波减缓设定值
     First_order_filter chassis_cmd_slow_set_vy;        //使用一阶低通滤波减缓设定值

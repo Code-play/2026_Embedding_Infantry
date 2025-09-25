@@ -45,6 +45,7 @@ public:
     pid_data_t data;
     Pid() {}
     Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_);
+    void init(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32 erro_delta_);
 
     fp32 pid_calc(); 
 

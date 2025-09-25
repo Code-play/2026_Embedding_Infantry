@@ -1,7 +1,6 @@
 #include "chassis.h"
 
-float zzh[4];
-fp32 b = 0;
+
 
 //底盘模块 对象
 Chassis chassis;
@@ -44,8 +43,13 @@ void Chassis::init()
     chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     last_chassis_behaviour_mode = chassis_behaviour_mode;
 
-    for(int i=0;i<4;i++){
-        chassis_motive_motor[i] = &DJI_Motor(CHASSIS_CANID[i], SPEED_PID, ENCODE_PID, GYRO_PID, can_receive.get_motor_chassis_measure_point(i), 0, DJI_ECD_RANGE);
+    for(int i=0;i<4;i++)
+    {
+        chassis_motive_motor[i] = DJI_Motor(CHASSIS_CANID[i],  can_receive.get_motor_chassis_measure_point(i), 0, DJI_ECD_RANGE);
+        chassis_motive_motor[i].speed_pid.init(PID_SPEED, SPEED_PID, &chassis_motive_motor[i].speed, &chassis_motive_motor[i].speed_set, NULL);
+        chassis_motive_motor[i].encode_angle_pid.init(PID_ANGLE, ENCODE_PID, &chassis_motive_motor[i].encode_angle, &chassis_motive_motor[i].encode_angle_set, NULL);
+        chassis_motive_motor[i].gyro_angle_pid.init(PID_ANGLE, GYRO_PID, &chassis_motive_motor[i].gyro_angle, &chassis_motive_motor[i].gyro_angle_set, NULL);
+        chassis_motive_motor[i].speed_pid.pid_clear();
     }
 
     const static fp32 chassis_x_order_filter[1] = {CHASSIS_ACCEL_X_NUM};
@@ -108,15 +112,15 @@ void Chassis::feedback_update()
     //更新电机数据
     for (uint8_t i = 0; i < 4; ++i)
     {
-        chassis_motive_motor[i]->update();
+        chassis_motive_motor[i].update();
     }
 
     //更新底盘x, y, z速度值,右手坐标系
 
     //TODO,理论解释
-    x.speed = (-chassis_motive_motor[0]->speed + chassis_motive_motor[1]->speed + chassis_motive_motor[2]->speed - chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
-    y.speed = (-chassis_motive_motor[0]->speed - chassis_motive_motor[1]->speed + chassis_motive_motor[2]->speed + chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
-    z.speed = (-chassis_motive_motor[0]->speed - chassis_motive_motor[1]->speed - chassis_motive_motor[2]->speed - chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
+    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
+    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
+    z.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed - chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
 
     //底盘相对于云台的角度,由云台发送过来 编码器中的角度
     //chassis_relative_angle = can_receive.chassis_receive.gimbal_yaw_angle;
@@ -182,15 +186,14 @@ void Chassis::set_contorl()
         z.speed_set = 0;
     }
 
-    fp32 wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度
+    float wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度
 
     chassis_vector_to_mecanum_wheel_speed(wheel_speed);
 
     for (int i = 0; i < 4; i++)
     {
-        chassis_motive_motor[i]->set(wheel_speed[i], SPEED);
-        //调试代码到这一步了
-		zzh[i] = chassis_motive_motor[i]->speed_set;
+        chassis_motive_motor[i].set(wheel_speed[i], SPEED);
+       
     }
 
 }
@@ -200,7 +203,7 @@ void Chassis::solve()
 {
     for (int i = 0; i < 4; i++)
     {
-        chassis_motive_motor[i]->solve(SPEED);
+        chassis_motive_motor[i].solve(SPEED);
 				
 	
 }
@@ -215,12 +218,11 @@ void Chassis::output()
     {
         for (int i = 0; i < 4; i++)
         {
-            chassis_motive_motor[i]->current_give = 0;
+            chassis_motive_motor[i].current_give = 0;
         }
     }
-
-     can_receive.can_cmd_dji_motor(chassis_motive_motor[0]->current_give, chassis_motive_motor[1]->current_give,
-                                 chassis_motive_motor[2]->current_give, chassis_motive_motor[3]->current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
+     can_receive.can_cmd_dji_motor(chassis_motive_motor[0].current_give, chassis_motive_motor[1].current_give,
+                                 chassis_motive_motor[2].current_give, chassis_motive_motor[3].current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
 
 }
 
@@ -414,8 +416,6 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
  */
 void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
 {
-		b++;
-	
 		
     wheel_speed[0] = -x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
     wheel_speed[1] = x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;

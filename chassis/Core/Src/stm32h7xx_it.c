@@ -312,13 +312,10 @@ void UART7_IRQHandler(void)
 /**
   * @brief This function handles USART10 global interrupt.
   */
-
- //检测中断是否被触发
- uint8_t usart10_irq_count = 0;
 void USART10_IRQHandler(void)
 {
   /* USER CODE BEGIN USART10_IRQn 0 */
-  usart10_irq_count++;
+
   /* USER CODE END USART10_IRQn 0 */
   HAL_UART_IRQHandler(&huart10);
   /* USER CODE BEGIN USART10_IRQn 1 */

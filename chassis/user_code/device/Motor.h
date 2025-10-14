@@ -36,7 +36,7 @@ class Motor
 public:
 
     Motor(){}
-    Motor(uint16_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm);
+    Motor(uint16_t motor_id);
 
     //MST canID
     uint16_t motor_id;
@@ -49,6 +49,7 @@ public:
     Pid encode_angle_pid;
 
     //speed & speed_set rad/s
+    //yyh
     float speed;
     float speed_set;
 
@@ -60,7 +61,7 @@ public:
     float gyro_angle;
     float gyro_angle_set;
 
-     float current_give;
+    float current_give;
     
     // update the data  & set the mode &slove the pid
     void update();
@@ -82,8 +83,8 @@ public:
     uint16_t max_ecd;
     DJI_Motor(){}
     const dji_motor_measure_t *motor_measure;
-    DJI_Motor(uint8_t motor_id,const float * speed_pid_parm,const float * encode_angle_pid_parm,const float * gyro_angle_pid_parm,const dji_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
-    Motor(motor_id, speed_pid_parm, encode_angle_pid_parm, gyro_angle_pid_parm),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
+    DJI_Motor(uint8_t motor_id,const dji_motor_measure_t* motor_measure,uint16_t offset_ecd,uint16_t max_ecd):
+    Motor(motor_id),motor_measure(motor_measure),offset_ecd(offset_ecd),max_ecd(max_ecd){}
     fp32 ecd_to_angle(uint16_t ecd);
 
     void update();

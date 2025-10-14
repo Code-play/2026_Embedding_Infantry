@@ -27,16 +27,15 @@ float ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 float GYRO_PID[6] ={ 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
 //底盘跟随PID
-float FOLLOW_PID[5] = {16.66666f,0.0099999f,666.0f,0.0f,0.233333f,10.0f};
+float FOLLOW_PID[6] = {16.66666f,0.0099999f,666.0f,0.0f,0.233333f,10.0f};
 
 uint16_t  CHASSIS_CANID[4]={CAN_MOTIVE_FR_MOTOR_ID,CAN_MOTIVE_FL_MOTOR_ID,CAN_MOTIVE_BL_MOTOR_ID,CAN_MOTIVE_BR_MOTOR_ID};
 
 
 void Chassis::init()
 {
-    
-    chassis_RC = vt13.get_remote_control_point();
-    last_chassis_RC = vt13.get_last_remote_control_point();
+    chassis_RC = vt13.get_vt13_remote_control_point();
+    last_chassis_RC = vt13.get_last_vt13_remote_control_point();
 
     chassis_last_key_v = 0;
     
@@ -44,8 +43,13 @@ void Chassis::init()
     chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     last_chassis_behaviour_mode = chassis_behaviour_mode;
 
-    for(int i=0;i<4;i++){
-        chassis_motive_motor[i] = &DJI_Motor(CHASSIS_CANID[i], SPEED_PID, ENCODE_PID, GYRO_PID, can_receive.get_motor_chassis_measure_point(i), 0, DJI_ECD_RANGE);
+    for(int i=0;i<4;i++)
+    {
+        chassis_motive_motor[i] = DJI_Motor(CHASSIS_CANID[i],  can_receive.get_motor_chassis_measure_point(i), 0, DJI_ECD_RANGE);
+        chassis_motive_motor[i].speed_pid.init(PID_SPEED, SPEED_PID, &chassis_motive_motor[i].speed, &chassis_motive_motor[i].speed_set, NULL);
+        chassis_motive_motor[i].encode_angle_pid.init(PID_ANGLE, ENCODE_PID, &chassis_motive_motor[i].encode_angle, &chassis_motive_motor[i].encode_angle_set, NULL);
+        chassis_motive_motor[i].gyro_angle_pid.init(PID_ANGLE, GYRO_PID, &chassis_motive_motor[i].gyro_angle, &chassis_motive_motor[i].gyro_angle_set, NULL);
+        chassis_motive_motor[i].speed_pid.pid_clear();
     }
 
     const static fp32 chassis_x_order_filter[1] = {CHASSIS_ACCEL_X_NUM};
@@ -83,19 +87,20 @@ void Chassis::set_mode()
     last_chassis_behaviour_mode = chassis_behaviour_mode;
 
     //遥控器设置模式
-    if (switch_is_up(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆上 底盘行为 跟随云台
+    if (switch_is_up(chassis_RC->rc.mode_sw)) //左C 底盘行为 跟随云台
     {
         chassis_behaviour_mode = CHASSIS_TOP;
     }
-    else if (switch_is_mid(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆中 底盘行为 自主运动
+    else if (switch_is_mid(chassis_RC->rc.mode_sw)) //中N 底盘行为 自主运动
     {
         chassis_behaviour_mode = CHASSIS_FREE;
     }
-    else if (switch_is_down(chassis_RC->rc.s[CHASSIS_MODE_CHANNEL])) //右拨杆下 底盘行为 无力
+    else if (switch_is_down(chassis_RC->rc.mode_sw)) //右S 底盘行为 无力
     {
         chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     }
 }
+
 
 /**
  * @brief          底盘测量数据更新，包括电机速度，欧拉角度，机器人速度
@@ -107,18 +112,18 @@ void Chassis::feedback_update()
     //更新电机数据
     for (uint8_t i = 0; i < 4; ++i)
     {
-        chassis_motive_motor[i]->update();
+        chassis_motive_motor[i].update();
     }
 
     //更新底盘x, y, z速度值,右手坐标系
 
     //TODO,理论解释
-    x.speed = (-chassis_motive_motor[0]->speed + chassis_motive_motor[1]->speed + chassis_motive_motor[2]->speed - chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
-    y.speed = (-chassis_motive_motor[0]->speed - chassis_motive_motor[1]->speed + chassis_motive_motor[2]->speed + chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
-    z.speed = (-chassis_motive_motor[0]->speed - chassis_motive_motor[1]->speed - chassis_motive_motor[2]->speed - chassis_motive_motor[3]->speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
+    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
+    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
+    z.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed - chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
 
     //底盘相对于云台的角度,由云台发送过来 编码器中的角度
-    chassis_relative_angle = can_receive.chassis_receive.gimbal_yaw_angle;
+    //chassis_relative_angle = can_receive.chassis_receive.gimbal_yaw_angle;
 
 
 }
@@ -162,9 +167,9 @@ void Chassis::set_contorl()
         }
 
         //速度限幅
-        x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
-        z.speed_set = fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
+        x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        z.speed_set = loop_fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
         
     }
     else if (chassis_behaviour_mode == CHASSIS_FREE)
@@ -176,18 +181,19 @@ void Chassis::set_contorl()
 
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
         y.speed_set = -sin_yaw * vx_set + cos_yaw * vy_set;
-        x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = 0;
     }
 
-    fp32 wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度
+    float wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度
 
     chassis_vector_to_mecanum_wheel_speed(wheel_speed);
 
     for (int i = 0; i < 4; i++)
     {
-        chassis_motive_motor[i]->set(wheel_speed[i], SPEED);
+        chassis_motive_motor[i].set(wheel_speed[i], SPEED);
+       
     }
 
 }
@@ -197,9 +203,11 @@ void Chassis::solve()
 {
     for (int i = 0; i < 4; i++)
     {
-        chassis_motive_motor[i]->solve(SPEED);
-    }
+        chassis_motive_motor[i].solve(SPEED);
+				
+	
 }
+    }
 
 
 
@@ -210,12 +218,11 @@ void Chassis::output()
     {
         for (int i = 0; i < 4; i++)
         {
-            chassis_motive_motor[i]->current_give = 0;
+            chassis_motive_motor[i].current_give = 0;
         }
     }
-
-     can_receive.can_cmd_dji_motor(chassis_motive_motor[0]->current_give, chassis_motive_motor[1]->current_give,
-                                 chassis_motive_motor[2]->current_give, chassis_motive_motor[3]->current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
+     can_receive.can_cmd_dji_motor(chassis_motive_motor[0].current_give, chassis_motive_motor[1].current_give,
+                                 chassis_motive_motor[2].current_give, chassis_motive_motor[3].current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
 
 }
 
@@ -409,6 +416,7 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
  */
 void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
 {
+		
     wheel_speed[0] = -x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
     wheel_speed[1] = x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
     wheel_speed[2] = x.speed_set + y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;

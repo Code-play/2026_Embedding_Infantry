@@ -4,11 +4,12 @@
 #include "struct_typedef.h"
 #include "main.h"
 #include "bsp_uart.h"
+#include "CRC8_CRC16.h"
 
 #define RC_CH_VALUE_OFFSET      ((uint16_t)1024)
 #define VT13_HEADER_SIZE        sizeof(VT13_RC_ctrl_t)
-#define UART_VT13             USART1
-#define VT13_UART               (&huart1)
+#define UART_VT13             	UART7
+#define VT13_UART               (&huart7)
 #define VT13_RX_BUFFER_SIZE     21
 
 /* 键盘按键偏移定义 */
@@ -58,17 +59,22 @@
 #define MOUSE_Y_MOVE_SPEED_VT13    (vt13.vt13_rc_ctrl.mouse.y)
 #define MOUSE_Z_MOVE_SPEED_VT13    (vt13.vt13_rc_ctrl.mouse.z)
 
+
+/* 通道值定义 */
+#define RC_CH_VALUE_MAX 1684
+#define RC_CH_VALUE_MIN 364
+
 typedef __packed struct
 {
         __packed struct
         {
-                int16_t ch[4];
-                uint8_t mode_sw;
-                uint8_t stop;
-                uint8_t left_button;//fn;
-                uint8_t	right_button;
-                int16_t wheel;
-                uint8_t shutter;
+                int16_t ch[4];     //通道0~3       
+                uint8_t mode_sw;    //档位开关
+                uint8_t stop;     //暂停按键
+                uint8_t left_button;    //自左;
+                uint8_t	right_button;   //自右;
+                int16_t wheel;          //拨轮
+                uint8_t shutter;        //扳机
         } rc;
         __packed struct
         {
@@ -86,6 +92,9 @@ typedef __packed struct
         uint16_t crc16;
 
 } VT13_RC_ctrl_t;
+
+
+//extern uint8_t VT13_Rx_Buffer[VT13_RX_BUFFER_SIZE];
 
 class VT13
 {

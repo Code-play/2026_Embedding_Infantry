@@ -1,9 +1,9 @@
 chassis\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/queue.c
-chassis\queue.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
-chassis\queue.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\string.h
+chassis\queue.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
+chassis\queue.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\string.h
 chassis\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\queue.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\queue.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\queue.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\queue.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\queue.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h

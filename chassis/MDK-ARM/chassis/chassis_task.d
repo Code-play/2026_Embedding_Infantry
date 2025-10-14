@@ -2,8 +2,8 @@ chassis\chassis_task.o: ..\user_code\application\chassis_task.cpp
 chassis\chassis_task.o: ..\user_code\application\chassis_task.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\chassis_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\chassis_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\chassis_task.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
@@ -31,7 +31,7 @@ chassis\chassis_task.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\chassis_task.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\chassis_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\math.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h
@@ -49,7 +49,6 @@ chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_flash_
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_hsem.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c_ex.h
-chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_ospi.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr_ex.h
 chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_spi.h
@@ -64,22 +63,28 @@ chassis\chassis_task.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex
 chassis\chassis_task.o: ../user_code/module/chassis.h
 chassis\chassis_task.o: ../user_code/componet/include/struct_typedef.h
 chassis\chassis_task.o: ../user_code/algorithm/First_order_filter.h
-chassis\chassis_task.o: ../user_code/device/DT7.h
-chassis\chassis_task.o: ../user_code/bsp/bsp_uart.h
-chassis\chassis_task.o: ../Core/Inc/usart.h
-chassis\chassis_task.o: ../user_code/bsp/ws2812.h
 chassis\chassis_task.o: ../user_code/device/Motor.h
 chassis\chassis_task.o: ../user_code/protocol/Can_receive.h
 chassis\chassis_task.o: ../user_code/bsp/bsp_fdcan.h
 chassis\chassis_task.o: ../Core/Inc/fdcan.h
+chassis\chassis_task.o: ../user_code/bsp/ws2812.h
 chassis\chassis_task.o: ../user_code/algorithm/Pid.h
 chassis\chassis_task.o: ../user_code/componet/support/user_lib.h
 chassis\chassis_task.o: ../user_code/device/Super_cap.h
 chassis\chassis_task.o: ../user_code/module/communicate.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis_task.o: ../user_code/device/Referee.h
+chassis\chassis_task.o: ../user_code/bsp/bsp_uart.h
+chassis\chassis_task.o: ../Core/Inc/usart.h
+chassis\chassis_task.o: ../user_code/componet/support/fifo.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdio.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\string.h
+chassis\chassis_task.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
+chassis\chassis_task.o: ../user_code/bsp/bsp_buzzer.h
+chassis\chassis_task.o: ../Core/Inc/tim.h
+chassis\chassis_task.o: ../user_code/device/VT13.h
+chassis\chassis_task.o: ../user_code/componet/support/CRC8_CRC16.h
 chassis\chassis_task.o: ../user_code/device/Board.h
 chassis\chassis_task.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\chassis_task.o: ../user_code/componet/include/arm_math.h
 chassis\chassis_task.o: ../Drivers/CMSIS/Include/core_cm7.h
-chassis\chassis_task.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\string.h

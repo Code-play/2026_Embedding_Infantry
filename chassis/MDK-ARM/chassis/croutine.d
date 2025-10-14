@@ -1,7 +1,7 @@
 chassis\croutine.o: ../Middlewares/Third_Party/FreeRTOS/Source/croutine.c
 chassis\croutine.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\croutine.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\croutine.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\croutine.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\croutine.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\croutine.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\croutine.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\croutine.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h

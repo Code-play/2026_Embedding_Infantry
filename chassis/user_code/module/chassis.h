@@ -3,7 +3,7 @@
 
 #include "struct_typedef.h"
 #include "First_order_filter.h"
-#include "DT7.h"
+//#include "DT7.h"
 #include "Motor.h"
 #include "Pid.h"
 #include "Super_cap.h"
@@ -118,6 +118,10 @@
 #define MISS_BEGIN 1
 #define MISS_OVER 2
 
+//云台行为模式判断
+#define switch_is_down(x) ((x) == 0)
+#define switch_is_mid(x) ((x) == 1)
+#define switch_is_up(x)  ((x) == 2)
 
 #define CHASSIS_CONTROL_TIME 0.002f
 #define PISA_DELAY_TIME 500
@@ -160,7 +164,7 @@ public:
     chassis_behaviour_e chassis_behaviour_mode; //底盘行为状态机
     chassis_behaviour_e last_chassis_behaviour_mode; //底盘上次行为状态机
 
-    DJI_Motor* chassis_motive_motor[4]; //底盘动力电机数据
+    DJI_Motor chassis_motive_motor[4]; //底盘动力电机数据
 
     First_order_filter chassis_cmd_slow_set_vx;        //使用一阶低通滤波减缓设定值
     First_order_filter chassis_cmd_slow_set_vy;        //使用一阶低通滤波减缓设定值

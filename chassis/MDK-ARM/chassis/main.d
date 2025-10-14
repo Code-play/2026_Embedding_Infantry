@@ -7,7 +7,7 @@ chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_def.h
 chassis\main.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7xx.h
 chassis\main.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h
 chassis\main.o: ../Drivers/CMSIS/Include/core_cm7.h
-chassis\main.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\main.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\main.o: ../Drivers/CMSIS/Include/cmsis_version.h
 chassis\main.o: ../Drivers/CMSIS/Include/cmsis_compiler.h
 chassis\main.o: ../Drivers/CMSIS/Include/cmsis_armcc.h
@@ -15,8 +15,8 @@ chassis\main.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\main.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\main.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\main.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
+chassis\main.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\main.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\math.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h
@@ -34,7 +34,6 @@ chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_flash_ex.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_hsem.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_i2c_ex.h
-chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_ospi.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pwr_ex.h
 chassis\main.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_spi.h
@@ -63,7 +62,6 @@ chassis\main.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.
 chassis\main.o: ../Core/Inc/adc.h
 chassis\main.o: ../Core/Inc/dma.h
 chassis\main.o: ../Core/Inc/fdcan.h
-chassis\main.o: ../Core/Inc/octospi.h
 chassis\main.o: ../Core/Inc/spi.h
 chassis\main.o: ../Core/Inc/tim.h
 chassis\main.o: ../Core/Inc/usart.h

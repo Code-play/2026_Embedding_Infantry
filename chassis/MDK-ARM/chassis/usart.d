@@ -8,7 +8,7 @@ chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_def.h
 chassis\usart.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7xx.h
 chassis\usart.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h
 chassis\usart.o: ../Drivers/CMSIS/Include/core_cm7.h
-chassis\usart.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
+chassis\usart.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
 chassis\usart.o: ../Drivers/CMSIS/Include/cmsis_version.h
 chassis\usart.o: ../Drivers/CMSIS/Include/cmsis_compiler.h
 chassis\usart.o: ../Drivers/CMSIS/Include/cmsis_armcc.h
@@ -16,8 +16,8 @@ chassis\usart.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\usart.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\usart.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
-chassis\usart.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\math.h
+chassis\usart.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
+chassis\usart.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
 chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\usart.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h

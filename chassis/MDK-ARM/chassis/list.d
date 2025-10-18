@@ -1,8 +1,8 @@
 chassis\list.o: ../Middlewares/Third_Party/FreeRTOS/Source/list.c
-chassis\list.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
+chassis\list.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
 chassis\list.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\list.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
-chassis\list.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
+chassis\list.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
+chassis\list.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
 chassis\list.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\list.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\list.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h

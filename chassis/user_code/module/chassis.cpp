@@ -19,7 +19,7 @@ bool_t pisa_switch = 0;
 extern bool_t super_cap_switch;
 
 
-//底盘电机速度环PID       p     i    D     IOUT     OUT
+//底盘电机速度环PID       p     i    D    f    IOUT     OUT
 float SPEED_PID[6] = {6000.0f,0.0f,2.0f,0.0f,2000.0f,6000.0f};
 
 float ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};

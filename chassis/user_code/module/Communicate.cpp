@@ -49,7 +49,7 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 
 
 uint8_t rx_data1[8] = {0};
-uint16_t id1;
+uint32_t id1;
 void fdcan1_rx_callback(void)
 {
 	id1=fdcanx_receive(&hfdcan1, rx_data1);
@@ -73,7 +73,7 @@ void fdcan1_rx_callback(void)
 	
 }
 uint8_t rx_data2[8] = {0};
-uint16_t id2;
+uint32_t id2;
 void fdcan2_rx_callback(void)
 {
 	id2=fdcanx_receive(&hfdcan2, rx_data2);
@@ -91,7 +91,7 @@ void fdcan2_rx_callback(void)
 	
 }
 uint8_t rx_data3[8] = {0};
-uint16_t id3;
+uint32_t id3;
 void fdcan3_rx_callback(void)
 {
 	id3=fdcanx_receive(&hfdcan3, rx_data3);

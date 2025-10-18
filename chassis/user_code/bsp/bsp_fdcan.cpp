@@ -68,7 +68,7 @@ void can_filter_init(void)
 * @details:    	发送数据
 ************************************************************************
 **/
-uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len)
+uint32_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len)
 {	
 	FDCAN_TxHeaderTypeDef TxHeader;
 	

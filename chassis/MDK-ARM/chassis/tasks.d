@@ -1,9 +1,9 @@
 chassis\tasks.o: ../Middlewares/Third_Party/FreeRTOS/Source/tasks.c
-chassis\tasks.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
-chassis\tasks.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\string.h
+chassis\tasks.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+chassis\tasks.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\string.h
 chassis\tasks.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\tasks.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
-chassis\tasks.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
+chassis\tasks.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
+chassis\tasks.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
 chassis\tasks.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\tasks.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\tasks.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h

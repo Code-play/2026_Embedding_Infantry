@@ -1271,10 +1271,12 @@ ARM Macro Assembler    Page 20
               00000000 
 Command Line: --debug --xref --diag_suppress=9931 --cpu=Cortex-M7.fp.dp --apcs=
 interwork --depend=chassis\startup_stm32h723xx.d -ochassis\startup_stm32h723xx.
-o -I../Core/Inc -I../Drivers/CMSIS/Include -I.\RTE\_chassis -ID:\keil5\Pack\ARM
-\CMSIS\5.9.0\CMSIS\Core\Include --predefine="__UVISION_VERSION SETA 537" --pred
-efine="_RTE_ SETA 1" --predefine="STM32H723xx SETA 1" --predefine="_RTE_ SETA 1
-" --list=startup_stm32h723xx.lst startup_stm32h723xx.s
+o -I../Core/Inc -I../Drivers/CMSIS/Include -I.\RTE\_chassis -I"D:\Embedded deve
+lopment\stm32\Keil5 MDK\Keil5 MDK\pack\ARM\CMSIS\5.0.1\CMSIS\Include" -I"D:\Emb
+edded development\stm32\Keil5 MDK\Keil5 MDK\pack\Keil\STM32H7xx_DFP\3.1.1\Drive
+rs\CMSIS\Device\ST\STM32H7xx\Include" --predefine="__UVISION_VERSION SETA 524" 
+--predefine="_RTE_ SETA 1" --predefine="STM32H723xx SETA 1" --list=startup_stm3
+2h723xx.lst startup_stm32h723xx.s
 
 
 

@@ -64,6 +64,7 @@
 "chassis\motor.o"
 "chassis\super_cap.o"
 "chassis\vt13.o"
+"chassis\board.o"
 "chassis\user_lib.o"
 "chassis\crc8_crc16.o"
 "chassis\can_receive.o"

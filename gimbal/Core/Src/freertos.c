@@ -138,8 +138,8 @@ void MX_FREERTOS_Init(void) {
   gimbalTaskHandle = osThreadCreate(osThread(gimbalTask), NULL);
 
   /* definition and creation of testTask */
-  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
-  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
+//  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
+//  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* definition and creation of shootTask */
   osThreadDef(shootTask, shoot_task, osPriorityHigh, 0, 512);

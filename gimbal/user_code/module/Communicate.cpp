@@ -13,8 +13,8 @@ Board board;
 void Communicate::init()
 {
     can_receive.init();
-    vt13.init(VT13_UART, VT13_Rx_Buffer, VT13_RX_BUFFER_SIZE);
-    board.init(BOARD_UART, Board_Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
+    vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
+    board.init(BOARD_UART, board.Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
 }
 
 void Communicate::run()
@@ -56,16 +56,16 @@ void fdcan1_rx_callback(void)
 	id1=fdcanx_receive(&hfdcan1, rx_data1);
 	switch (id1)
 	{
-	case CAN_MOTIVE_FR_MOTOR_ID:
-		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
-		break;
-	case CAN_MOTIVE_FL_MOTOR_ID:
-		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[1],rx_data1);
-		break;
-	default:
-		break;
+	// case CAN_MOTIVE_FR_MOTOR_ID:
+	// 	can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
+	// 	break;
+	// case CAN_MOTIVE_FL_MOTOR_ID:
+	// 	can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[1],rx_data1);
+	// 	break;
+	// default:
+	// 	break;
 	}
-	
+	//摩擦轮暂时不调试 
 }
 uint8_t rx_data2[8] = {0};
 uint16_t id2;
@@ -109,7 +109,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	
 	if (huart->Instance == UART_VISION)
 	{
-		vision.unpack();
+		//vision.unpack();
 		HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
 	}
 	else if (huart->Instance == UART_BOARD)

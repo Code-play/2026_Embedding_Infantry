@@ -1,26 +1,29 @@
 #include "Communicate.h"
 
+
 //接收中断调试标志
 uint32_t aaa = 0;
 uint32_t callback_count = 0;
 
 
 Can_receive can_receive;
-//Board board;
+Board board;
 VT13 vt13;
 
 //Referee referee;
 Communicate communicate;
 
 
-void Communicate::init(){
+void Communicate::init()
+{
     can_receive.init();
-    //board.init(BOARD_UART, Board_Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
+    board.init(BOARD_UART, board.Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);	
 	//referee.init(&huart6, referee.Rx_Buffer, REFEREE_RX_BUFFER_SIZE);
 	vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
 }
 
-void Communicate::run(){
+void Communicate::run()
+{
 
 }
 
@@ -122,12 +125,13 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		//dt7.unpack();
 		//HAL_UARTEx_ReceiveToIdle_DMA(huart, dt7.Rx_Buffer , dt7.Rx_Buffer_Size);
 	 }
-	else if (huart->Instance == UART_BOARD)
-	{
-		//board.unpack();
-		//HAL_UARTEx_ReceiveToIdle_DMA(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
-	}
+	
 	else */
+	if (huart->Instance == UART_BOARD)
+	{
+		board.unpack();
+		HAL_UARTEx_ReceiveToIdle_DMA(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
+	}
 	if (huart->Instance == UART_VT13)
 	{
 		//调试

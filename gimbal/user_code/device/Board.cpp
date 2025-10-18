@@ -13,7 +13,8 @@ void Board::send(){
     UART_Send_Data(BOARD_UART, Board_Tx_Buffer, DOWN_BOARD_TX_BUFFER_SIZE);
 }
 
-void Board::unpack(){
+void Board::unpack()
+{
 
 }
 

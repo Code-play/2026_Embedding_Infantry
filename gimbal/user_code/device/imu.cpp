@@ -102,7 +102,7 @@ float Imu::uint_to_float(int x_int, float x_min, float x_max, int bits)
 //加速度数据解包
 void Imu::update_accel(const uint8_t* pData)
 {
-    //int16_t raw_data[3];
+    int16_t raw_data[3];
     // 使用memcpy保证内存对齐安全
     memcpy(raw_data, &pData[2], sizeof(accel));
 

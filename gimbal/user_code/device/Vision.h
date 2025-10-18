@@ -4,6 +4,8 @@
 #include "main.h"
 #include "bsp_uart.h"
 #include "ws2812.h"
+#include "struct_typedef.h"
+
 
 #define UART_VISION UART9
 

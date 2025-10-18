@@ -20,6 +20,6 @@ typedef double fp64;
 
 #define PI 3.1415926f
 
-void Vision_Read_Data(uint8_t *ReadFormUart7);
+//void Vision_Read_Data(uint8_t *ReadFormUart7);
 
 #endif

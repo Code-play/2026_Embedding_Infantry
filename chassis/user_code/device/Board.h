@@ -1,13 +1,14 @@
-#include "main.h"
 #include "bsp_uart.h"
 #include "ws2812.h"
+#include "struct_typedef.h"
 
-#define UART_BOARD UART7
+
+#define UART_BOARD USART2
 #define DOWN_BOARD_RX_BUFFER_SIZE 18
 #define UP_BOARD_RX_BUFFER_SIZE 18
 #define DOWN_BOARD_TX_BUFFER_SIZE 18
 #define UP_BOARD_TX_BUFFER_SIZE 18
-#define BOARD_UART (&huart7)
+#define BOARD_UART (&huart2)
 
 //云台发送数据结构体
 typedef struct

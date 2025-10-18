@@ -8,12 +8,14 @@ void Board::init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size)
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
 }
 
-void Board::send(){
+void Board::send()
+{
     
     UART_Send_Data(BOARD_UART, Board_Tx_Buffer, DOWN_BOARD_TX_BUFFER_SIZE);
 }
 
-void Board::unpack(){
+void Board::unpack()
+{
 
 }
 

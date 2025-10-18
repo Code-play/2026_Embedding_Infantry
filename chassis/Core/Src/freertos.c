@@ -126,20 +126,21 @@ void MX_FREERTOS_Init(void) {
 
   /* Create the thread(s) */
   /* definition and creation of defaultTask */
-  osThreadDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 128);
-  defaultTaskHandle = osThreadCreate(osThread(defaultTask), NULL);
+ // osThreadDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 128);
+ // defaultTaskHandle = osThreadCreate(osThread(defaultTask), NULL);
 
   /* definition and creation of communicateTask */
   osThreadDef(communicateTask, communicate_task, osPriorityHigh, 0, 512);
   communicateTaskHandle = osThreadCreate(osThread(communicateTask), NULL);
-
+  //测试板间通讯暂时关闭其他task
+  
   /* definition and creation of chassisTask */
-  osThreadDef(chassisTask, chassis_task, osPriorityHigh, 0, 512);
-  chassisTaskHandle = osThreadCreate(osThread(chassisTask), NULL);
+ // osThreadDef(chassisTask, chassis_task, osPriorityHigh, 0, 512);
+//chassisTaskHandle = osThreadCreate(osThread(chassisTask), NULL);
 
   /* definition and creation of testTask */
-  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
-  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
+ // osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
+//testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

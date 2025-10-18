@@ -117,11 +117,11 @@ public:
 
 
     Imu imu;
-    DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
-    DM_Motor gimbal_pitch_motor; //云台pitch电机数据
+    // DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
+    // DM_Motor gimbal_pitch_motor; //云台pitch电机数据
 
-    First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
-    First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波
+    // First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
+    // First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波
 
     // uint16_t gimbal_last_key_v; //上一次的按键值
     // uint8_t press_r;            //鼠标右键状态

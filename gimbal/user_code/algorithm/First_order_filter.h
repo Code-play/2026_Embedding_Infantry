@@ -1,6 +1,3 @@
-//
-// Created by WSJ on 2021/11/2.
-//
 
 #ifndef FIRST_ORDER_FILTER_H
 #define FIRST_ORDER_FILTER_H

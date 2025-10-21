@@ -5,6 +5,7 @@
 #include "bsp_uart.h"
 #include "ws2812.h"
 #include "struct_typedef.h"
+#include "VT13.h"
 
 
 #define UART_BOARD USART2
@@ -60,12 +61,13 @@ public:
     chassis_data_t chassis_data;
     gimbal_data_t gimbal_data;
     //数据接收
-    uint8_t *Rx_Buffer;
-    uint16_t Rx_Buffer_Size;
+    uint8_t Rx_Buffer[UP_BOARD_RX_BUFFER_SIZE];
+    uint8_t Tx_Buffer[UP_BOARD_TX_BUFFER_SIZE];
     
-    void init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size);
+    void init();
     void send();
     void unpack();
+    void pack();
    
 };
 

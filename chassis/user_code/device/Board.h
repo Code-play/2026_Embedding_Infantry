@@ -1,17 +1,16 @@
+#include "main.h"
 #include "bsp_uart.h"
 #include "ws2812.h"
-#include "struct_typedef.h"
 
-
-#define UART_BOARD USART2
+#define UART_BOARD UART7
 #define DOWN_BOARD_RX_BUFFER_SIZE 18
 #define UP_BOARD_RX_BUFFER_SIZE 18
 #define DOWN_BOARD_TX_BUFFER_SIZE 18
 #define UP_BOARD_TX_BUFFER_SIZE 18
-#define BOARD_UART (&huart2)
+#define BOARD_UART (&huart7)
 
 //云台发送数据结构体
-typedef struct
+/*typedef struct
 {
     //遥控器数据
     int16_t ch_0;
@@ -28,12 +27,12 @@ typedef struct
     bool_t aim_state;
     bool_t fric_state;
 
-} gimbal_data_t;
+} gimbal_data_t;*/
 
 
 
 //云台接收数据结构体
-typedef struct
+/*typedef struct
 {
     uint8_t color;                //判断红蓝方
     uint8_t robot_id;             //机器人编号
@@ -47,20 +46,21 @@ typedef struct
     uint8_t game_progress;
 
 } chassis_data_t;
+ */
 
 
 
 class Board
 {
 public:
-    chassis_data_t chassis_data;
-    gimbal_data_t gimbal_data;
+    // chassis_data_t chassis_data;
+    // gimbal_data_t gimbal_data;
     //数据接收
-    uint8_t *Rx_Buffer;
-    uint16_t Rx_Buffer_Size;
+    uint8_t Rx_Buffer[DOWN_BOARD_RX_BUFFER_SIZE];
+    uint8_t Tx_Buffer[DOWN_BOARD_TX_BUFFER_SIZE];
     
-    void init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size);
+    void init();
     void send();
     void unpack();
-   
+    void pack();
 };

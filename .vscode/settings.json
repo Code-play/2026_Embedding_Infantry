@@ -5,7 +5,9 @@
     "gpio.h": "c",
     "cstring": "cpp",
     "macro_mutex.h": "c",
-    "cmath": "cpp"
+    "cmath": "cpp",
+    "compare": "cpp",
+    "cstdint": "cpp"
   },
   "C_Cpp_Runner.cCompilerPath": "gcc",
   "C_Cpp_Runner.cppCompilerPath": "g++",

@@ -1,8 +1,8 @@
 chassis\can_receive.o: ..\user_code\protocol\Can_receive.cpp
 chassis\can_receive.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h
 chassis\can_receive.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
-chassis\can_receive.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\can_receive.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\can_receive.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\can_receive.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\can_receive.o: ../Core/Inc/FreeRTOSConfig.h
 chassis\can_receive.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
 chassis\can_receive.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
@@ -30,7 +30,7 @@ chassis\can_receive.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\can_receive.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\can_receive.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\can_receive.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\can_receive.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
+chassis\can_receive.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\math.h
 chassis\can_receive.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\can_receive.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\can_receive.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h

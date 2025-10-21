@@ -1,11 +1,9 @@
 #include "VT13.h"
-#include "CRC8_CRC16.h"
 
-uint8_t VT13_Rx_Buffer[VT13_RX_BUFFER_SIZE];
+
 
 void VT13::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
-{
-    this->Rx_Buffer = Rx_buf;
+{   
     this->Rx_Buffer_Size = Rx_buf_size;
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
 }
@@ -46,7 +44,7 @@ void VT13::unpack()
         vt13_rc_ctrl.rc.right_button = ((Rx_Buffer[8] >> 0) & 0x01);
         // 解析轮子值
         vt13_rc_ctrl.rc.wheel = ((Rx_Buffer[8] >> 1) | (Rx_Buffer[9] << 7)) & 0x07FF;
-        // 解析扳机值
+        // 解析快门值
         vt13_rc_ctrl.rc.shutter = (Rx_Buffer[9] >> 4) & 0x01;
         
         // 解析鼠标X轴值
@@ -77,4 +75,3 @@ void VT13::unpack()
         vt13_rc_ctrl.rc.wheel -= RC_CH_VALUE_OFFSET;
     }
 }
-

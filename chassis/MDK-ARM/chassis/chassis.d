@@ -12,7 +12,7 @@ chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_def.h
 chassis\chassis.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7xx.h
 chassis\chassis.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/core_cm7.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdint.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/cmsis_version.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/cmsis_compiler.h
 chassis\chassis.o: ../Drivers/CMSIS/Include/cmsis_armcc.h
@@ -20,8 +20,8 @@ chassis\chassis.o: ../Drivers/CMSIS/Include/mpu_armv7.h
 chassis\chassis.o: ../Drivers/CMSIS/Device/ST/STM32H7xx/Include/system_stm32h7xx.h
 chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\math.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stddef.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\math.h
 chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_rcc_ex.h
 chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio.h
 chassis\chassis.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_gpio_ex.h
@@ -75,9 +75,9 @@ chassis\chassis.o: ../user_code/device/Referee.h
 chassis\chassis.o: ../user_code/bsp/bsp_uart.h
 chassis\chassis.o: ../Core/Inc/usart.h
 chassis\chassis.o: ../user_code/componet/support/fifo.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdio.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\string.h
-chassis\chassis.o: D:\Embedded development\stm32\Keil5 MDK\Keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdio.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\string.h
+chassis\chassis.o: D:\keil5\Core\ARM\ARMCompiler_506\Bin\..\include\stdlib.h
 chassis\chassis.o: ../user_code/bsp/bsp_buzzer.h
 chassis\chassis.o: ../Core/Inc/tim.h
 chassis\chassis.o: ../user_code/device/VT13.h

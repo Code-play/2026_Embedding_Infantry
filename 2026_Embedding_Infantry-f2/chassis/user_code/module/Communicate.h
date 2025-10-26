@@ -27,3 +27,4 @@ public:
 extern VT13 vt13;
 extern Can_receive can_receive;
 extern Communicate communicate;
+extern Board board;

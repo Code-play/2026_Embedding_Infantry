@@ -129,8 +129,11 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		yyyhh++;
 
 		board.unpack();
-		HAL_UARTEx_ReceiveToIdle_DMA(BOARD_UART, board.Rx_Buffer, UP_BOARD_RX_BUFFER_SIZE);
-		__HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);	// 禁用半传输中断
+		//__HAL_UART_CLEAR_IDLEFLAG(huart);
+		HAL_UARTEx_ReceiveToIdle_DMA(BOARD_UART, board.Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);
+		//__HAL_DMA_DISABLE_IT(&hdma_usart2_rx, DMA_IT_HT);	// 禁用半传输中断
+		
+		
 	}
  
 	if (huart->Instance == UART_VT13)
@@ -145,5 +148,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
 	HAL_UARTEx_ReceiveToIdle_DMA(BOARD_UART, board.Rx_Buffer, UP_BOARD_RX_BUFFER_SIZE);
-	__HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);	// 禁用半传输中断
+	__HAL_DMA_DISABLE_IT(&hdma_usart2_rx, DMA_IT_HT);	// 禁用半传输中断
 }
+

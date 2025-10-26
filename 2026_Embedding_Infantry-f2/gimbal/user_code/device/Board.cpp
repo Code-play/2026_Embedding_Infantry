@@ -1,8 +1,10 @@
 #include "Board.h"
 
 
-uint8_t Board_Rx_Buffer[UP_BOARD_RX_BUFFER_SIZE];
-uint8_t Board_Tx_Buffer[UP_BOARD_RX_BUFFER_SIZE];
+//uint8_t Board_Rx_Buffer[UP_BOARD_RX_BUFFER_SIZE];
+//uint8_t Board_Tx_Buffer[UP_BOARD_RX_BUFFER_SIZE];
+
+uint8_t syh =0;
 
 // void Board::init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size){
 //     this->Rx_Buffer = Rx_buf;
@@ -19,8 +21,8 @@ void Board::send()
 {
      // ��VT13ң�������ݴ�������ͻ�����
     // ֡ͷ
-    this->Tx_Buffer[0] = 0xa9;
-    this->Tx_Buffer[1] = 0x53;
+    this->Tx_Buffer[0] = 0xb9;
+    this->Tx_Buffer[1] = 0x54;
     
     // ���ң����ͨ������ (����VT13���ݸ�ʽ)
     // ͨ��0
@@ -56,12 +58,12 @@ void Board::send()
     this->Tx_Buffer[15] = (vt13.vt13_rc_ctrl.rc.wheel >> 8) & 0xFF;
     
     // ���
-    this->Tx_Buffer[16] = vt13.vt13_rc_ctrl.rc.shutter & 0xFF;
+    this->Tx_Buffer[16] =vt13.vt13_rc_ctrl.rc.shutter & 0xFF ;
     
     // ���㲢����CRC16У��
     //append_CRC16_check_sum(this->Tx_Buffer, 18);
 
-    UART_Send_Data(BOARD_UART,this->Tx_Buffer, 17);
+    UART_Send_Data(BOARD_UART,this->Tx_Buffer, 18);
 }
 
 void Board::unpack()

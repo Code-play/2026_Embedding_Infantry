@@ -15,7 +15,7 @@ void Board::send()
 
 void Board::unpack()
 {
-    if(this->Rx_Buffer[0] == 0xa9) 
+    if(this->Rx_Buffer[0] == 0xb9 ) 
     {
         // 验证CRC16校验
         // if(verify_CRC16_check_sum(this->Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE))

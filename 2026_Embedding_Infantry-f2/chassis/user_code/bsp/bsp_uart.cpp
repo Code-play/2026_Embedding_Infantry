@@ -23,41 +23,41 @@ void UART_Init(UART_HandleTypeDef *huart, uint8_t *Rx_Buffer, uint16_t Rx_Buffer
     }
     
     // 检查UART状态
-    if(huart->gState != HAL_UART_STATE_READY) {
-        // 尝试重置UART状态
-        __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
-        huart->gState = HAL_UART_STATE_READY;
-    }
+    // if(huart->gState != HAL_UART_STATE_READY) {
+    //     // 尝试重置UART状态
+    //     __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
+    //     huart->gState = HAL_UART_STATE_READY;
+    // }
     
-    if(huart->RxState != HAL_UART_STATE_READY) {
-        // 尝试重置接收状态
-        huart->RxState = HAL_UART_STATE_READY;
-    }
+    // if(huart->RxState != HAL_UART_STATE_READY) {
+    //     // 尝试重置接收状态
+    //     huart->RxState = HAL_UART_STATE_READY;
+    // }
     
     HAL_StatusTypeDef result = HAL_UARTEx_ReceiveToIdle_DMA(huart, Rx_Buffer, Rx_Buffer_Size);
     
     // 检查函数返回值
-    if(result != HAL_OK) {
-        zz = 16;
-        if(result == HAL_BUSY) {
-            zz = 32;  // 忙状态
-        } else if(result == HAL_ERROR) {
-            zz = 48;  // 错误状态
+//     if(result != HAL_OK) {
+//         zz = 16;
+//         if(result == HAL_BUSY) {
+//             zz = 32;  // 忙状态
+//         } else if(result == HAL_ERROR) {
+//             zz = 48;  // 错误状态
 
-            if(huart->ErrorCode != HAL_UART_ERROR_NONE) {
-                zz = 200 + huart->ErrorCode;  // 返回具体错误代码
+//             if(huart->ErrorCode != HAL_UART_ERROR_NONE) {
+//                 zz = 200 + huart->ErrorCode;  // 返回具体错误代码
                 
-                // 特别处理ORE错误
-                if(huart->ErrorCode & HAL_UART_ERROR_ORE) {
-                    // 清除ORE错误标志
-                    __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
-                    // 尝试重新启动DMA接收
-                    HAL_UARTEx_ReceiveToIdle_DMA(huart, Rx_Buffer, Rx_Buffer_Size);
-                }
-            }
-        }
-    }
-}
+//                 // 特别处理ORE错误
+//                 if(huart->ErrorCode & HAL_UART_ERROR_ORE) {
+//                     // 清除ORE错误标志
+//                     __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF);
+//                     // 尝试重新启动DMA接收
+//                     HAL_UARTEx_ReceiveToIdle_DMA(huart, Rx_Buffer, Rx_Buffer_Size);
+//                 }
+//             }
+//         }
+//     }
+ }
 
 void UART_Send_Data(UART_HandleTypeDef *huart, uint8_t *Data, uint16_t Length)
 {

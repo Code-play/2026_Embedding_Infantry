@@ -47,6 +47,7 @@ extern UART_HandleTypeDef huart10;
 /* USER CODE BEGIN Private defines */
 // 外部声明DMA句柄
 extern DMA_HandleTypeDef hdma_usart1_rx;
+extern DMA_HandleTypeDef hdma_usart2_rx;
 /* USER CODE END Private defines */
 
 void MX_UART5_Init(void);

@@ -76,10 +76,10 @@ void fdcan2_rx_callback(void)
 	id2=fdcanx_receive(&hfdcan2, rx_data2);
 	switch (id2)
 	{
-	case 0X201:
-		
-		break;
-	case 0X202:
+	case MASTER_PITCH_MOTOR_ID:
+ 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
+	case MASTER_YAW_MOTOR_ID:
+		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
 		
 		break;
 	default:

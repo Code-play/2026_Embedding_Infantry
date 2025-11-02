@@ -138,8 +138,8 @@ void MX_FREERTOS_Init(void) {
   chassisTaskHandle = osThreadCreate(osThread(chassisTask), NULL);
 
   /* definition and creation of testTask */
-  // osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
-  // testTaskHandle = osThreadCreate(osThread(testTask), NULL);
+  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
+  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

@@ -12,13 +12,13 @@
 
 
 // /*------------------------速度环pid-----------------------------*/
-// // bigyaw 速度环
-// #define YAW_SPEED_PID_KP 1000.0f //
-// #define YAW_SPEED_PID_KI 220.0f
-// #define YAW_SPEED_PID_KD 2400.0f
-// #define YAW_SPEED_PID_KF 0.0f
-// #define YAW_SPEED_PID_MAX_IOUT 2300.0f
-// #define YAW_SPEED_PID_MAX_OUT 2500.0f //15000
+// // yaw 速度环
+#define YAW_SPEED_PID_KP 1000.0f //
+#define YAW_SPEED_PID_KI 220.0f
+#define YAW_SPEED_PID_KD 2400.0f
+#define YAW_SPEED_PID_KF 0.0f
+#define YAW_SPEED_PID_MAX_IOUT 2300.0f
+#define YAW_SPEED_PID_MAX_OUT 2500.0f //15000
 
 // // pitch 速度环
 // #define PITCH_SPEED_PID_KP 3333.0f // 2900
@@ -47,13 +47,13 @@
 
 
 // /*------------------------------编码器PID------------------------*/
-// //bigyaw编码器PID 由编码器角度控制
-// #define YAW_ENCODE_PID_KP 8.0f
-// #define YAW_ENCODE_PID_KI 0.0f
-// #define YAW_ENCODE_PID_KD 15.0f
-// #define YAW_ENCODE_PID_KF 300.0f
-// #define YAW_ENCODE_PID_MAX_IOUT 0.0f
-// #define YAW_ENCODE_PID_MAX_OUT 16.0f
+//yaw编码器PID 由编码器角度控制
+#define YAW_ENCODE_PID_KP 8.0f
+#define YAW_ENCODE_PID_KI 0.0f
+#define YAW_ENCODE_PID_KD 15.0f
+#define YAW_ENCODE_PID_KF 300.0f
+#define YAW_ENCODE_PID_MAX_IOUT 0.0f
+#define YAW_ENCODE_PID_MAX_OUT 16.0f
 
 // // pitch轴编码器PID 由编码器角度控制
 // #define PITCH_ENCODE_PID_KP 30.0f
@@ -149,6 +149,9 @@ public:
     void gimbal_top_control(fp32 *yaw, fp32 *pitch);    //陀螺仪模式
     void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //编码器模式
     fp32 gimbal_free_angle_limit(fp32 angle); //自由模式下的角度限幅
+    //change
+    int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
+    fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
     /***************************(C) GIMBAL control *******************************/
 
 };

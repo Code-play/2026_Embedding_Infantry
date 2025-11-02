@@ -12,6 +12,7 @@
 //使用MIT模式，可控制定速度，用于巡逻模式，可指定位置，听上位机指令
 #define DM_MOTOR 0x01 //目前6006电机做YAW轴
 #define MIT_MODE 0x000 //其余模式看情况使用
+#define PS_MODE 0x100
 #define DM_KP 30   //目前双环控制 KP==30  KD==1.2   单环模式KD==1  
 #define DM_KI 0
 #define DM_KD 1.2
@@ -120,7 +121,8 @@ public:
 
     fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
     
-    void dm_init();
+    void dm_mit_init();
+    // void dm_ps_init();
     void update();
 
    

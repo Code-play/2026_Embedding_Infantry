@@ -68,7 +68,7 @@ uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data
   TxHeader.Identifier = id;
   TxHeader.IdType = FDCAN_STANDARD_ID;																// 标准ID 
   TxHeader.TxFrameType = FDCAN_DATA_FRAME;														// 数据帧 
-  TxHeader.DataLength = len << 16;																		// 发送数据长度 
+  TxHeader.DataLength = 8;																		// 发送数据长度 
   TxHeader.ErrorStateIndicator = FDCAN_ESI_ACTIVE;										// 设置错误状态指示 								
   TxHeader.BitRateSwitch = FDCAN_BRS_OFF;															// 不开启可变波特率 
   TxHeader.FDFormat = FDCAN_CLASSIC_CAN;															// 普通CAN格式 

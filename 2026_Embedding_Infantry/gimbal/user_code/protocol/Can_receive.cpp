@@ -65,6 +65,26 @@ void Can_receive::mit_ctrl(fp32 pos,fp32 kp, fp32 kd, fp32 vel, fp32 tor, uint16
     fdcanx_send_data(&GIMBAL_CAN, ID , can_send_data, sizeof(can_send_data));
 }
 
+void Can_receive::ps_ctrl(float _pos, float _vel,uint16_t id, uint16_t mode_id)
+{
+	uint8_t *pbuf,*vbuf;
+    pbuf=(uint8_t*)&_pos;
+    vbuf=(uint8_t*)&_vel;
+
+	uint16_t ID = id + mode_id;
+
+	can_send_data[0] =*pbuf;
+	can_send_data[1] = *(pbuf+1);
+	can_send_data[2] = *(pbuf+2);
+	can_send_data[3] = *(pbuf+3);
+	can_send_data[4] = *vbuf;
+	can_send_data[5] =*(vbuf+1);
+	can_send_data[6] = *(vbuf+2);
+	can_send_data[7] = *(vbuf+3);
+
+	fdcanx_send_data(&GIMBAL_CAN, ID , can_send_data, sizeof(can_send_data));
+}
+
 int Can_receive::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
 {
 	fp32 span = x_max - x_min;

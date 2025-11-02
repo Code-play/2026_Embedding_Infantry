@@ -23,7 +23,7 @@ typedef enum
 
     //云台控制机构电机接收ID fdcan2
     CAN_YAW_MOTOR_ID = 0x01, //yaw轴控制id
-    MASTER_YAW__MOTOR_ID = 0x011, //yaw轴反馈id
+    MASTER_YAW_MOTOR_ID = 0x011, //yaw轴反馈id
     CAN_PITCH_MOTOR_ID = 0x02, //pitch轴控制id
     MASTER_PITCH_MOTOR_ID = 0x012, //pitch轴反馈id
     CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
@@ -104,6 +104,7 @@ const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
 void get_dm_motor_measure(dm_motor_measure_t *dm_motor, uint8_t data[8]);
 const dm_motor_measure_t *get_dm_motor_measure_point(uint8_t i);
 void mit_ctrl(fp32 pos, fp32 kp, fp32 kd,fp32 vel,fp32 tor, uint16_t id, uint16_t mode_id,esc_inf_t tmp);
+void ps_ctrl(float _pos, float _vel,uint16_t id, uint16_t mode_id);
 int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
 fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
 void ENABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);

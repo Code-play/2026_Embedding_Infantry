@@ -1,5 +1,8 @@
 #include "Motor.h"
 
+//
+float yyyh=0;
+float yyyyh=0;
 
 Motor::Motor(uint16_t motor_id): motor_id(motor_id)
     {
@@ -45,6 +48,8 @@ void Motor::solve(uint8_t mode)
     case ENCODE_ANGLE:
         speed_set = encode_angle_pid.pid_calc();
         current_give = speed_pid.pid_calc();
+        yyyyh = speed_set;
+        yyyh = current_give;
         break;
     case GYRO_ANGLE:
         speed_set = gyro_angle_pid.pid_calc();
@@ -70,15 +75,25 @@ fp32 DJI_Motor::ecd_to_angle(uint16_t ecd)
     return relative_ecd * 2 * PI / max_ecd;
 }
 
-void DM_Motor::dm_init()
+void DM_Motor::dm_mit_init()
 {
     //映射表初始化
-    tmp.pmax = PMAX;    //位置范围
-    tmp.vmax = VMAX;   //速度范围
-    tmp.tmax = TMAX;   //力矩范围
+    tmp.pmax = 3.14;    //位置范围
+    tmp.vmax = 45.0f;   //速度范围
+    tmp.tmax = 20.0f;   //力矩范围
     //控制参数初始化
     ctrl.mode = MIT_MODE;
 }
+
+// void DM_Motor::dm_ps_init()
+// {
+//     //映射表初始化
+//     tmp.pmax = 3.14;    //位置范围
+//     tmp.vmax = 45.0f;   //速度范围
+//     tmp.tmax = 20.0f;   //力矩范围
+//     //控制参数初始化
+//     ctrl.mode = PS_MODE;
+// }
 
 void DJI_Motor::update()
 {

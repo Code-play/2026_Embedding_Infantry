@@ -31,8 +31,15 @@
 
 #define SHOOT_TRIGGER_DIRECTION TRIGGER_CCW
 
-//射击发射开关通道数据
-#define SHOOT_RC_MODE_CHANNEL 1
+//射击模式遥控通道
+#define shoot_on(x) ((x) == 1)
+#define shoot_off(x) ((x) == 0)
+
+//云台行为模式判断
+#define switch_is_down(x) ((x) == 0)
+#define switch_is_mid(x) ((x) == 1)
+#define switch_is_up(x)  ((x) == 2)
+
 
 //开启摩擦轮的斜坡
 #define SHOOT_FRIC_ADD_VALUE 0.1f
@@ -50,8 +57,8 @@
 //摩擦轮开启按键延时
 #define KEY_FRIC_LONG_TIME 200
 
-//遥控器射击开关打下档一段时间后 连续发射子弹 用于清单
-#define RC_S_LONG_TIME 2000
+//遥控器射击开关打下档一段时间后 连续发射子弹 用于清空弹夹
+#define RC_S_LONG_TIME 3000
 //摩擦轮高速 加速 时间
 #define UP_ADD_TIME 80
 //电机反馈码盘值范围

@@ -150,7 +150,7 @@ const dm_motor_measure_t *Can_receive::get_dm_motor_measure_point(uint8_t i)
  */
 const dji_motor_measure_t *Can_receive::get_dji_motor_measure_point(uint8_t i)
 {
-   // return &shoot_motor[i];
+   return &shoot_motor[i];
 }
 
 

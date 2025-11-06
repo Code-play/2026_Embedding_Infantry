@@ -31,9 +31,9 @@
 
 #define SHOOT_TRIGGER_DIRECTION TRIGGER_CCW
 
-//射击模式遥控通道
-#define shoot_on(x) ((x) == 1)
-#define shoot_off(x) ((x) == 0)
+//暂停按键
+#define stop_on(x) ((x) == 1)
+#define stop_off(x) ((x) == 0)
 
 //云台行为模式判断
 #define switch_is_down(x) ((x) == 0)
@@ -173,8 +173,8 @@ typedef enum
 class Shoot
 {
 public:
-  const RC_ctrl_t *shoot_rc;
-  RC_ctrl_t *last_shoot_rc;
+  const VT13_RC_ctrl_t *shoot_rc;
+  VT13_RC_ctrl_t *last_shoot_rc;
 
   uint16_t shoot_last_key_v;
 

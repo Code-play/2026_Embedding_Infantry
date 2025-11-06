@@ -2,27 +2,25 @@
 
 #include "main.h"
 
-#include "bsp_fric.h"
+//#include "bsp_fric.h"
 #include "user_lib.h"
 
-#ifdef __cplusplus //告诉编译器，这部分代码按C语言的格式进行编译，而不是C++的
-extern "C"
-{
-#include "bsp_laser.h"
-}
-#endif
+// #ifdef __cplusplus //告诉编译器，这部分代码按C语言的格式进行编译，而不是C++的
+// extern "C"
+// {
+// #include "bsp_laser.h"
+// }
+// #endif
 
-#include "detect_task.h"
-#include "bsp_buzzer.h"
+//#include "detect_task.h"
+//#include "bsp_buzzer.h"
 
-#include "Communicate.h"
+// #define shoot_fric1_on(pwm) fric1_on((pwm)) //摩擦轮1pwm宏定义
+// #define shoot_fric2_on(pwm) fric2_on((pwm)) //摩擦轮2pwm宏定义
+// #define shoot_fric_off() fric_off()         //关闭两个摩擦轮
 
-#define shoot_fric1_on(pwm) fric1_on((pwm)) //摩擦轮1pwm宏定义
-#define shoot_fric2_on(pwm) fric2_on((pwm)) //摩擦轮2pwm宏定义
-#define shoot_fric_off() fric_off()         //关闭两个摩擦轮
-
-#define shoot_laser_on() laser_on()   //激光开启宏定义
-#define shoot_laser_off() laser_off() //激光关闭宏定义
+// #define shoot_laser_on() laser_on()   //激光开启宏定义
+// #define shoot_laser_off() laser_off() //激光关闭宏定义
 //微动开关IO
 #define BUTTEN_TRIG_PIN HAL_GPIO_ReadPin(BUTTON_TRIG_GPIO_Port, BUTTON_TRIG_Pin)
 
@@ -45,7 +43,6 @@ shoot热量冷却 20 40 60 80 100 120
 一发shoot 100热量
 */
 fp32 fric_refree_para = 0.06f;//摩擦轮系数
-int lzy10=0;
 fp32 trigger_speed_to_radio = 0.7f;//拨盘系数
 
 //通过读取裁判数据,直接修改射速和射频等级
@@ -71,8 +68,8 @@ Shoot shoot;
  */
 void Shoot::init()
 {
-    shoot_rc = remote_control.get_remote_control_point();
-    last_shoot_rc = remote_control.get_last_remote_control_point();
+    shoot_rc = vt13.get_vt13_remote_control_point();
+    last_shoot_rc = vt13.get_last_vt13_remote_control_point();
     //设置初试模式s
     shoot_mode = SHOOT_STOP;
 
@@ -144,53 +141,32 @@ void Shoot::init()
 }
 
 /**
- * @brief          射击状态机设置，遥控器下不射击，中间为摩擦轮开启状态，上为射击状态
+ * @brief          射击状态机设置，遥控器下不射击，中间为摩擦轮开启状态，长按3s暂停键后按住扳机为射击状态
  * @param[in]      void
  * @retval         void
  */
-uint8_t temp_a;
-uint8_t temp_b;
-uint8_t temp_c;
-static uint16_t last_cover_key_value = 0;
+
 void Shoot::set_mode()
 {
      static int8_t last_s; //= RC_SW_UP; //记录上一次遥控器按键值
 
-    if (shoot_off(shoot_rc->rc.stop))
+    if (switch_is_down(shoot_rc->rc.mode_sw))
     {
         shoot_mode = SHOOT_STOP;
     }
-    else if(shoot_on(shoot_rc->rc.stop))
-   {
+    else if (switch_is_mid(shoot_rc->rc.mode_sw))
+    {
         shoot_mode = SHOOT_READY;
-    }
+    
 
-    if(rc_s_time == RC_S_LONG_TIME||press_l_time > PRESS_L_LONG_TIME-350)
-    {
+        if(rc_s_time == RC_S_LONG_TIME||shoot_rc->rc.shutter)
+        {
         shoot_mode = SHOOT_CONTINUE_BULLET;
+        }
     }
-    
-    
-
-
-    static uint16_t last_fric_key_value = 0;
-    //KEY_PRESSED_SHOOT_FRIC
-
-    //处于中档， 可以使用键盘开启/关闭摩擦轮
-    // if (if_key_singal_pessed(shoot_rc->key.v, last_shoot_rc->key.v,'G' ))
-    // {
-    //     fricflag=-fricflag;
-    // }
-
-    last_fric_key_value =shoot_rc->key.v;
-
-    //如果云台状态是 无力状态，就关闭射击
-     if (shoot_rc->switch_is_down(shoot_rc->rc.mode_sw))
-     {
-        shoot_mode = SHOOT_STOP;
-     }
-    last_s = shoot_rc->rc.mode_sw;
 }
+    
+
 
 /**
  * @brief          射击数据更新
@@ -217,15 +193,15 @@ void Shoot::feedback_update()
     trigger_speed_fliter_3 = trigger_speed_fliter_2 * trigger_fliter_num[0] + trigger_speed_fliter_1 * trigger_fliter_num[1] + (trigger_motor.motor_measure->speed_rpm * MOTOR_RPM_TO_SPEED) * trigger_fliter_num[2];
     trigger_motor.speed = trigger_speed_fliter_3;
 
-    if(can_receive.gimbal_receive.level<3){
-        trigger_speed_grade=2;
-    }
-    else if(can_receive.gimbal_receive.level<7){
-        trigger_speed_grade=3;
-    }
-    else{
-        trigger_speed_grade=4;
-    }
+    // if(can_receive.gimbal_receive.level<3){
+    //     trigger_speed_grade=2;
+    // }
+    // else if(can_receive.gimbal_receive.level<7){
+    //     trigger_speed_grade=3;
+    // }
+    // else{
+    //     trigger_speed_grade=4;
+    // }
 
 
 
@@ -270,7 +246,7 @@ void Shoot::feedback_update()
     }
     
     //射击开关下档时间计时
-    if (shoot_rc->rc.stop = SHOOT_STOP_MODE)
+    if (stop_on(shoot_rc->rc.stop))
     {
         if (rc_s_time < RC_S_LONG_TIME)
         {
@@ -341,7 +317,7 @@ void Shoot::solve()
 {
     if (shoot_mode == SHOOT_STOP)
     {
-        shoot_laser_off();
+        //shoot_laser_off();
         fric_status = FALSE;
         trigger_motor.speed_set = 0;
         fric_motor_left.speed_set = 0;
@@ -380,7 +356,7 @@ void Shoot::output()
 
 
     //发送电流
-    can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, 0);
+    can_receive.can_cmd_dji_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, 0);
     //can_receive.can_cmd_shoot_motor(1000, 0, trigger_motor.current_give, 0);
 
 }

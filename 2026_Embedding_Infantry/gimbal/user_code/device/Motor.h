@@ -20,7 +20,7 @@
 #define	VMAX 30.0f		//速度映射范围
 #define	TMAX 10.0f		//扭矩映射范围
 
-#define DJI_RPM_TO_RAD 0.1047f //2*PI/60
+#define DJI_RPM_TO_RAD 0.000415809748903494517209f //2*PI/60
 #define DM_DEG_TO_RAD 0.0174532925f //IMU角度转弧度
 
 

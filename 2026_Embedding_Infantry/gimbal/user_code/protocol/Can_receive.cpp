@@ -9,6 +9,21 @@ void Can_receive::init()
     can_bsp_init();
 }
 
+void Can_receive::can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID)
+{
+
+    can_send_data[0] = left_fric >> 8;
+    can_send_data[1] = left_fric;
+    can_send_data[2] = right_fric >> 8;
+    can_send_data[3] = right_fric;
+    can_send_data[4] = trigger >> 8;
+    can_send_data[5] = trigger;
+    can_send_data[6] = 0;
+    can_send_data[7] = 0;
+
+    fdcanx_send_data(&SHOOT_CAN, ID, can_send_data,sizeof(can_send_data));
+}
+
 /**
  * @brief          DM电机电流接收(云台上为yaw轴和pitch轴电机)
  * @param[out]     dm_motor: 指向电机数据的指针
@@ -38,6 +53,14 @@ void Can_receive::get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t 
 
 }
 
+void Can_receive::get_shoot_motor_measure(uint8_t num, uint8_t data[8])
+{
+    shoot_motor[num].last_ecd = shoot_motor[num].ecd;
+    shoot_motor[num].ecd = (uint16_t)(data[0] << 8 | data[1]);
+    shoot_motor[num].speed_rpm = (uint16_t)(data[2] << 8 | data[3]);
+    shoot_motor[num].given_current = (uint16_t)(data[4] << 8 | data[5]);
+    shoot_motor[num].temperate = data[6];
+}
 
 
 //---------------------------达妙电机控制相关函数 start----------------------//

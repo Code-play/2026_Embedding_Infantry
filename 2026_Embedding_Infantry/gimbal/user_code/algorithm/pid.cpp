@@ -2,7 +2,10 @@
 #include "Pid.h"
 
 #include "user_lib.h"
-fp32 c=0;
+fp32 pyh=0;
+fp32 iyh=0;
+fp32 dyh=0;
+fp32 fyh=0;
 #define NOW 0
 #define OLD 1
 #define NEW 2
@@ -43,7 +46,6 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
 {
     mode = mode_;
     data.Kp = pid_parm[0];
-    c=pid_parm[0];
     data.Ki = pid_parm[1];
     data.Kd = pid_parm[2];
     data.kf = pid_parm[3];
@@ -84,7 +86,12 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
      data.Pout = data.Kp * data.error;
      data.Iout += data.Ki * data.error;
      data.Dout = data.Kd * (data.error_delta);
-    data.Fout = data.kf * (*data.ref - data.ref_last);
+     data.Fout = data.kf * (*data.ref - data.ref_last);
+
+     pyh = data.Pout;
+     iyh = data.Iout;
+     dyh = data.Dout;
+     fyh = data.Fout;
      
      LimitMax(data.Iout, data.max_iout);
      

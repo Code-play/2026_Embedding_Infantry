@@ -59,10 +59,10 @@ void fdcan1_rx_callback(void)
 	switch (id1)
 	{
 	case CAN_RIGHT_FRIC_MOTOR_ID:
-		can_receive.get_dji_motor_measure(&can_receive.shoot_motor[0],rx_data1);
+		can_receive.get_shoot_motor_measure(1, rx_data1);
 		break;
 	case CAN_LEFT_FRIC_MOTOR_ID:
-		can_receive.get_dji_motor_measure(&can_receive.shoot_motor[1],rx_data1);
+		can_receive.get_shoot_motor_measure(0, rx_data1);
 		break;
 	default:
 		break;

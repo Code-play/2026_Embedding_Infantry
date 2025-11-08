@@ -25,8 +25,8 @@ void Pid::init(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32
     data.Ki = pid_parm[1];
     data.Kd = pid_parm[2];
     data.kf = pid_parm[3];
-    data.max_iout = pid_parm[3];
-    data.max_out = pid_parm[4];
+    data.max_iout = pid_parm[4];
+    data.max_out = pid_parm[5];
     data.ref_last = *ref_;
     data.set = set_;
     data.ref = ref_;

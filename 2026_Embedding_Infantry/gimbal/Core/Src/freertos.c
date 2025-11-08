@@ -62,7 +62,7 @@ void StartDefaultTask(void const * argument);
 extern void communicate_task(void const * argument);
 extern void gimbal_task(void const * argument);
 //extern void test_task(void const * argument);
-//extern void shoot_task(void const * argument);
+extern void shoot_task(void const * argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -142,8 +142,8 @@ void MX_FREERTOS_Init(void) {
   //testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* definition and creation of shootTask */
-  //osThreadDef(shootTask, shoot_task, osPriorityHigh, 0, 512);
-  //shootTaskHandle = osThreadCreate(osThread(shootTask), NULL);
+  osThreadDef(shootTask, shoot_task, osPriorityHigh, 0, 512);
+  shootTaskHandle = osThreadCreate(osThread(shootTask), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

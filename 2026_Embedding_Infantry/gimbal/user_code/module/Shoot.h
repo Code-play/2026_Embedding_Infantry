@@ -101,6 +101,7 @@
 #define FRIC_left_SPEED_PID_KP 2000.0f // 1800
 #define FRIC_left_SPEED_PID_KI 0.8f    // 0.5
 #define FRIC_left_SPEED_PID_KD 2.0f    // 2.0
+#define FRIC_left_SPEED_PID_KF 0.0f
 #define FRIC_left_PID_MAX_IOUT 200.0f
 #define FRIC_left_PID_MAX_OUT  6000.0f
 
@@ -108,6 +109,7 @@
 #define FRIC_right_SPEED_PID_KP 2000.0f // 1800
 #define FRIC_right_SPEED_PID_KI 0.8f    // 0.5
 #define FRIC_right_SPEED_PID_KD 2.0f    // 2.0
+#define FRIC_right_SPEED_PID_KF 0.0f
 #define FRIC_right_PID_MAX_IOUT 200.0f
 #define FRIC_right_PID_MAX_OUT  6000.0f
 
@@ -115,6 +117,7 @@
 #define TRIGGER_ANGLE_PID_KP 2000.0f 
 #define TRIGGER_ANGLE_PID_KI 0.5f   
 #define TRIGGER_ANGLE_PID_KD 0.0f
+#define TRIGGER_ANGLE_PID_KF 0.0f
 #define TRIGGER_BULLET_PID_MAX_IOUT 1000.0f
 #define TRIGGER_BULLET_PID_MAX_OUT 4000.0f
 
@@ -182,12 +185,11 @@ public:
   cover_mode_e cover_mode;
 
   //摩擦轮电机
-  Firc_motor fric_motor_left;
-  Firc_motor fric_motor_right;
+ DJI_Motor fric_motor_left;
+ DJI_Motor fric_motor_right;
   //拨弹电机
-  Trigger_motor trigger_motor;
-  //弹仓开合电机
-  Cover_motor cover_motor;
+  DJI_Motor trigger_motor;
+ 
 
   
   First_order_filter shoot_cmd_slow_fric_left; //使用一阶低通滤波减缓设定值

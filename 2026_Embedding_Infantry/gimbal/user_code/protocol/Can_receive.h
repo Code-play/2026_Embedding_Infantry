@@ -97,6 +97,7 @@ void init();
 
 //云台发射机构电机数据接收
 void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
+void get_shoot_motor_measure(uint8_t num, uint8_t data[8]);
 void can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID);
 const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
 

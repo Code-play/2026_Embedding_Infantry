@@ -47,7 +47,7 @@ fp32 trigger_speed_to_radio = 0.7f;//拨盘系数
 
 //通过读取裁判数据,直接修改射速和射频等级
 //射速等级  摩擦电机
-fp32 shoot_fric_grade[4] = {0, 14.6 * fric_refree_para, 32 * fric_refree_para, 45 * fric_refree_para};
+fp32 shoot_fric_grade[4] = {0.0f, 14.6f * fric_refree_para, 32.0f * fric_refree_para, 45.0f * fric_refree_para};
 
 //射频等级 拨弹电机
 fp32 shoot_trigger_grade[6] = {0, 8.666666f*trigger_speed_to_radio, 10.0f * trigger_speed_to_radio, 15.0f * trigger_speed_to_radio, 28.0f * trigger_speed_to_radio, 40.0f * trigger_speed_to_radio};
@@ -75,34 +75,34 @@ void Shoot::init()
 
     //摩擦轮电机
         //获取电机数据
-        fric_motor_left.init(can_receive.get_shoot_motor_measure_point(LEFT_FRIC));
+        fric_motor_left=DJI_Motor(CAN_LEFT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(LEFT_FRIC),0,8191);
         //初始化PID
-        fp32 fric_left_speed_pid_parm[5] = {FRIC_left_SPEED_PID_KP, FRIC_left_SPEED_PID_KI, FRIC_left_SPEED_PID_KD, FRIC_left_PID_MAX_IOUT, FRIC_left_PID_MAX_OUT};
+        fp32 fric_left_speed_pid_parm[6] = {FRIC_left_SPEED_PID_KP, FRIC_left_SPEED_PID_KI, FRIC_left_SPEED_PID_KD,FRIC_left_SPEED_PID_KF, FRIC_left_PID_MAX_IOUT, FRIC_left_PID_MAX_OUT};
         fric_motor_left.speed_pid.init(PID_SPEED, fric_left_speed_pid_parm, &fric_motor_left.speed, &fric_motor_left.speed_set, NULL);
         fric_motor_left.speed_pid.pid_clear();
 
         //设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
-        fric_motor_left.max_speed = FRIC_MAX_SPEED;
-        fric_motor_left.min_speed = -FRIC_MAX_SPEED;
-        fric_motor_left.require_speed = -FRIC_MAX_REQUIRE_SPEED;
+        // fric_motor_left.max_speed = FRIC_MAX_SPEED;
+        // fric_motor_left.min_speed = -FRIC_MAX_SPEED;
+        // fric_motor_left.require_speed = -FRIC_MAX_REQUIRE_SPEED;
 
         //获取电机数据
-        fric_motor_right.init(can_receive.get_shoot_motor_measure_point(RIGHT_FRIC));
+        fric_motor_right=DJI_Motor(CAN_LEFT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(RIGHT_FRIC),0,8191);
         //初始化PID
-        fp32 fric_right_speed_pid_parm[5] = {FRIC_right_SPEED_PID_KP, FRIC_right_SPEED_PID_KI, FRIC_right_SPEED_PID_KD, FRIC_right_PID_MAX_IOUT, FRIC_right_PID_MAX_OUT};
+        fp32 fric_right_speed_pid_parm[6] = {FRIC_right_SPEED_PID_KP, FRIC_right_SPEED_PID_KI, FRIC_right_SPEED_PID_KD,FRIC_right_SPEED_PID_KF, FRIC_right_PID_MAX_IOUT, FRIC_right_PID_MAX_OUT};
         fric_motor_right.speed_pid.init(PID_SPEED, fric_right_speed_pid_parm, &fric_motor_right.speed, &fric_motor_right.speed_set, NULL);
         fric_motor_right.speed_pid.pid_clear();
 
         //设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
-        fric_motor_right.max_speed = FRIC_MAX_SPEED;
-        fric_motor_right.min_speed = -FRIC_MAX_SPEED;
-        fric_motor_right.require_speed = -FRIC_MAX_REQUIRE_SPEED;
+        // fric_motor_right.max_speed = FRIC_MAX_SPEED;
+        // fric_motor_right.min_speed = -FRIC_MAX_SPEED;
+        // fric_motor_right.require_speed = -FRIC_MAX_REQUIRE_SPEED;
 
-    trigger_motor.init(can_receive.get_shoot_motor_measure_point(TRIGGER));
-    //初始化PID
-    fp32 trigger_speed_pid_parm[5] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
-    trigger_motor.speed_pid.init(PID_SPEED, trigger_speed_pid_parm, &trigger_motor.speed, &trigger_motor.speed_set, NULL);
-    trigger_motor.angle_pid.pid_clear();
+    // trigger_motor.init(can_receive.get_shoot_motor_measure_point(TRIGGER));
+    // //初始化PID
+    // fp32 trigger_speed_pid_parm[5] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
+    // trigger_motor.speed_pid.init(PID_SPEED, trigger_speed_pid_parm, &trigger_motor.speed, &trigger_motor.speed_set, NULL);
+    // trigger_motor.angle_pid.pid_clear();
     // //TODO,此处限幅,暂时不设置
     // //设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
     // trigger_motor.max_speed = FRIC_MAX_SPEED_RMP;
@@ -114,12 +114,12 @@ void Shoot::init()
     limit_switch_status = FALSE;
 
     // TODO 此处先添加,后面可能会删去
-    trigger_motor.angle = trigger_motor.motor_measure->ecd * MOTOR_ECD_TO_ANGLE;
-    trigger_motor.ecd_count = 0;
-    trigger_motor.current_give = 0;
-    trigger_motor.angle_set = trigger_motor.angle;
-    trigger_motor.speed = 0.0f;
-    trigger_motor.speed_set = 0.0f;
+    // trigger_motor.angle = trigger_motor.motor_measure->ecd * MOTOR_ECD_TO_ANGLE;
+    // trigger_motor.ecd_count = 0;
+    // trigger_motor.current_give = 0;
+    // trigger_motor.angle_set = trigger_motor.angle;
+    // trigger_motor.speed = 0.0f;
+    // trigger_motor.speed_set = 0.0f;
 
 
     const static fp32 chassis_x_order_filter[1] = {SHOOT_ACCEL_FRIC_LEFT_NUM};
@@ -148,7 +148,7 @@ void Shoot::init()
 
 void Shoot::set_mode()
 {
-     static int8_t last_s; //= RC_SW_UP; //记录上一次遥控器按键值
+    // static int8_t last_s; //= RC_SW_UP; 记录上一次遥控器按键值
 
     if (switch_is_down(shoot_rc->rc.mode_sw))
     {
@@ -178,8 +178,14 @@ void Shoot::feedback_update()
     shoot_last_key_v = shoot_rc->key.v;
 
     //更新摩擦轮电机速度get_gimbal_motor_measure_point
-    fric_motor_left.speed = -fric_motor_left.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
-    fric_motor_right.speed = fric_motor_right.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
+    fric_motor_left.update();
+    fric_motor_left.speed *=-1;
+    fric_motor_right.update();
+    //trigger_motor.update();
+
+    
+    // fric_motor_left.speed = -fric_motor_left.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
+    // fric_motor_right.speed = fric_motor_right.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
 
     // 拨弹轮电机速度滤波一下
     static fp32 trigger_speed_fliter_1 = 0.0f;
@@ -206,25 +212,25 @@ void Shoot::feedback_update()
 
 
     //电机圈数重置， 因为输出轴旋转一圈， 电机轴旋转 36圈，将电机轴数据处理成输出轴数据，用于控制输出轴角度
-    if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd > HALF_ECD_RANGE)
-    {
-        trigger_motor.ecd_count--;
-    }
-    else if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd < -HALF_ECD_RANGE)
-    {
-        trigger_motor.ecd_count++;
-    }
+    // if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd > HALF_ECD_RANGE)
+    // {
+    //     trigger_motor.ecd_count--;
+    // }
+    // else if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd < -HALF_ECD_RANGE)
+    // {
+    //     trigger_motor.ecd_count++;
+    // }
 
-    if (trigger_motor.ecd_count == FULL_COUNT)
-    {
-        trigger_motor.ecd_count = -(FULL_COUNT - 1);
-    }
-    else if (trigger_motor.ecd_count == -FULL_COUNT)
-    {
-        trigger_motor.ecd_count = FULL_COUNT - 1;
-    }
-    //计算拨盘电机输出轴角度
-    trigger_motor.angle = (trigger_motor.ecd_count * ECD_RANGE + trigger_motor.motor_measure->ecd) * MOTOR_ECD_TO_ANGLE;
+    // if (trigger_motor.ecd_count == FULL_COUNT)
+    // {
+    //     trigger_motor.ecd_count = -(FULL_COUNT - 1);
+    // }
+    // else if (trigger_motor.ecd_count == -FULL_COUNT)
+    // {
+    //     trigger_motor.ecd_count = FULL_COUNT - 1;
+    // }
+    // //计算拨盘电机输出轴角度
+    // trigger_motor.angle = (trigger_motor.ecd_count * ECD_RANGE + trigger_motor.motor_measure->ecd) * MOTOR_ECD_TO_ANGLE;
 
     // TODO 此处没有安装微动开关,暂时把key设置为0
     //微动开关
@@ -273,8 +279,9 @@ void Shoot::set_control()
     if (shoot_mode == SHOOT_STOP)
     {
         fric_motor_left.speed_set = 0;
+       
         fric_motor_right.speed_set = 0;
-      
+       
         trigger_motor.speed_set = 0.0f;
     }
     else if (shoot_mode == SHOOT_READY)
@@ -320,8 +327,20 @@ void Shoot::solve()
         //shoot_laser_off();
         fric_status = FALSE;
         trigger_motor.speed_set = 0;
+
         fric_motor_left.speed_set = 0;
+        fric_motor_left.current_give=0;
         fric_motor_right.speed_set = 0;
+        fric_motor_right.current_give=0;
+     
+    }
+    if (shoot_mode == SHOOT_READY)
+    {
+ 
+        fric_motor_left.solve(SPEED);
+        fric_motor_right.solve(SPEED);
+		    fric_motor_right.current_give *= -1.0f;
+        //trigger_motor.speed_set = 0;
     }
     else
     {
@@ -331,39 +350,21 @@ void Shoot::solve()
         }
     }
     
-    if (fric_motor_left.speed_set > fric_motor_left.max_speed)
-        fric_motor_left.speed_set = fric_motor_left.max_speed;
-    else if (fric_motor_left.speed_set < fric_motor_left.min_speed)
-        fric_motor_left.speed_set = fric_motor_left.min_speed;
-
-    if (fric_motor_right.speed_set > fric_motor_right.max_speed)
-        fric_motor_right.speed_set = fric_motor_right.max_speed;
-    else if (fric_motor_right.speed_set < fric_motor_right.min_speed)
-        fric_motor_right.speed_set = fric_motor_right.min_speed;
-
-    fric_motor_left.current_set = -fric_motor_left.speed_pid.pid_calc();
-    fric_motor_right.current_set = fric_motor_right.speed_pid.pid_calc();
-    trigger_motor.current_set = trigger_motor.speed_pid.pid_calc();
-
+    // fric_motor_left.solve(SPEED);
+    // fric_motor_right.solve(SPEED);
+    //trigger_motor.solve(SPEED);
 
 }
 
 void Shoot::output()
 {
-    fric_motor_left.current_give = (int16_t)(fric_motor_left.current_set);
-    fric_motor_right.current_give = (int16_t)(fric_motor_right.current_set);
-    trigger_motor.current_give = trigger_motor.current_set;
-
+    
 
     //发送电流
-    can_receive.can_cmd_dji_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, 0);
-    //can_receive.can_cmd_shoot_motor(1000, 0, trigger_motor.current_give, 0);
+    can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+    //can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }
-
-
-
-int cover_time =0;
 
 
 
@@ -425,3 +426,4 @@ bool_t shoot_open_fric_cmd_to_gimbal_up()
 //     }
 //     return Input;
 // }
+

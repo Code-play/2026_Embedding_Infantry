@@ -10,7 +10,7 @@
 
 
 
-#define DJI_RPM_TO_RAD 0.1047f //2*PI/60
+#define CHASSIS_MOTOR_RPM_TO_VECTOR 0.0004158097489034945117209f
 /*
 电机父类
 分析所有电机，共性如下

@@ -118,9 +118,14 @@ void Chassis::feedback_update()
     //更新底盘x, y, z速度值,右手坐标系
 
     //TODO,理论解释
-    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
-    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
+    // x.speed = ( -chassis_motive_motor[0].speed + chassis_motive_motor[1].speed - chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
+    // y.speed = ( chassis_motive_motor[0].speed - chassis_motive_motor[1].speed  -  chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
+    // z.speed = ( chassis_motive_motor[0].speed + chassis_motive_motor[1].speed  +  chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
+
+    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX/1.414;
+    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY/1.414;
     z.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed - chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
+
 
     //底盘相对于云台的角度,由云台发送过来 编码器中的角度
     //chassis_relative_angle = can_receive.chassis_receive.gimbal_yaw_angle;
@@ -167,9 +172,13 @@ void Chassis::set_contorl()
         }
 
         //速度限幅
-        x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
-        z.speed_set = loop_fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
+        // x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        // y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        // z.speed_set = loop_fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
+
+        x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        z.speed_set = fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
         
     }
     else if (chassis_behaviour_mode == CHASSIS_FREE)
@@ -181,8 +190,10 @@ void Chassis::set_contorl()
 
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
         y.speed_set = -sin_yaw * vx_set + cos_yaw * vy_set;
-        x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        // x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        // y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+        x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
+        y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = 0;
     }
 
@@ -206,8 +217,8 @@ void Chassis::solve()
         chassis_motive_motor[i].solve(SPEED);
 				
 	
-}
     }
+}
 
 
 
@@ -391,16 +402,16 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
     chassis_cmd_slow_set_vx.first_order_filter_cali(vx_set_channel);
     chassis_cmd_slow_set_vy.first_order_filter_cali(vy_set_channel);
 
-    // //停止信号，不需要缓慢加速，直接减速到零
-    // if (vx_set_channel < CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN && vx_set_channel > -CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN)
-    // {
-    //     chassis_cmd_slow_set_vx.out = 0.0f;
-    // }
+    //停止信号，不需要缓慢加速，直接减速到零
+    if (vx_set_channel < CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN && vx_set_channel > -CHASSIS_RC_DEADLINE * CHASSIS_VX_RC_SEN)
+    {
+        chassis_cmd_slow_set_vx.out = 0.0f;
+    }
 
-    // if (vy_set_channel < CHASSIS_RC_DEADLINE * CHASSIS_VY_RC_SEN && vy_set_channel > -CHASSIS_RC_DEADLINE * CHASSIS_VY_RC_SEN)
-    // {
-    //     chassis_cmd_slow_set_vy.out = 0.0f;
-    // }
+    if (vy_set_channel < CHASSIS_RC_DEADLINE * CHASSIS_VY_RC_SEN && vy_set_channel > -CHASSIS_RC_DEADLINE * CHASSIS_VY_RC_SEN)
+    {
+        chassis_cmd_slow_set_vy.out = 0.0f;
+    }
 
     *vx_set = chassis_cmd_slow_set_vx.out;
     *vy_set = chassis_cmd_slow_set_vy.out;
@@ -417,9 +428,9 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
 void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
 {
 		
-    wheel_speed[0] = -x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    wheel_speed[1] = x.speed_set - y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    wheel_speed[2] = x.speed_set + y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
-    wheel_speed[3] = -x.speed_set + y.speed_set - MOTOR_DISTANCE_TO_CENTER * z.speed_set;
+    wheel_speed[0] = ((- x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[1] = ((x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[2] = ((x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[3] = ((- x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
 }
 

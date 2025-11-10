@@ -97,7 +97,11 @@ void Shoot::init()
         // fric_motor_right.max_speed = FRIC_MAX_SPEED;
         // fric_motor_right.min_speed = -FRIC_MAX_SPEED;
         // fric_motor_right.require_speed = -FRIC_MAX_REQUIRE_SPEED;
-
+    //拨弹电机
+        trigger_motor=DJI_Motor(CAN_TRIGGER_MOTOR_ID,can_receive.get_dji_motor_measure_point(TRIGGER),0,8191);
+        fp32 trigger_speed_pid_parm[6] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD,TRIGGER_ANGLE_PID_KF, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
+        trigger_motor.speed_pid.init(PID_SPEED, trigger_speed_pid_parm, &trigger_motor.speed, &trigger_motor.speed_set, NULL);
+        trigger_motor.speed_pid.pid_clear();                       
     // trigger_motor.init(can_receive.get_shoot_motor_measure_point(TRIGGER));
     // //初始化PID
     // fp32 trigger_speed_pid_parm[5] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
@@ -326,28 +330,25 @@ void Shoot::solve()
     {
         //shoot_laser_off();
         fric_status = FALSE;
-        trigger_motor.speed_set = 0;
-
         fric_motor_left.speed_set = 0;
         fric_motor_left.current_give=0;
         fric_motor_right.speed_set = 0;
         fric_motor_right.current_give=0;
      
     }
-    if (shoot_mode == SHOOT_READY)
+    else if (shoot_mode == SHOOT_READY)
     {
  
         fric_motor_left.solve(SPEED);
         fric_motor_right.solve(SPEED);
-		    fric_motor_right.current_give *= -1.0f;
-        //trigger_motor.speed_set = 0;
+		fric_motor_right.current_give *= -1.0f;
+        //调拨弹轮，暂时关闭摩擦轮
+        fric_motor_left.current_give=0;
+        fric_motor_right.current_give=0;
     }
-    else
+    else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {
-        if (shoot_mode < SHOOT_CONTINUE_BULLET)
-        {
-            trigger_motor.speed_set = 0;
-        }
+        trigger_motor.solve(SPEED);
     }
     
     // fric_motor_left.solve(SPEED);

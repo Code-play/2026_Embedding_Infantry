@@ -31,3 +31,15 @@ fp32 loop_fp32_constrain(fp32 Input, fp32 minValue, fp32 maxValue)
     return Input;
 }
 
+//ÏÞ·ùº¯Êý
+fp32 fp32_constrain(fp32 Value, fp32 minValue, fp32 maxValue) {
+    if (Value < minValue)
+        return
+                minValue;
+    else if (Value > maxValue)
+        return
+                maxValue;
+    else
+        return
+                Value;
+}

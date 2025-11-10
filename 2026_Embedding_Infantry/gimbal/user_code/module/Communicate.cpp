@@ -64,6 +64,9 @@ void fdcan1_rx_callback(void)
 	case CAN_LEFT_FRIC_MOTOR_ID:
 		can_receive.get_shoot_motor_measure(0, rx_data1);
 		break;
+	case CAN_TRIGGER_MOTOR_ID:
+		can_receive.get_shoot_motor_measure(2, rx_data1);
+		break;
 	default:
 		break;
 	}

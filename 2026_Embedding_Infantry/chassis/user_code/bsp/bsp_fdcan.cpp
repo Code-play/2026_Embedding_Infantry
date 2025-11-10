@@ -12,6 +12,7 @@ void can_bsp_init(void)
 {
 	can_filter_init();
 	                              //开启FDCAN
+  HAL_FDCAN_Start(&hfdcan1);
 	HAL_FDCAN_Start(&hfdcan2);
 	HAL_FDCAN_Start(&hfdcan3);
 	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
@@ -64,7 +65,7 @@ void can_filter_init(void)
 * @details:    	发送数据
 ************************************************************************
 **/
-uint32_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len)
+uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len)
 {	
 	FDCAN_TxHeaderTypeDef TxHeader;
 	
@@ -94,7 +95,7 @@ uint32_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *dat
 * @details:    	接收数据
 ************************************************************************
 **/
-uint8_t fdcanx_receive(FDCAN_HandleTypeDef *hfdcan, uint8_t *buf)
+uint32_t fdcanx_receive(FDCAN_HandleTypeDef *hfdcan, uint8_t *buf)
 {	
  
 	FDCAN_RxHeaderTypeDef fdcan_RxHeader;

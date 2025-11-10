@@ -16,9 +16,9 @@ typedef enum
 {
 
   //云台发射机构电机接收ID fdcan1
-    CAN_LEFT_FRIC_MOTOR_ID = 0x201, //左摩擦轮
-    CAN_RIGHT_FRIC_MOTOR_ID = 0x202,//右摩擦轮
-    CAN_TRIGGER_MOTOR_ID = 0x203,   //拨弹轮
+    CAN_LEFT_FRIC_MOTOR_ID = 0x01, //左摩擦轮
+    CAN_RIGHT_FRIC_MOTOR_ID = 0x02,//右摩擦轮
+    CAN_TRIGGER_MOTOR_ID = 0x03,   //拨弹轮
     CAN_SHOOT_ALL_ID = 0x200,     
 
     //云台控制机构电机接收ID fdcan2
@@ -85,7 +85,7 @@ motor_ctrl_t dm_motor_ctrl[2];
 esc_inf_t dm_motor_esc_inf[2];
 
 //云台发射机构电机反馈数据结构体
-dji_motor_measure_t shoot_motor[2];
+dji_motor_measure_t shoot_motor[3];
 
 //发送数组
 uint8_t can_send_data[8];

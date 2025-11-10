@@ -16,12 +16,12 @@ void Board::init()
 
 void Board::send()
 {
-     // ��VT13ң�������ݴ�������ͻ�����
+     // ��VT13ң�������ݴ�������ͻ�����?
     // ֡ͷ
     this->Tx_Buffer[0] = 0xb9;
     this->Tx_Buffer[1] = 0x54;
     
-    // ���ң����ͨ������ (����VT13���ݸ�ʽ)
+    // ���ң����ͨ������? (����VT13���ݸ�ʽ)
     // ͨ��0
     this->Tx_Buffer[2] = vt13.vt13_rc_ctrl.rc.ch[0] & 0xFF;
     this->Tx_Buffer[3] = (vt13.vt13_rc_ctrl.rc.ch[0] >> 8) & 0xFF;
@@ -54,10 +54,13 @@ void Board::send()
     this->Tx_Buffer[14] = vt13.vt13_rc_ctrl.rc.wheel & 0xFF;
     this->Tx_Buffer[15] = (vt13.vt13_rc_ctrl.rc.wheel >> 8) & 0xFF;
     
-    // ���
+    // ���?
     this->Tx_Buffer[16] =vt13.vt13_rc_ctrl.rc.shutter & 0xFF ;
+
+    this->Tx_Buffer[17] = 0; 
+    this->Tx_Buffer[18] = 0;
     
-    // ���㲢����CRC16У��
+    // ��֤CRC16У��
     //append_CRC16_check_sum(this->Tx_Buffer, 18);
 
     UART_Send_Data(BOARD_UART,this->Tx_Buffer, 18);

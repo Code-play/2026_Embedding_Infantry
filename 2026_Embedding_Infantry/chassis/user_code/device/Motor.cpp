@@ -1,6 +1,6 @@
 #include "Motor.h"
 
-
+fp32 yyh=0.0f;
 Motor::Motor(uint16_t motor_id): motor_id(motor_id)
     {
         this->speed=0;
@@ -41,6 +41,8 @@ void Motor::solve(uint8_t mode)
     {
     case SPEED:
         current_give = speed_pid.pid_calc();
+        yyh=current_give;
+
         break;
     case ENCODE_ANGLE:
         speed_set = encode_angle_pid.pid_calc();
@@ -74,7 +76,7 @@ fp32 DJI_Motor::ecd_to_angle(uint16_t ecd)
 
 void DJI_Motor::update()
 {
-    this->speed = motor_measure->speed_rpm * DJI_RPM_TO_RAD;
+    this->speed = motor_measure->speed_rpm * CHASSIS_MOTOR_RPM_TO_VECTOR;
     this->encode_angle = ecd_to_angle(motor_measure->ecd);
 }
 

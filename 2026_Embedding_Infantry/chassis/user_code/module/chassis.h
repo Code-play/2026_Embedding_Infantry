@@ -44,10 +44,10 @@
 #define CHASSIS_MODE_CHANNEL 1
 
 //遥控器前进摇杆（max 660）转化成车体前进速度（m/s）的比例
-#define CHASSIS_VX_RC_SEN 0.005f
+#define CHASSIS_VX_RC_SEN 0.001f
 
 //遥控器左右摇杆（max 660）转化成车体左右速度（m/s）的比例
-#define CHASSIS_VY_RC_SEN 0.003f
+#define CHASSIS_VY_RC_SEN 0.001f
 
 //跟随底盘yaw模式下，遥控器的yaw遥杆（max 660）增加到车体角度的比例
 #define CHASSIS_ANGLE_Z_RC_SEN 0.000002f

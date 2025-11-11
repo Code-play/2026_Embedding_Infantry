@@ -428,9 +428,9 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
 void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
 {
 		
-    wheel_speed[0] = ((- x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
-    wheel_speed[1] = ((x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
-    wheel_speed[2] = ((x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
-    wheel_speed[3] = ((- x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[0] =  ((- x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[1] =  ((x.speed_set + y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[2] =  ((x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
+    wheel_speed[3] =  ((- x.speed_set - y.speed_set)*1.414 - MOTOR_DISTANCE_TO_CENTER * z.speed_set);
 }
 

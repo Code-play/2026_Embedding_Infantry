@@ -17,14 +17,13 @@
 
 #ifndef SHOOT_H
 #define SHOOT_H
-#include "struct_typedef.h"
 
-#include "Communicate.h"
 #include "Motor.h"
-#include "user_lib.h"
-#include "First_order_filter.h"
-
 #include "Config.h"
+#include "user_lib.h"
+#include "Communicate.h"
+#include "struct_typedef.h"
+#include "First_order_filter.h"
 
 #define TRIGGER_CCW 1 //拨盘顺时针
 #define TRIGGER_CW -1 //拨盘逆时针
@@ -89,6 +88,7 @@
 #define SWITCH_TRIGGER_OFF 1
 
 //卡弹时间 以及反转时间
+#define BLOCK_TRIGGER_CURRENT 3000 // 堵转电流阈值
 #define BLOCK_TRIGGER_SPEED 1.0f
 #define BLOCK_TIME 700
 #define REVERSE_TIME 500
@@ -163,6 +163,13 @@ typedef enum
   SHOOT_BULLET,          //单发
   SHOOT_CONTINUE_BULLET, //连发
   SHOOT_DONE,
+
+  // 防卡弹状态 ---
+  SHOOT_JAM_SUSPECTED,   // 卡弹嫌疑 进入此状态立即停止拨弹，并开始计时
+  SHOOT_JAM_REVERSE,     // 卡弹反转 执行反转动作 
+  SHOOT_JAM_RECOVERY,    // 卡弹恢复 反转后停止一段时间，准备恢复
+  
+
 } shoot_mode_e;
 
 typedef enum
@@ -188,7 +195,7 @@ public:
  DJI_Motor fric_motor_left;
  DJI_Motor fric_motor_right;
   //拨弹电机
-  DJI_Motor trigger_motor;
+ DJI_Motor trigger_motor;
  
 
   

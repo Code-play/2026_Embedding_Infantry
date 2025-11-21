@@ -1,7 +1,11 @@
+#ifndef BOARD_H
+#define BOARD_H
+
 #include "main.h"
-#include "bsp_uart.h"
-#include "ws2812.h"
 #include "VT13.h"
+#include "ws2812.h"
+#include <string.h>
+#include "bsp_uart.h"
 #include "CRC8_CRC16.h"
 #include "struct_typedef.h"
 
@@ -14,32 +18,22 @@
 
 extern VT13 vt13;
 
-//云台发送数据结构体
-typedef struct
-{
-    //遥控器数据
-    int16_t ch_0;
-    int16_t ch_1;
-    int16_t ch_2;
-    int16_t ch_3;
-    uint16_t v;
-
+//底盘接收数据结构体
+typedef struct {
     //云台状态
     uint8_t s0;
     uint8_t gimbal_behaviour;
-    fp32 gimbal_yaw_angle;
-    fp32 gimbal_pitch_angle;
+    float gimbal_yaw_angle;
+    float gimbal_pitch_angle;
     bool_t auto_state;
     bool_t aim_state;
     bool_t fric_state;
 
-} gimbal_data_t;
+} chassis_receive_t;
 
 
-
-//云台接收数据结构体
-typedef struct
-{
+//底盘发送数据结构体
+typedef struct {
     uint8_t color;                //判断红蓝方
     uint8_t robot_id;             //机器人编号
     uint8_t level;
@@ -51,15 +45,16 @@ typedef struct
     uint8_t chassis_behaviour;
     uint8_t game_progress;
 
-} chassis_data_t;
+} chassis_send_t;
 
 
 
 class Board
 {
 public:
-    chassis_data_t chassis_data;
-    gimbal_data_t gimbal_data;
+
+    chassis_receive_t gimbal_data;
+    chassis_send_t chassis_data;
     //数据接收
     // uint8_t *Rx_Buffer;
     // uint16_t Rx_Buffer_Size;
@@ -72,3 +67,5 @@ public:
     void unpack();
    
 };
+
+#endif

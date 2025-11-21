@@ -25,6 +25,6 @@ public:
 #endif
 
 extern VT13 vt13;
+extern Board board;
 extern Can_receive can_receive;
 extern Communicate communicate;
-extern Board board;

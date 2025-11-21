@@ -3,7 +3,6 @@
 
 #include "struct_typedef.h"
 #include "First_order_filter.h"
-//#include "DT7.h"
 #include "Motor.h"
 #include "Pid.h"
 #include "Super_cap.h"
@@ -11,7 +10,7 @@
 #include "cmsis_os.h"
 #include "arm_math.h"
 #include "user_lib.h"
-
+#include "Board.h"
 
 
 #define rc_deadband_limit(input, output, dealine)        \
@@ -141,7 +140,16 @@ typedef enum
                                  
 } chassis_behaviour_e;                   
 
+typedef enum
+{
+    CHASSIS_VECTOR_FOLLOW_GIMBAL_YAW,  //底盘跟随云台,底盘移动速度由遥控器和键盘决定,旋转速度由云台角度差计算出CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW 选择的控制模式
 
+    CHASSIS_VECTOR_NO_FOLLOW_YAW,      //底盘不跟随云台,底盘移动速度和旋转速度由遥控器决定，无角度环控制CHASSIS_NO_FOLLOW_YAW 和 CHASSIS_NO_MOVE 选择的控制模式*/
+
+    CHASSIS_VECTOR_RAW,                //底盘不跟随云台.底盘电机电流控制值是直接由遥控器通道值计算出来的，将直接发送到 CAN 总线上CHASSIS_OPEN 和 CHASSIS_ZERO_FORCE 选择的控制模式*/
+
+
+} chassis_mode_e; 
 
 struct speed_t
 {
@@ -164,6 +172,9 @@ public:
     chassis_behaviour_e chassis_behaviour_mode; //底盘行为状态机
     chassis_behaviour_e last_chassis_behaviour_mode; //底盘上次行为状态机
 
+    chassis_mode_e chassis_mode; //底盘控制状态机
+    chassis_mode_e last_chassis_mode; //底盘上次控制状态机
+    
     DJI_Motor chassis_motive_motor[4]; //底盘动力电机数据
 
     First_order_filter chassis_cmd_slow_set_vx;        //使用一阶低通滤波减缓设定值
@@ -221,7 +232,7 @@ public:
 
 
 extern Chassis chassis;
-
+//extern Board board;
 
 
 #endif

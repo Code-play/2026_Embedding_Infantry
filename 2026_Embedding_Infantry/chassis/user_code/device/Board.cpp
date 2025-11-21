@@ -1,5 +1,5 @@
 #include "Board.h"
-#include <string.h>
+
 
 
 void Board::init()
@@ -41,6 +41,8 @@ void Board::unpack()
             // 解析快门值
             vt13.vt13_rc_ctrl.rc.shutter = this->Rx_Buffer[16];
 
+            memcpy(&gimbal_data.gimbal_yaw_angle, &this->Rx_Buffer[17], sizeof(float));
+
             //  // 解析鼠标X轴值
             // vt13.vt13_rc_ctrl.mouse.x = (Rx_Buffer[10] | (Rx_Buffer[11] << 8));
             // // 解析鼠标Y轴值
@@ -61,7 +63,7 @@ void Board::unpack()
     }
     
     // 清零缓冲区准备下次接收
-	memset(this->Rx_Buffer, 0, DOWN_BOARD_RX_BUFFER_SIZE);
+	//memset(this->Rx_Buffer, 0, DOWN_BOARD_RX_BUFFER_SIZE);
 }
 
 

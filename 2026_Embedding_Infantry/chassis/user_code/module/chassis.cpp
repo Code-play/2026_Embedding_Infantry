@@ -59,10 +59,10 @@ void Chassis::init()
     chassis_cmd_slow_set_vx.init(CHASSIS_CONTROL_TIME, chassis_x_order_filter);
     chassis_cmd_slow_set_vy.init(CHASSIS_CONTROL_TIME, chassis_y_order_filter);
 
-    // //初始化角度Z轴PID
-    // fp32 z_angle_pid_parm[5] = {CHASSIS_FOLLOW_GIMBAL_PID_KP, CHASSIS_FOLLOW_GIMBAL_PID_KI, CHASSIS_FOLLOW_GIMBAL_PID_KD, CHASSIS_FOLLOW_GIMBAL_PID_MAX_IOUT, CHASSIS_FOLLOW_GIMBAL_PID_MAX_OUT};
-    // chassis_wz_angle_pid.init(PID_ANGLE, z_angle_pid_parm, &chassis_relative_angle, &chassis_relative_angle_set, NULL);
-    // chassis_wz_angle_pid.pid_clear();
+    //初始化角度Z轴PID
+    //fp32 z_angle_pid_parm[5] = {CHASSIS_FOLLOW_GIMBAL_PID_KP, CHASSIS_FOLLOW_GIMBAL_PID_KI, CHASSIS_FOLLOW_GIMBAL_PID_KD, CHASSIS_FOLLOW_GIMBAL_PID_MAX_IOUT, CHASSIS_FOLLOW_GIMBAL_PID_MAX_OUT};
+    chassis_wz_angle_pid.init(PID_ANGLE, FOLLOW_PID, &chassis_relative_angle, &chassis_relative_angle_set, NULL);
+    chassis_wz_angle_pid.pid_clear();
     //速度限幅设置
     x.min_speed = -NORMAL_MAX_CHASSIS_SPEED_X;
     x.max_speed = NORMAL_MAX_CHASSIS_SPEED_X;
@@ -108,7 +108,20 @@ void Chassis::set_mode()
  * @retval         none
  */
 void Chassis::feedback_update()
-{
+{   
+    chassis_last_key_v = chassis_RC->key.v;
+    last_chassis_mode = chassis_mode;
+    //切入跟随云台模式
+    if ((chassis_behaviour_mode == CHASSIS_FREE)||(chassis_behaviour_mode == CHASSIS_TOP))
+    {
+        chassis_relative_angle_set = INIT_YAW_SET;
+    }
+    //切入不跟随云台模式
+    else if ((last_chassis_mode == CHASSIS_ZERO_FORCE))
+    {
+        chassis_yaw_set = 0;
+    }
+    
     //更新电机数据
     for (uint8_t i = 0; i < 4; ++i)
     {
@@ -128,7 +141,7 @@ void Chassis::feedback_update()
 
 
     //底盘相对于云台的角度,由云台发送过来 编码器中的角度
-    //chassis_relative_angle = can_receive.chassis_receive.gimbal_yaw_angle;
+    chassis_relative_angle = board.gimbal_data.gimbal_yaw_angle-0.846f;
 
 
 }
@@ -152,11 +165,11 @@ void Chassis::set_contorl()
     {
         fp32 sin_yaw = 0.0f, cos_yaw = 0.0f;
         //旋转控制底盘速度方向，保证前进方向是云台方向，有利于运动平稳
-        sin_yaw = sin(-chassis_relative_angle);
-        cos_yaw = cos(-chassis_relative_angle);
+        sin_yaw = sin(chassis_relative_angle);
+        cos_yaw = cos(chassis_relative_angle);
 
-        x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
-        y.speed_set = -sin_yaw * vx_set + cos_yaw * vy_set;
+        x.speed_set = cos_yaw * vx_set - sin_yaw * vy_set;
+        y.speed_set = sin_yaw * vx_set + cos_yaw * vy_set;
 
         //设置控制相对云台角度
         chassis_relative_angle_set = rad_format(angle_set)+INIT_YAW_SET;
@@ -185,11 +198,11 @@ void Chassis::set_contorl()
     {
         fp32 sin_yaw = 0.0f, cos_yaw = 0.0f;
         //旋转控制底盘速度方向，保证前进方向是云台方向，有利于运动平稳
-        sin_yaw = sin(-chassis_relative_angle);
-        cos_yaw = cos(-chassis_relative_angle);
+        sin_yaw = sin(chassis_relative_angle);
+        cos_yaw = cos(chassis_relative_angle);
 
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
-        y.speed_set = -sin_yaw * vx_set + cos_yaw * vy_set;
+        y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
         // x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         // y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
@@ -236,7 +249,6 @@ void Chassis::output()
                                  chassis_motive_motor[2].current_give, chassis_motive_motor[3].current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
 
 }
-
 
 
 /**

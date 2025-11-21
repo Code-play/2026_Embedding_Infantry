@@ -7,6 +7,7 @@
 #include "Can_receive.h"
 #include "Board.h"
 #include "Vision.h"
+#include "gimbal.h"
 
 class Communicate
 {
@@ -19,11 +20,13 @@ public:
 };
 
 
+
 extern VT13 vt13;
-extern Can_receive can_receive;
+class Board;
 extern Board board;
 extern Vision vision;
 extern Communicate communicate;
+extern Can_receive can_receive;
 
 #endif
 

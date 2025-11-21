@@ -57,13 +57,13 @@ void Board::send()
     // 锟斤拷锟?
     this->Tx_Buffer[16] =vt13.vt13_rc_ctrl.rc.shutter & 0xFF ;
 
-    this->Tx_Buffer[17] = 0; 
-    this->Tx_Buffer[18] = 0;
+    //this->Tx_Buffer[17] = gimbal.gimbal_yaw_motor.encode_angle ; 
+    memcpy(&this->Tx_Buffer[17], &gimbal.gimbal_yaw_motor.encode_angle, 4);
     
     // 验证CRC16校验
     //append_CRC16_check_sum(this->Tx_Buffer, 18);
 
-    UART_Send_Data(BOARD_UART,this->Tx_Buffer, 18);
+    UART_Send_Data(BOARD_UART,this->Tx_Buffer, 21);
 }
 
 void Board::unpack()

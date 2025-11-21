@@ -89,7 +89,7 @@ void Gimbal::mode_change_save()
 void Gimbal::gimbal_data_update()
 {
     gimbal_pitch_motor.update();
-    //gimbal_yaw_motor.update();
+    gimbal_yaw_motor.update();
     gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
     gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
 
@@ -329,7 +329,7 @@ void Gimbal::solve()
 
 void Gimbal::output()
 {
-    //gimbal_yaw_motor.current_give = 0.001f*gimbal_yaw_motor.current_give;
+     gimbal_yaw_motor.current_give = 0.001f*gimbal_yaw_motor.current_give;
 	
     if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {

@@ -1,13 +1,14 @@
 #ifndef COMMUNICAT_H
 #define COMMUNICAT_H
 
-#include "cmsis_os.h"
+
 #include "main.h"
 #include "VT13.h"
-#include "Can_receive.h"
-#include "Board.h"
 #include "Vision.h"
 #include "gimbal.h"
+#include "cmsis_os.h"
+#include "Can_receive.h"
+
 
 class Communicate
 {
@@ -22,8 +23,6 @@ public:
 
 
 extern VT13 vt13;
-class Board;
-extern Board board;
 extern Vision vision;
 extern Communicate communicate;
 extern Can_receive can_receive;

@@ -24,6 +24,30 @@ void Can_receive::can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int
     fdcanx_send_data(&SHOOT_CAN, ID, can_send_data,sizeof(can_send_data));
 }
 
+
+/**
+ * @brief          发送电机控制电流(0x201,0x202,0x203,0x204)
+ * @param[in]      current1: (0x201) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current2: (0x202) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current3: (0x203) 3508电机控制电流, 范围 [-16384,16384]
+ * @param[in]      current4: (0x204) 3508电机控制电流, 范围 [-16384,16384]
+ * @retval         none
+ */
+void Can_receive::can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID)
+{
+    
+    can_send_data[0] = current1 >> 8;
+    can_send_data[1] = current1;
+    can_send_data[2] = current2 >> 8;
+    can_send_data[3] = current2;
+    can_send_data[4] = current3 >> 8;
+    can_send_data[5] = current3;
+    can_send_data[6] = current4 >> 8;
+    can_send_data[7] = current4;
+    fdcanx_send_data(&CHASSIS_CAN, ID, can_send_data, sizeof(can_send_data));
+}
+
+
 /**
  * @brief          DM电机电流接收(云台上为yaw轴和pitch轴电机)
  * @param[out]     dm_motor: 指向电机数据的指针
@@ -39,7 +63,7 @@ void Can_receive::get_dm_motor_measure(dm_motor_measure_t *dm_motor, uint8_t dat
 	dm_motor->Tcoil = (float)(data[7]);
 }
 /**
- * @brief          DJI电机电流接收(云台上为摩擦轮电机和拨弹轮电机)
+ * @brief          DJI电机电流接收
  * @param[out]     dji_motor: 指向电机数据的指针
  */
 void Can_receive::get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8])
@@ -156,24 +180,22 @@ void Can_receive::DISABLE_DM_Motor_mode(uint16_t id,uint16_t mode)
 }
 // ---------------------------达妙电机控制相关函数 end ----------------------//
 
-/**
- * @brief          返回云台控制电机 DM电机数据指针
- * @param[in]      i: 电机编号,范围[0,1]
- * @retval         电机数据指针
- */
+//返回云台控制电机 DM电机数据指针
 const dm_motor_measure_t *Can_receive::get_dm_motor_measure_point(uint8_t i)
 {
     return &gimbal_dm_motor[i];
 }
 
-/**
- * @brief          返回云台发射电机 DJI电机数据指针
- * @param[in]      i: 电机编号,范围[0,1]
- * @retval         电机数据指针
- */
+//返回云台发射电机 DJI电机数据指针
 const dji_motor_measure_t *Can_receive::get_dji_motor_measure_point(uint8_t i)
 {
    return &shoot_motor[i];
+}
+
+//返回底盘动力电机 DJI电机数据指针
+const dji_motor_measure_t *Can_receive::get_motor_chassis_measure_point(uint8_t i)
+{
+    return &chassis_motive_motor[i];
 }
 
 

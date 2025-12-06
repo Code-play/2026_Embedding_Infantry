@@ -9,16 +9,24 @@
 #include "struct_typedef.h"
 
 //DM设备和DJI设备CAN总线分离
+#define CHASSIS_CAN hfdcan1
 #define SHOOT_CAN hfdcan1
 #define GIMBAL_CAN hfdcan2
 
 typedef enum
 {
 
+  //底盘动力电机接收ID  fdcan1
+    CAN_MOTIVE_FR_MOTOR_ID = 0x201,
+    CAN_MOTIVE_FL_MOTOR_ID = 0x202,
+    CAN_MOTIVE_BL_MOTOR_ID = 0x203,
+    CAN_MOTIVE_BR_MOTOR_ID = 0x204,
+    CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
+
   //云台发射机构电机接收ID fdcan1
-    CAN_LEFT_FRIC_MOTOR_ID = 0x01, //左摩擦轮
-    CAN_RIGHT_FRIC_MOTOR_ID = 0x02,//右摩擦轮
-    CAN_TRIGGER_MOTOR_ID = 0x03,   //拨弹轮
+    CAN_LEFT_FRIC_MOTOR_ID = 0x05, //左摩擦轮
+    CAN_RIGHT_FRIC_MOTOR_ID = 0x06,//右摩擦轮
+    CAN_TRIGGER_MOTOR_ID = 0x07,   //拨弹轮
     CAN_SHOOT_ALL_ID = 0x200,     
 
     //云台控制机构电机接收ID fdcan2
@@ -29,7 +37,6 @@ typedef enum
     CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
 
     
-
 } can_msg_id_e;
 
 //DJI 电机数据结构体
@@ -78,6 +85,8 @@ typedef struct {
 class Can_receive{
 public:
 
+//底盘电机
+dji_motor_measure_t chassis_motive_motor[4];
 
 //云台控制机构电机反馈数据结构体
 dm_motor_measure_t gimbal_dm_motor[2];
@@ -96,10 +105,12 @@ uint8_t can_send_data[8];
 void init();
 
 //云台发射机构电机数据接收
-void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
 void get_shoot_motor_measure(uint8_t num, uint8_t data[8]);
-void can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID);
+void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
 const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
+const dji_motor_measure_t *get_motor_chassis_measure_point(uint8_t i);
+void can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID);
+void can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID);
 
 //云台控制机构电机数据接收
 void get_dm_motor_measure(dm_motor_measure_t *dm_motor, uint8_t data[8]);

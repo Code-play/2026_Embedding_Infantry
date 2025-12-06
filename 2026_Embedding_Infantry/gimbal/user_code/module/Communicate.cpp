@@ -1,30 +1,25 @@
 #include "Communicate.h"
 
 //接收中断调试标志
-//暂时已经去除
 
-Can_receive can_receive;
+
 VT13 vt13;
-Communicate communicate;
 Vision vision;
-Board board;
-
-
+Communicate communicate;
+Can_receive can_receive;
 
 void Communicate::init()
 {
     can_receive.init();
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
-    //board.init(BOARD_UART, board.Rx_Buffer, DOWN_BOARD_RX_BUFFER_SIZE);
-	board.init();	
+
 }
 
 void Communicate::run()
 {
-  	//板间通讯
-	board.send();
-	//视觉通讯
+  	//板间通讯已化作时代炮灰
 
+	//视觉通讯
 }
 
 
@@ -58,6 +53,19 @@ void fdcan1_rx_callback(void)
 	id1=fdcanx_receive(&hfdcan1, rx_data1);
 	switch (id1)
 	{
+		case CAN_MOTIVE_FR_MOTOR_ID:
+		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
+		break;
+	case CAN_MOTIVE_FL_MOTOR_ID:
+		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[1],rx_data1);
+		break;
+    case CAN_MOTIVE_BL_MOTOR_ID:
+		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[2],rx_data1);
+		break;
+    case CAN_MOTIVE_BR_MOTOR_ID:
+		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[3],rx_data1);
+		break;
+
 	case CAN_RIGHT_FRIC_MOTOR_ID:
 		can_receive.get_shoot_motor_measure(1, rx_data1);
 		break;
@@ -89,7 +97,7 @@ void fdcan2_rx_callback(void)
 		break;
 	}
 	
-}
+  }
 uint8_t rx_data3[8] = {0};
 uint16_t id3;
 void fdcan3_rx_callback(void)
@@ -118,19 +126,9 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	// 	HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
 		
 	// }
-	// else if (huart->Instance == UART_BOARD)
-	// {
-	// 	board.unpack();
-	// 	HAL_UARTEx_ReceiveToIdle_IT(huart, board.Rx_Buffer, board.Rx_Buffer_Size);
-	// }
-	if (huart->Instance == UART_BOARD)
-	{
-		board.unpack();
-		HAL_UARTEx_ReceiveToIdle_IT(BOARD_UART, board.Rx_Buffer, UP_BOARD_RX_BUFFER_SIZE);
-	}
+
 	if (huart->Instance == UART_VT13)
 	{
-		//调试
 		
 		vt13.unpack();
 		HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);

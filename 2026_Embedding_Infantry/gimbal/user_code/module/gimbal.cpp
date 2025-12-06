@@ -10,11 +10,11 @@ Gimbal gimbal;
 
 // Yaw0 Pitch1
 //       p     i     D     F     IOUT     OUT
-float SPEED_PID[2][6] = {{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
-float ENCODE_PID[2][6] = {{8.0f,0.0f,0.0f,0.0f,1.0f,12.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {{8.0f,0.0f,0.0f,0.0f,1.0f,12.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float GYRO_PID[6] ={0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
+float Gimbal_GYRO_PID[6] ={0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
 
 /**
@@ -31,13 +31,13 @@ void Gimbal::init()
     /*----------------------------电机-----------------------------------*/
     gimbal_yaw_motor=DM_Motor(CAN_YAW_MOTOR_ID,MASTER_YAW_MOTOR_ID, can_receive.get_dm_motor_measure_point(0));
     gimbal_yaw_motor.dm_mit_init();
-    gimbal_yaw_motor.speed_pid.init(PID_SPEED, SPEED_PID[0], &gimbal_yaw_motor.speed, &gimbal_yaw_motor.speed_set, NULL);
-    gimbal_yaw_motor.encode_angle_pid.init(PID_ANGLE, ENCODE_PID[0], &gimbal_yaw_motor.encode_angle, &gimbal_yaw_motor.encode_angle_set, NULL);
-    gimbal_yaw_motor.gyro_angle_pid.init(PID_ANGLE, GYRO_PID, &gimbal_yaw_motor.gyro_angle, &gimbal_yaw_motor.gyro_angle_set, NULL);
+    gimbal_yaw_motor.speed_pid.init(PID_SPEED, Gimbal_SPEED_PID[0], &gimbal_yaw_motor.speed, &gimbal_yaw_motor.speed_set, NULL);
+    gimbal_yaw_motor.encode_angle_pid.init(PID_ANGLE, Gimbal_ENCODE_PID[0], &gimbal_yaw_motor.encode_angle, &gimbal_yaw_motor.encode_angle_set, NULL);
+    gimbal_yaw_motor.gyro_angle_pid.init(PID_ANGLE, Gimbal_GYRO_PID, &gimbal_yaw_motor.gyro_angle, &gimbal_yaw_motor.gyro_angle_set, NULL);
     gimbal_pitch_motor=DM_Motor(CAN_PITCH_MOTOR_ID,MASTER_PITCH_MOTOR_ID,can_receive.get_dm_motor_measure_point(1));
     gimbal_pitch_motor.dm_mit_init();
-    gimbal_pitch_motor.speed_pid.init(PID_SPEED, SPEED_PID[1], &gimbal_pitch_motor.speed, &gimbal_pitch_motor.speed_set,NULL);
-    gimbal_pitch_motor.encode_angle_pid.init(PID_ANGLE, ENCODE_PID[1], &gimbal_pitch_motor.encode_angle, &gimbal_pitch_motor.encode_angle_set, NULL);
+    gimbal_pitch_motor.speed_pid.init(PID_SPEED, Gimbal_SPEED_PID[1], &gimbal_pitch_motor.speed, &gimbal_pitch_motor.speed_set,NULL);
+    gimbal_pitch_motor.encode_angle_pid.init(PID_ANGLE, Gimbal_ENCODE_PID[1], &gimbal_pitch_motor.encode_angle, &gimbal_pitch_motor.encode_angle_set, NULL);
 
     /*------------------------云台状态机初始化----------------------------*/
     //初始化初始状态为无力模式

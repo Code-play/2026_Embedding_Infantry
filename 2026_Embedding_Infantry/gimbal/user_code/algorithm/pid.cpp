@@ -31,9 +31,10 @@ void Pid::init(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_, fp32
     data.kf = pid_parm[3];
     data.max_iout = pid_parm[4];
     data.max_out = pid_parm[5];
-    data.ref_last = *ref_;
     data.set = set_;
+    data.set_last = *set_;
     data.ref = ref_;
+    data.ref_last = *ref_;
     data.error = *set_ - *ref_;
 
     
@@ -86,7 +87,7 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
      data.Pout = data.Kp * data.error;
      data.Iout += data.Ki * data.error;
      data.Dout = data.Kd * (data.error_delta);
-     data.Fout = data.kf * (*data.ref - data.ref_last);
+     data.Fout = data.kf * (*data.set - data.set_last);
 
      pyh = data.Pout;
      iyh = data.Iout;
@@ -95,7 +96,8 @@ Pid::Pid(uint8_t mode_, const fp32 *pid_parm, fp32 *ref_, fp32 *set_)
      
      LimitMax(data.Iout, data.max_iout);
      
-    data.ref_last = *data.ref;
+     data.ref_last = *data.ref;
+     data.set_last = *data.set;
      data.out = data.Pout + data.Iout + data.Dout + data.Fout;
      LimitMax(data.out, data.max_out);
 

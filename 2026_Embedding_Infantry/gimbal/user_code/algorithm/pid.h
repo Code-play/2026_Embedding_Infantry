@@ -23,6 +23,7 @@ typedef struct
 
 
     fp32 *set;
+    fp32 set_last;
     fp32 *ref;
     fp32 ref_last; //上次的反馈值
     fp32 error;

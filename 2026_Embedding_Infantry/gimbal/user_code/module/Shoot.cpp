@@ -70,7 +70,7 @@ void Shoot::init()
 {
     shoot_rc = vt13.get_vt13_remote_control_point();
     last_shoot_rc = vt13.get_last_vt13_remote_control_point();
-    //设置初试模式s
+    //设置初试模式
     shoot_mode = SHOOT_STOP;
 
     //摩擦轮电机
@@ -87,7 +87,7 @@ void Shoot::init()
         // fric_motor_left.require_speed = -FRIC_MAX_REQUIRE_SPEED;
 
         //获取电机数据
-        fric_motor_right=DJI_Motor(CAN_LEFT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(RIGHT_FRIC),0,8191);
+        fric_motor_right=DJI_Motor(CAN_RIGHT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(RIGHT_FRIC),0,8191);
         //初始化PID
         fp32 fric_right_speed_pid_parm[6] = {FRIC_right_SPEED_PID_KP, FRIC_right_SPEED_PID_KI, FRIC_right_SPEED_PID_KD,FRIC_right_SPEED_PID_KF, FRIC_right_PID_MAX_IOUT, FRIC_right_PID_MAX_OUT};
         fric_motor_right.speed_pid.init(PID_SPEED, fric_right_speed_pid_parm, &fric_motor_right.speed, &fric_motor_right.speed_set, NULL);
@@ -152,7 +152,7 @@ void Shoot::init()
 
 void Shoot::set_mode()
 {
-    // static int8_t last_s; //= RC_SW_UP; 记录上一次遥控器按键值
+    // static int8_t last_s= RC_SW_UP; 记录上一次遥控器按键值
 
     if (switch_is_down(shoot_rc->rc.mode_sw))
     {
@@ -181,15 +181,11 @@ void Shoot::feedback_update()
 {
     shoot_last_key_v = shoot_rc->key.v;
 
-    //更新摩擦轮电机速度get_gimbal_motor_measure_point
+    //更新摩擦轮电机速度
     fric_motor_left.update();
-    fric_motor_left.speed *=-1;
     fric_motor_right.update();
-    //trigger_motor.update();
+    trigger_motor.update();
 
-    
-    // fric_motor_left.speed = -fric_motor_left.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
-    // fric_motor_right.speed = fric_motor_right.motor_measure->speed_rpm * FRIC_RPM_TO_SPEED;
 
     // 拨弹轮电机速度滤波一下
     static fp32 trigger_speed_fliter_1 = 0.0f;
@@ -279,7 +275,7 @@ void Shoot::set_control()
 {
     //对摩擦轮电机输入控制值
     fric_motor_left.speed_set = shoot_fric_grade[3];
-    fric_motor_right.speed_set = shoot_fric_grade[3];
+    fric_motor_right.speed_set = -1.0f * shoot_fric_grade[3];
     if (shoot_mode == SHOOT_STOP)
     {
         fric_motor_left.speed_set = 0;
@@ -292,6 +288,7 @@ void Shoot::set_control()
     {
  
         trigger_motor.speed_set = 0.0f;
+
  
     }
     else if (shoot_mode == SHOOT_CONTINUE_BULLET)
@@ -331,28 +328,28 @@ void Shoot::solve()
         //shoot_laser_off();
         fric_status = FALSE;
         fric_motor_left.speed_set = 0;
-        fric_motor_left.current_give=0;
         fric_motor_right.speed_set = 0;
-        fric_motor_right.current_give=0;
+        trigger_motor.speed_set = 0;
+
      
     }
     else if (shoot_mode == SHOOT_READY)
     {
  
-        fric_motor_left.solve(SPEED);
-        fric_motor_right.solve(SPEED);
-		fric_motor_right.current_give *= -1.0f;
         //调拨弹轮，暂时关闭摩擦轮
-        fric_motor_left.current_give=0;
-        fric_motor_right.current_give=0;
+//        fric_motor_left.current_give=0;
+//        fric_motor_right.current_give=0;
     }
     else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {
         trigger_motor.solve(SPEED);
     }
+
     
-    // fric_motor_left.solve(SPEED);
-    // fric_motor_right.solve(SPEED);
+    fric_motor_left.solve(SPEED);
+    fric_motor_right.solve(SPEED);
+    //fric_motor_left.current_give *= -1.0f;
+    //fric_motor_right. *= -1.0f;
     //trigger_motor.solve(SPEED);
 
 }
@@ -388,10 +385,10 @@ bool_t shoot_open_fric_cmd_to_gimbal_up()
     }
 }
 
-// float fabs(float x)
-// {
-//     return (x < 0) ? -x : x;
-// }
+float fabss(float x)
+{
+    return (x < 0) ? -x : x;
+}
 
 // int16_t abs_int16(int16_t x)
 // {
@@ -427,4 +424,32 @@ bool_t shoot_open_fric_cmd_to_gimbal_up()
 //     }
 //     return Input;
 // }
+
+//拨弹轮反转控制
+void Shoot::trigger_motor_turn_back()
+{
+         if (block_time < BLOCK_TIME)
+     {
+         trigger_motor.speed_set = trigger_motor.speed_set;
+     }
+     else
+     {
+         trigger_motor.speed_set = -trigger_motor.speed_set;
+     }
+
+     if (trigger_motor.current_give >)
+     {
+        block_time++;
+        reverse_time = 0;
+     }
+     else if (block_time == BLOCK_TIME && reverse_time < REVERSE_TIME)
+     {
+         reverse_time++;
+     }
+     else
+     {
+         block_time = 0;
+     }
+
+}
 

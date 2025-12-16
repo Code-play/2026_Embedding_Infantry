@@ -135,3 +135,9 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	}
 }
 
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{	if (huart->Instance == UART_VT13){
+	HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
+	__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
+	}
+}

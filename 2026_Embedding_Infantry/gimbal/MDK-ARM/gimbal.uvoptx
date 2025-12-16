@@ -200,6 +200,11 @@
           <WinNumber>1</WinNumber>
           <ItemText>chassis</ItemText>
         </Ww>
+        <Ww>
+          <count>9</count>
+          <WinNumber>1</WinNumber>
+          <ItemText>shoot</ItemText>
+        </Ww>
       </WatchWindow1>
       <WatchWindow2>
         <Ww>

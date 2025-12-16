@@ -125,14 +125,6 @@
 #define TRIGGER_READY_PID_MAX_OUT 4000.0f
 
 
-//弹仓开合电机PID
-#define COVER_ANGLE_PID_KP 800.0f //800
-#define COVER_ANGLE_PID_KI 0.5f    //0.5
-#define COVER_ANGLE_PID_KD 5.0f
-#define COVER_BULLET_PID_MAX_IOUT 200.0f
-#define COVER_BULLET_PID_MAX_OUT 10000.0f
-
-
 #define SHOOT_HEAT_REMAIN_VALUE 80
 //拨盘格数
 #define TRIGGER_GRID_NUM 8
@@ -239,11 +231,9 @@ public:
   void output();          //输出电流
 
   //拨盘旋转相关函数
-
+ void trigger_motor_turn_back();
  
 
-  //弹仓控制相关函数
-  void cover_control();
 };
 
 //发射机构控制云台不动
@@ -251,6 +241,7 @@ bool_t shoot_cmd_to_gimbal_stop();
 //发射机构控制云台抬头
 bool_t shoot_open_fric_cmd_to_gimbal_up();
 
+extern float fabss(float x);
 extern Shoot shoot;
 
 #endif

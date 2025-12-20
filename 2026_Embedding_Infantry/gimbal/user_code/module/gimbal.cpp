@@ -14,7 +14,7 @@ float Gimbal_SPEED_PID[2][6] = {{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f},{8000.0f,
 
 float Gimbal_ENCODE_PID[2][6] = {{8.0f,0.0f,0.0f,0.0f,1.0f,12.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float Gimbal_GYRO_PID[6] ={0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
+float Gimbal_GYRO_PID[6] ={8.0f,0.0f,0.0f,0.0f,1.0f,12.0f};
 
 
 /**
@@ -34,6 +34,7 @@ void Gimbal::init()
     gimbal_yaw_motor.speed_pid.init(PID_SPEED, Gimbal_SPEED_PID[0], &gimbal_yaw_motor.speed, &gimbal_yaw_motor.speed_set, NULL);
     gimbal_yaw_motor.encode_angle_pid.init(PID_ANGLE, Gimbal_ENCODE_PID[0], &gimbal_yaw_motor.encode_angle, &gimbal_yaw_motor.encode_angle_set, NULL);
     gimbal_yaw_motor.gyro_angle_pid.init(PID_ANGLE, Gimbal_GYRO_PID, &gimbal_yaw_motor.gyro_angle, &gimbal_yaw_motor.gyro_angle_set, NULL);
+
     gimbal_pitch_motor=DM_Motor(CAN_PITCH_MOTOR_ID,MASTER_PITCH_MOTOR_ID,can_receive.get_dm_motor_measure_point(1));
     gimbal_pitch_motor.dm_mit_init();
     gimbal_pitch_motor.speed_pid.init(PID_SPEED, Gimbal_SPEED_PID[1], &gimbal_pitch_motor.speed, &gimbal_pitch_motor.speed_set,NULL);
@@ -71,7 +72,7 @@ void Gimbal::mode_change_save()
     if (last_gimbal_mode != GIMBAL_TOP && gimbal_mode == GIMBAL_TOP)
     {
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
-        gimbal_pitch_motor.gyro_angle_set = gimbal_pitch_motor.gyro_angle;
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }
     //切入自由控制模式
@@ -209,8 +210,12 @@ void Gimbal::set_control()
     if (gimbal_mode == GIMBAL_TOP)
     {
 
-        //gimbal_top_control(&add_yaw_angle, &add_pitch_angle);//自瞄在这里，比下面多一个掉头控制，其他跟free一样
+        
+        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
+        gimbal_yaw_motor.angle_limit(add_yaw_angle, GYRO_ANGLE, YAW);
+        gimbal_pitch_motor.angle_limit(add_pitch_angle, ENCODE_ANGLE, PITCH);
 
+      
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
@@ -219,9 +224,6 @@ void Gimbal::set_control()
         
     }
 }
-
-
-
 
 #define rc_deadband_limit(input, output, dealine) {      \
         if ((input) > (dealine) || (input) < -(dealine)) \
@@ -233,6 +235,71 @@ void Gimbal::set_control()
             (output) = 0;                                \
         }                                                \
     }
+
+
+void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
+{   
+    bool gimbal_stop_flag = 1;
+
+        if (yaw == NULL || pitch == NULL)
+    {
+        return;
+    }
+
+//     //长按右键 打开自瞄 松开关闭自瞄
+//     if (press_r_time == PRESS_R_LONG_TIME && auto_switch == FALSE)
+//     {
+
+//         auto_switch = TRUE;
+//     }
+//     else if (press_r_time != PRESS_R_LONG_TIME && auto_switch == TRUE)
+//     {
+
+//         auto_switch = FALSE;
+//     }
+// #if GIMABL_VISION_DEBUG
+// 		    update_auto_pid();
+//         auto_switch = TRUE;
+// #endif
+//     //当在自瞄模式下且识别到目标,云台控制权交给mini pc
+//     if ( vision_if_find_target() == TRUE&&auto_switch==true)
+//     {
+//         vision_error_angle(&(gimbal_yaw_motor.gyro_angle_set), pitch); //获取yaw 和 pitch的偏移量
+        
+//         *yaw=0;
+//     }
+    if(gimbal_stop_flag)
+    {
+        static int16_t yaw_channel = 0, pitch_channel = 0;//只定义一次
+        //死区限制
+        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
+        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+
+        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
+        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+
+        //掉头控制
+        //turn_around_control(yaw);
+    }
+    //云台自锁功能
+    if (gimbal_stop_flag)
+    {
+        *yaw = 0;
+        *pitch = 0;
+    }
+
+#if GIMBAL_HIGH_PASS_FILTER
+    //一阶高通滤波作为云台角度输入减缓小范围漂移
+    gimbal_yaw_high_pass_filter.first_high_pass_filter_cali(*yaw);
+    gimbal_pitch_high_pass_filter.first_high_pass_filter_cali(*pitch);
+
+    *yaw = gimbal_yaw_high_pass_filter.out;
+    *pitch = gimbal_pitch_high_pass_filter.out;
+#endif
+
+    last_gimbal_RC->key.v = gimbal_RC->key.v;
+}
+
 
 
 
@@ -315,8 +382,8 @@ void Gimbal::solve()
 	
     if (gimbal_mode == GIMBAL_TOP)
     {
-        // gimbal_yaw_motor.solve(GYRO_ANGLE);
-        // gimbal_pitch_motor.solve(ENCODE_ANGLE);
+        gimbal_yaw_motor.solve(GYRO_ANGLE);
+        gimbal_pitch_motor.solve(ENCODE_ANGLE);
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {

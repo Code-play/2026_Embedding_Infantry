@@ -285,6 +285,8 @@ void Chassis::chassis_behaviour_control_set(fp32 *vx_set, fp32 *vy_set, fp32 *an
  
 void Chassis::chassis_zero_force_control(fp32 *vx_can_set, fp32 *vy_can_set, fp32 *wz_can_set)
 {
+    top_switch = 0;
+
     if (vx_can_set == NULL || vy_can_set == NULL || wz_can_set == NULL)
     {
         return;
@@ -318,32 +320,32 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     chassis_rc_to_control_vector(vx_set, vy_set);
 
     // /**************************小陀螺控制输入********************************/
-    // //单击F开启和关闭小陀螺
-    // if (KEY_CHASSIS_TOP && top_switch == 0) //开启小陀螺
-    // {
-    //     top_switch = 1;
-    // }
-    // else if (KEY_CHASSIS_TOP && top_switch == 1) //关闭小陀螺
+    //单击F开启和关闭小陀螺
+    if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
+    {
+        top_switch = 1;
+    }
+    // else //关闭小陀螺
     // {
     //     top_switch = 0;
     // }
 
-    // if (top_switch == 1)
-    // {
-    //     if ((fabs(*vx_set) < 0.001) && (fabs(*vy_set) < 0.001))
-    //     {
-    //         top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
-    //     }
-    //     else
-    //         top_angle = 9.0;
-    // }
-    // else
-    // {
-    //     top_angle = 0;
-    // }
+    if (top_switch == 1)
+    {
+        if ((fabs(*vx_set) < 0.001f) && (fabs(*vy_set) < 0.001f))
+        {
+            top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
+        }
+        else
+            top_angle = 9.0;
+    }
+    else
+    {
+        top_angle = 0;
+    }
 
 		
-    // *angle_set = top_angle;
+    *angle_set = top_angle;
 }
 
 /**
@@ -357,6 +359,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
  */
 void Chassis::chassis_free_control(fp32 *vx_set, fp32 *vy_set, fp32 *wz_set)
 {
+    top_switch = 0;
 
     if (vx_set == NULL || vy_set == NULL || wz_set == NULL)
     {

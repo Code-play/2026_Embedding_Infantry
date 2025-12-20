@@ -2,7 +2,7 @@
 
 //接收中断调试标志
 
-
+IMU imu;
 VT13 vt13;
 Vision vision;
 Communicate communicate;
@@ -12,6 +12,7 @@ void Communicate::init()
 {
     can_receive.init();
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
+	imu.init(IMU_UART,g_uart_rx_buf,g_decode_data,IMU_RX_BUFFER_SIZE);
 
 }
 
@@ -133,11 +134,24 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		vt13.unpack();
 		HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	}
+
+	// if(huart->Instance == USART10)
+	// 	{
+	// 		HAL_UARTEx_ReceiveToIdle_DMA(huart, imu.Rx_Buffer_1 , imu.Rx_Buffer_Size);
+	// 		g_uart_rx_cnt = Size ;
+	// 		imu.imu_data_unpack();
+	// 	}
+
 }
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
-{	if (huart->Instance == UART_VT13){
+{	
+	if (huart->Instance == UART_VT13)
+	{
+	vt13.unpack();
 	HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
-	__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
+	//__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
 	}
-}
+
+}  
+

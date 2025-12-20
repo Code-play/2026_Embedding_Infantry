@@ -48,8 +48,6 @@ void Motor::solve(uint8_t mode)
     case ENCODE_ANGLE:
         speed_set = encode_angle_pid.pid_calc();
         current_give = speed_pid.pid_calc();
-        yyyyh = speed_set;
-        yyyh = current_give;
         break;
     case GYRO_ANGLE:
         speed_set = gyro_angle_pid.pid_calc();
@@ -110,9 +108,113 @@ fp32 DM_Motor::uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits)
 	return ((fp32)x_int)*span/((fp32)((1<<bits)-1)) + offset;
 }
 
+void DM_Motor::dm_imu_init()
+{
+    gyro_angle_measure = imu.get_imu_output_info_point();
+}
+
 void DM_Motor::update()
 {
-    // this->gyro_angle = Imu_ptr->gyro * DM_DEG_TO_RAD;
+    this->gyro_angle = gyro_angle_measure->yaw * DM_DEG_TO_RAD;
     this->speed = uint_to_float(motor_measure->v_int, -tmp.vmax, tmp.vmax, 12);
     this->encode_angle = uint_to_float(motor_measure->p_int, -tmp.pmax, tmp.pmax, 16);
 }
+
+void DM_Motor::angle_limit(fp32 add, int angle_mode ,int shaft)
+{
+    if (angle_mode == ENCODE_ANGLE && shaft == YAW)
+    {
+        yaw_encode_angle_limit(add);
+    }
+    else if (angle_mode == GYRO_ANGLE && shaft == YAW)
+    {
+        yaw_gyro_angle_limit(add);
+    }
+    else if (angle_mode == ENCODE_ANGLE && shaft == PITCH)
+    {
+        pitch_encode_angle_limit(add);
+    }
+    else if (angle_mode == GYRO_ANGLE && shaft == PITCH)
+    {
+        pitch_gyro_angle_limit(add);
+    }
+
+}
+
+void DM_Motor::yaw_gyro_angle_limit(fp32 add)
+{
+     static fp32 angle_set;
+     angle_set = gyro_angle_set;
+     gyro_angle_set = rad_format(angle_set + add);
+
+}
+void DM_Motor::yaw_encode_angle_limit(fp32 add)
+{
+    encode_angle_set += add;
+    //是否超过最大 最小值
+    if (encode_angle_set > max_encode_angle)
+    {
+        encode_angle_set = max_encode_angle;
+    }
+    else if (encode_angle_set < min_encode_angle)
+    {
+        encode_angle_set = min_encode_angle;
+    }
+}   
+void DM_Motor::pitch_encode_angle_limit(fp32 add)
+{
+    encode_angle_set += add;
+    //是否超过最大 最小值
+    if (encode_angle_set > max_encode_angle)
+    {
+        direct=-direct;
+        encode_angle_set = max_encode_angle;
+    }
+    else if (encode_angle_set < min_encode_angle)
+    {
+        direct=-direct;
+        encode_angle_set = min_encode_angle;
+    }
+
+}
+
+void DM_Motor::pitch_gyro_angle_limit(fp32 add)
+{
+    //   static fp32 bias_angle;
+    // static fp32 angle_set;
+    // //当前控制误差角度
+    // bias_angle = rad_format(gyro_angle_set - gyro_angle);
+    // //云台相对角度+ 误差角度 + 新增角度 如果大于 最大机械角度
+    // if (encode_angle + bias_angle + add > max_encode_angle)
+    // {
+    //     //如果是往最大机械角度控制方向
+    //     if (add > 0.0f)
+    //     {
+    //         // calculate max add_angle
+    //         //计算出一个最大的添加角度，
+    //         add = max_encode_angle - encode_angle - bias_angle;
+    //     }
+    // }
+    // else if (encode_angle + bias_angle + add < min_encode_angle)
+    // {
+    //     if (add < 0.0f)
+    //     {
+    //         add = min_encode_angle - encode_angle - bias_angle;
+    //     }
+    // }
+    // angle_set = gyro_angle_set;
+    // gyro_angle_set = rad_format(angle_set + add);
+    // //是否超过最大 最小值
+    // if (gyro_angle_set > max_gyro_angle)
+    // {
+    //     direct=-direct;
+    //     gyro_angle_set = max_gyro_angle;
+    // }
+    // else if (gyro_angle_set < min_gyro_angle)
+    // {
+    //     direct=-direct;
+    //     gyro_angle_set = min_gyro_angle;
+    // }
+
+}
+

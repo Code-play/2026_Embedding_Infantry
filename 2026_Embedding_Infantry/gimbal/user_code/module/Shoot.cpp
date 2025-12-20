@@ -437,7 +437,7 @@ void Shoot::trigger_motor_turn_back()
          trigger_motor.speed_set = -trigger_motor.speed_set;
      }
 
-     if (trigger_motor.current_give >)
+     if (fabss(trigger_motor.speed) < BLOCK_TRIGGER_SPEED && block_time < BLOCK_TIME)
      {
         block_time++;
         reverse_time = 0;

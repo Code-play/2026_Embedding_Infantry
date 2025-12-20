@@ -1,11 +1,10 @@
 #ifndef COMMUNICAT_H
 #define COMMUNICAT_H
 
-
+#include "imu.h"
 #include "main.h"
 #include "VT13.h"
 #include "Vision.h"
-#include "gimbal.h"
 #include "cmsis_os.h"
 #include "Can_receive.h"
 
@@ -26,6 +25,7 @@ extern VT13 vt13;
 extern Vision vision;
 extern Communicate communicate;
 extern Can_receive can_receive;
+extern IMU imu;
 
 #endif
 

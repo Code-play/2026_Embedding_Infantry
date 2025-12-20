@@ -3,8 +3,15 @@
 
 
 #include "Pid.h"
+#include "Imu.h"
+#include "Communicate.h"
 #include "Can_receive.h"
 
+//云台轴
+#define YAW 0
+#define PITCH 1
+
+//控制模式
 #define SPEED 0
 #define ENCODE_ANGLE 1
 #define GYRO_ANGLE 2
@@ -99,6 +106,7 @@ public:
     fp32 ecd_to_angle(uint16_t ecd);
 
     void update();
+    void angle_limit(fp32 add, int angle_mode, int limit_mode);
 
 };
 
@@ -106,12 +114,19 @@ class DM_Motor : public Motor
 {
 public:
 
+    fp32 max_encode_angle; // rad
+    fp32 min_encode_angle; // rad
+
+    int direct;//巡逻
+
+
     //成员变量
     uint16_t id;        //控制帧id
     uint16_t mst_id;    //反馈帧id
     const dm_motor_measure_t *motor_measure;  //电机反馈数据
     esc_inf_t tmp;      //映射表
     motor_ctrl_t ctrl;  //控制参数
+    const protocol_info_t *gyro_angle_measure;
     
 
     //构造函数
@@ -122,10 +137,15 @@ public:
     fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
     
     void dm_mit_init();
+    void dm_imu_init();//初始化陀螺仪数据指针
     // void dm_ps_init();
     void update();
+    void angle_limit(fp32 add, int angle_mode,int shaft);
+    void yaw_gyro_angle_limit(fp32 add);                            
+    void yaw_encode_angle_limit(fp32 add); 
+    void pitch_encode_angle_limit(fp32 add);
+    void pitch_gyro_angle_limit(fp32 add);
 
-   
 };
 
 

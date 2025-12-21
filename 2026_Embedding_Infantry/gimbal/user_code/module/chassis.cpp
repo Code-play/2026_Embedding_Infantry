@@ -61,8 +61,8 @@ void Chassis::init()
 
     //初始化角度Z轴PID
     //fp32 z_angle_pid_parm[5] = {CHASSIS_FOLLOW_GIMBAL_PID_KP, CHASSIS_FOLLOW_GIMBAL_PID_KI, CHASSIS_FOLLOW_GIMBAL_PID_KD, CHASSIS_FOLLOW_GIMBAL_PID_MAX_IOUT, CHASSIS_FOLLOW_GIMBAL_PID_MAX_OUT};
-    chassis_wz_angle_pid.init(PID_ANGLE, FOLLOW_PID, &chassis_relative_angle, &chassis_relative_angle_set, NULL);
-    chassis_wz_angle_pid.pid_clear();
+    // chassis_wz_angle_pid.init(PID_ANGLE, FOLLOW_PID, &chassis_relative_angle, &chassis_relative_angle_set, NULL);
+    // chassis_wz_angle_pid.pid_clear();
     //速度限幅设置
     x.min_speed = -NORMAL_MAX_CHASSIS_SPEED_X;
     x.max_speed = NORMAL_MAX_CHASSIS_SPEED_X;
@@ -285,8 +285,6 @@ void Chassis::chassis_behaviour_control_set(fp32 *vx_set, fp32 *vy_set, fp32 *an
  
 void Chassis::chassis_zero_force_control(fp32 *vx_can_set, fp32 *vy_can_set, fp32 *wz_can_set)
 {
-    top_switch = 0;
-
     if (vx_can_set == NULL || vy_can_set == NULL || wz_can_set == NULL)
     {
         return;
@@ -320,6 +318,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     chassis_rc_to_control_vector(vx_set, vy_set);
 
     // /**************************小陀螺控制输入********************************/
+   // /**************************小陀螺控制输入********************************/
     //单击F开启和关闭小陀螺
     if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
     {
@@ -359,7 +358,6 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
  */
 void Chassis::chassis_free_control(fp32 *vx_set, fp32 *vy_set, fp32 *wz_set)
 {
-    top_switch = 0;
 
     if (vx_set == NULL || vy_set == NULL || wz_set == NULL)
     {

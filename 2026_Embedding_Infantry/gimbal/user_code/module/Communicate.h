@@ -1,7 +1,7 @@
 #ifndef COMMUNICAT_H
 #define COMMUNICAT_H
 
-#include "imu.h"
+#include "Imu.h"
 #include "main.h"
 #include "VT13.h"
 #include "Vision.h"
@@ -20,12 +20,11 @@ public:
 };
 
 
-
+extern IMU imu;
 extern VT13 vt13;
 extern Vision vision;
 extern Communicate communicate;
 extern Can_receive can_receive;
-extern IMU imu;
 
 #endif
 

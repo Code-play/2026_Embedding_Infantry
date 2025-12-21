@@ -2,8 +2,8 @@
 #define GIMBAL_H
 
 //暂时未对导入的库进行分类和删减
+#include "imu.h"
 #include "Motor.h"
-#include "vision.h"
 #include "Can_receive.h"
 #include "gimbal_task.h"
 #include "Communicate.h"
@@ -151,6 +151,7 @@ public:
     //change
     int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
     fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
+    fp32 angle_to_rad(fp32 angle);
     /***************************(C) GIMBAL control *******************************/
 
 };

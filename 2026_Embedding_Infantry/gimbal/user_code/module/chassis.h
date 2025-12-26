@@ -38,7 +38,7 @@
 #define CHASSIS_WZ_CHANNEL 0
 
 //初始yaw轴角度
-#define INIT_YAW_SET  0.0f
+#define INIT_YAW_SET  -0.2f
 
 //选择底盘状态 开关通道号
 #define CHASSIS_MODE_CHANNEL 1

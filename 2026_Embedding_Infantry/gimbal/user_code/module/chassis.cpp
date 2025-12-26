@@ -141,8 +141,8 @@ void Chassis::feedback_update()
 
 
     //底盘相对于云台的角度 编码器中的角度
-    chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-0.846f;
-
+    // chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-0.846f;
+     chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-1.3707f;
 
 }
 

@@ -73,21 +73,19 @@ void Gimbal::mode_change_save()
     {   
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
-        // gimbal_pitch_motor.gyro_angle_set = gimbal_pitch_motor.gyro_angle;
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }
     //切入自由控制模式
     else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
-    {
-        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
-        gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
-    }
-    else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
-    {
+    {   
         gimbal_yaw_motor.speed_pid.pid_clear();        
         gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
         gimbal_yaw_motor.gyro_angle_pid.pid_clear();   // 模式切换安全清零
+
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
+        gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }
+
 }
 /**
  * @brief          云台数据计算更新
@@ -95,6 +93,7 @@ void Gimbal::mode_change_save()
  */
 void Gimbal::gimbal_data_update()
 {
+    
     gimbal_pitch_motor.update();
     gimbal_yaw_motor.update();
     gimbal_yaw_motor.gyro_angle = angle_to_rad(imu.get_imu_output_info_point()->yaw);

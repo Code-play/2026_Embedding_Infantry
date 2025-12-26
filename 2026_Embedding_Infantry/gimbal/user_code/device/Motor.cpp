@@ -97,7 +97,7 @@ void DM_Motor::dm_mit_init()
 
 void DJI_Motor::update()
 {
-    //this->gyro_angle = Imu_ptr->gyro * DM_DEG_TO_RAD;
+    
     this->speed = motor_measure->speed_rpm * DJI_RPM_TO_RAD;
     this->encode_angle = ecd_to_angle(motor_measure->ecd);
 }

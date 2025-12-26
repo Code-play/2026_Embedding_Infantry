@@ -120,7 +120,7 @@
 #define MISS_BEGIN 1
 #define MISS_OVER 2
 
-//云台行为模式判断
+
 #define switch_is_down(x) ((x) == 0)
 #define switch_is_mid(x) ((x) == 1)
 #define switch_is_up(x)  ((x) == 2)

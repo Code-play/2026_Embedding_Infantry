@@ -247,33 +247,13 @@ void Gimbal::set_control()
 
 void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 {
-    if (yaw == NULL || pitch == NULL)
-    {
-        return;
-    }
 
-    // //当在自瞄模式下且识别到目标,云台控制权交给mini pc
-    // if ( vision_if_find_target() == TRUE&&auto_switch==true)
-    // {
-    //     vision_error_angle(&(gimbal_yaw_motor.gyro_angle_set), pitch); //获取yaw 和 pitch的偏移量
-    //     *yaw=0;
-    // }
-    else
-    {
-        fp32 yaw_channel = 0, pitch_channel = 0;
-        //死区限制
-        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
-        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
-  
-        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
-        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
-
-    }
+    gimbal_rc_to_control_angle(yaw, pitch);
     
     gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);
     
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set+*yaw) , GYRO_ANGLE);
-
+ 
 }
 
 /**
@@ -284,21 +264,10 @@ void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
  */
 void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 {
-    if (yaw == NULL || pitch == NULL)
-    {
-        return;
-    }
+    gimbal_rc_to_control_angle(yaw, pitch);
 
-    //遥控器交互
-    fp32 yaw_channel = 0, pitch_channel = 0;
-    
-    rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
-    rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+    gimbal_pitch_motor.set(fp32_constrain(rad_format(gimbal_pitch_motor.encode_angle_set+*pitch), PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);//限制PITCH角度为-30到60度
 
-    *yaw =  yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
-    *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
-
-    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.encode_angle_set+*yaw) , ENCODE_ANGLE);
 }
 
@@ -369,6 +338,31 @@ void Gimbal::output()
 } 
 
 
+void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
+{
+    if (yaw == NULL || pitch == NULL)
+    {
+        return;
+    }
+
+    // //当在自瞄模式下且识别到目标,云台控制权交给mini pc
+    // if ( vision_if_find_target() == TRUE&&auto_switch==true)
+    // {
+    //     vision_error_angle(&(gimbal_yaw_motor.gyro_angle_set), pitch); //获取yaw 和 pitch的偏移量
+    //     *yaw=0;
+    // }
+    else
+    {
+        fp32 yaw_channel = 0, pitch_channel = 0;
+        //死区限制
+        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
+        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+  
+        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
+        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+
+    }
+}
 
 int Gimbal::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
 {

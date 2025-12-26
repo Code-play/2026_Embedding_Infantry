@@ -317,7 +317,6 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
     chassis_rc_to_control_vector(vx_set, vy_set);
 
-    // /**************************小陀螺控制输入********************************/
    // /**************************小陀螺控制输入********************************/
     //单击F开启和关闭小陀螺
     if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺

@@ -63,8 +63,8 @@
 // #define PITCH_ENCODE_PID_MAX_OUT 100.0f
 
 
-#define PITCH_MAX_ANGLE 1.2f
-#define PITCH_MIN_ANGLE -0.5f
+#define PITCH_MAX_ANGLE 0.5f
+#define PITCH_MIN_ANGLE -0.3f
 
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
@@ -99,8 +99,7 @@
 //云台行为模式
 typedef enum
 {
-    GIMBAL_ZERO_FORCE = 0,//无力
-    GIMBAL_TO_MID,        //归中
+    GIMBAL_ZERO_FORCE ,//无力
     GIMBAL_TOP,       //跟随底盘
     GIMBAL_FREE,          //自由
 } gimbal_mode_e;
@@ -148,6 +147,7 @@ public:
     void gimbal_top_control(fp32 *yaw, fp32 *pitch);    //陀螺仪模式
     void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //编码器模式
     fp32 gimbal_free_angle_limit(fp32 angle); //自由模式下的角度限幅
+    void gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch); //遥控器控制云台角度增量
     //change
     int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
     fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);

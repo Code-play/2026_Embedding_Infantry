@@ -274,8 +274,8 @@ void Shoot::feedback_update()
 void Shoot::set_control()
 {
     //对摩擦轮电机输入控制值
-    fric_motor_left.speed_set = shoot_fric_grade[3];
-    fric_motor_right.speed_set = -1.0f * shoot_fric_grade[3];
+    fric_motor_left.speed_set = -1.0f * shoot_fric_grade[3];
+    fric_motor_right.speed_set =  shoot_fric_grade[3];
     if (shoot_mode == SHOOT_STOP)
     {
         fric_motor_left.speed_set = 0;

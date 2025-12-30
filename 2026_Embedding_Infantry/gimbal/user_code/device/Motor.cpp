@@ -62,7 +62,7 @@ void Motor::solve(uint8_t mode)
 
 fp32 DJI_Motor::ecd_to_angle(uint16_t ecd)
 {
-    uint16_t relative_ecd = ecd - offset_ecd;
+    int16_t relative_ecd = ecd - offset_ecd;
     if (relative_ecd > max_ecd/2)
     {
         relative_ecd -= max_ecd;

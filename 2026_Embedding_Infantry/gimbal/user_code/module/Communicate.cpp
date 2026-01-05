@@ -13,6 +13,7 @@ void Communicate::init()
     can_receive.init();
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
 	imu.init(IMU_UART,g_uart_rx_buf,g_decode_data,IMU_RX_BUFFER_SIZE);
+	vision.init(VISION_UART,vision.Rx_Buffer, VISION_RX_BUFFER_SIZE);
 }
 
 void Communicate::run()

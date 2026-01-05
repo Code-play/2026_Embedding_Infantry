@@ -91,6 +91,9 @@
 #define YAW_MOUSE_SEN   -0.0001f
 #define PITCH_MOUSE_SEN 0.0001f
 
+//鼠标长按
+#define PRESS_L_LONG_TIME 400
+#define PRESS_R_LONG_TIME 5
 
 
 
@@ -112,6 +115,7 @@ public:
     VT13_RC_ctrl_t *last_gimbal_RC;  //云台使用的遥控器指针
     //鼠标右键状态(用于自瞄判断)
 
+    bool_t is_shoot;
 
     //Imu imu;
     DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
@@ -120,12 +124,12 @@ public:
     //First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
     //First_high_pass_filter gimbal_pitch_high_pass_filter; //云台pitch电机一阶高通滤波
 
-    // uint16_t gimbal_last_key_v; //上一次的按键值
-    // uint8_t press_r;            //鼠标右键状态
-    // uint8_t last_press_r;       //上一次鼠标右键状态
-    // uint16_t press_r_time;      //鼠标右键按下计时
-    // uint8_t press_l;            //鼠标左键状态
-    // uint16_t press_l_time;      //鼠标左键按下计时 
+    uint16_t gimbal_last_key_v; //上一次的按键值
+    uint8_t press_r;            //鼠标右键状态
+    uint8_t last_press_r;       //上一次鼠标右键状态
+    uint16_t press_r_time;      //鼠标右键按下计时
+    uint8_t press_l;            //鼠标左键状态
+    uint16_t press_l_time;      //鼠标左键按下计时 
     uint16_t gimbal_mode;
     uint16_t last_gimbal_mode;
 

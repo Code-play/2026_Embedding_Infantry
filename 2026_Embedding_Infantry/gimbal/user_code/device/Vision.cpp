@@ -18,7 +18,7 @@ void Vision::send()
   
     this->vision_send_data.BEGIN = VISION_BEGIN;
   
-    this->vision_send_data.CmdID = 1; //颜色
+    this->vision_send_data.CmdID = 0x01; //颜色
     this->vision_send_data.speed = 0;
     this->vision_send_data.yaw = imu.g_output_info.yaw;
     this->vision_send_data.pitch = imu.g_output_info.pitch;
@@ -55,4 +55,16 @@ if (Rx_Buffer[0] == VISION_BEGIN)
     // Vision_Time_Test[LAST] = Vision_Time_Test[NOW];
   }
 }
+}
+
+void Vision::vision_get_angle(fp32 *yaw, fp32 *pitch)
+{
+    //计算绝对角度
+    *yaw = this->vision_recv_data.yaw_angle;
+    *pitch = this->vision_recv_data.pitch_angle;
+}
+
+bool_t Vision::vision_if_find_target()
+{
+	return vision_recv_data.identify_target;
 }

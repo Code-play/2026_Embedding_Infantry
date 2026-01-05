@@ -7,6 +7,7 @@
 #include "Vision.h"
 #include "cmsis_os.h"
 #include "Can_receive.h"
+#include "bsp_buzzer.h"
 
 
 class Communicate

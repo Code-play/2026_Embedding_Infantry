@@ -3,7 +3,7 @@
 //调试参数
 uint16_t aa=0 ;
 //自瞄相关数据
-bool_t auto_switch = 0; //自瞄开关
+bool_t auto_switch = 1; //自瞄开关
 
 //云台模块 对象
 Gimbal gimbal;
@@ -105,15 +105,14 @@ void Gimbal::gimbal_data_update()
 
 void Gimbal::key_state_update()
 {
-    /*--------------------------按键状态更新------------------------------*/
-    //获取上一次的按键状态
+    // /*--------------------------按键状态更新------------------------------*/
+    // //获取上一次的按键状态
     // gimbal_last_key_v = gimbal_RC->key.v;
     // last_press_r = press_r;
     // press_r = gimbal_RC->mouse.press_r;
     // press_l = gimbal_RC->mouse.press_l;
     // is_shoot=false;
     // //鼠标右键长按计时
-    // if (press_r)
     // {
     //     if (press_r_time < PRESS_R_LONG_TIME)
     //     {
@@ -217,8 +216,7 @@ void Gimbal::set_control()
     {
 
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
-        // gimbal_yaw_motor.angle_limit(add_yaw_angle, GYRO_ANGLE, YAW);
-        // gimbal_pitch_motor.angle_limit(add_pitch_angle, ENCODE_ANGLE, PITCH);
+      
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
@@ -344,12 +342,14 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
         return;
     }
 
-    // //当在自瞄模式下且识别到目标,云台控制权交给mini pc
-    // if ( vision_if_find_target() == TRUE&&auto_switch==true)
-    // {
-    //     vision_error_angle(&(gimbal_yaw_motor.gyro_angle_set), pitch); //获取yaw 和 pitch的偏移量
-    //     *yaw=0;
-    // }
+    //当在自瞄模式下且识别到目标,云台控制权交给mini pc
+    if ( vision.vision_if_find_target() == TRUE&&auto_switch==true)
+    {
+        vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set); //获取yaw 和 pitch的绝对角度
+        *yaw = 0;
+        *pitch = 0;
+        BSP_Buzzer_Off();
+    }
     else
     {
         fp32 yaw_channel = 0, pitch_channel = 0;
@@ -359,7 +359,7 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
   
         *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
-
+        BSP_Buzzer_On();
     }
 }
 

@@ -74,7 +74,10 @@ public:
     void init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size);
     void send();
     void unpack();
+	void vision_get_angle(fp32 *yaw, fp32 *pitch);
    
+	bool_t vision_if_find_target();
+
 };
 
 

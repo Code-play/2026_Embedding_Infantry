@@ -168,8 +168,8 @@ void Chassis::set_contorl()
         sin_yaw = sin(chassis_relative_angle);
         cos_yaw = cos(chassis_relative_angle);
 
-        x.speed_set = cos_yaw * vx_set - sin_yaw * vy_set;
-        y.speed_set = sin_yaw * vx_set + cos_yaw * vy_set;
+        x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
+        y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
 
         //设置控制相对云台角度
         chassis_relative_angle_set = rad_format(angle_set)+INIT_YAW_SET;
@@ -321,7 +321,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //单击F开启和关闭小陀螺
     if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
     {
-        top_switch = 1;
+        top_switch = 0;   //调试自瞄，暂时关小陀螺 
     }
     // else //关闭小陀螺
     // {

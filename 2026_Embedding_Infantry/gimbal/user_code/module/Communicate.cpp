@@ -10,6 +10,7 @@ Can_receive can_receive;
 
 void Communicate::init()
 {
+	BSP_Buzzer_Init();
     can_receive.init();
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
 	imu.init(IMU_UART,g_uart_rx_buf,g_decode_data,IMU_RX_BUFFER_SIZE);
@@ -19,7 +20,7 @@ void Communicate::init()
 void Communicate::run()
 {
   	//板间通讯已化作时代炮灰
-
+	vision.send();
 	//视觉通讯
 }
 

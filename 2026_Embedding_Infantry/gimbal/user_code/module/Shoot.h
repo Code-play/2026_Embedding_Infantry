@@ -19,7 +19,7 @@
 #define SHOOT_H
 
 #include "Motor.h"
-#include "Config.h"
+//#include "Config.h"
 #include "user_lib.h"
 #include "Communicate.h"
 #include "struct_typedef.h"

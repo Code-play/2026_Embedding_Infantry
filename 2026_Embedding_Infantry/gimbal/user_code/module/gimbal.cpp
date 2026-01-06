@@ -345,9 +345,9 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
     //当在自瞄模式下且识别到目标,云台控制权交给mini pc
     if ( vision.vision_if_find_target() == TRUE&&auto_switch==true)
     {
-        vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set); //获取yaw 和 pitch的绝对角度
+        vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, pitch); //获取yaw 和 pitch的绝对角度
         *yaw = 0;
-        *pitch = 0;
+        //*pitch = 0;
         BSP_Buzzer_Off();
     }
     else

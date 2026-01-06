@@ -78,10 +78,12 @@ void Gimbal::mode_change_save()
     //切入自由控制模式
     else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
     {   
+        
         gimbal_yaw_motor.speed_pid.pid_clear();        
         gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
         gimbal_yaw_motor.gyro_angle_pid.pid_clear();   // 模式切换安全清零
 
+        //这里不用归中！！！！！
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }

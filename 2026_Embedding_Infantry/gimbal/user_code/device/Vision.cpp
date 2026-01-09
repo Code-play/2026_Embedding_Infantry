@@ -20,18 +20,22 @@ void Vision::send()
   
     this->vision_send_data.CmdID = 0x01; //颜色
     this->vision_send_data.speed = 0;
-    this->vision_send_data.yaw = imu.g_output_info.yaw;
-    this->vision_send_data.pitch = imu.g_output_info.pitch;
-    this->vision_send_data.roll = imu.g_output_info.roll;
+    //
+    this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
+    this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
+    this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
     this->vision_send_data.END = 0xFF;
   
     memcpy(vision_send_pack, &vision_send_data, VISION_SEND_LEN_PACKED);
+
+  //通过DMA发送数据，避免阻塞CPU
+   //HAL_UART_Transmit_DMA(VISION_UART, vision_send_pack, VISION_SEND_LEN_PACKED);
   
     //将打包好的数据通过串口移位发送到上位机
-    for (i = 0; i < VISION_SEND_LEN_PACKED; i++)
+				for (i = 0; i < VISION_SEND_LEN_PACKED; i++)
       {
-          HAL_UART_Transmit(&huart1, &vision_send_pack[i], sizeof(vision_send_pack[0]), 0xFFF);
-      }
+           HAL_UART_Transmit(VISION_UART, &vision_send_pack[i], sizeof(vision_send_pack[0]), 0xFFF);
+       }
     
   
     memset(vision_send_pack, 0, 50);
@@ -41,7 +45,7 @@ void Vision::unpack()
 //判断帧头数据是否为0xA5
 if (Rx_Buffer[0] == VISION_BEGIN)
 {
-  //判断帧头数据是否为0xff
+  //判断帧尾数据是否为0xff
   if (Rx_Buffer[17] == VISION_END)
   {
 

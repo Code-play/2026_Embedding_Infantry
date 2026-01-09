@@ -7,6 +7,10 @@
 * @details:    	CAN 使能
 ************************************************************************
 **/
+
+volatile uint32_t send_failure_count = 0;
+volatile uint32_t success_send_count = 0;
+
 void can_bsp_init(void)
 {
 	can_filter_init();
@@ -76,10 +80,11 @@ uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data
   TxHeader.MessageMarker = 0x00; 			// 用于复制到TX EVENT FIFO的消息Maker来识别消息状态，范围0到0xFF                
     
   if(HAL_FDCAN_AddMessageToTxFifoQ(hfdcan, &TxHeader, data)!=HAL_OK){
-    
-		return 1;//发送
-  }
-	return 0;	
+    send_failure_count++;  // 统计发送失败次数
+    return 1;//发送失败
+}
+success_send_count++;  // 统计成功发送次数
+return 0;	
 }
 /**
 ************************************************************************

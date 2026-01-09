@@ -337,8 +337,8 @@ void Shoot::solve()
     {
  
         //调拨弹轮，暂时关闭摩擦轮
-//        fric_motor_left.current_give=0;
-//        fric_motor_right.current_give=0;
+     // fric_motor_left.current_give=0;
+			//fric_motor_right.current_give=0;
     }
     else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {

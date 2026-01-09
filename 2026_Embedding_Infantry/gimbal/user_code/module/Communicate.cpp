@@ -91,9 +91,9 @@ void fdcan2_rx_callback(void)
 	{
 	case MASTER_PITCH_MOTOR_ID:
  		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
+		break;
 	case MASTER_YAW_MOTOR_ID:
 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
-		
 		break;
 	default:
 		break;
@@ -122,12 +122,12 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
 	
 
-	// if (huart->Instance == UART_VISION)
-	// {
-	// 	vision.unpack();
-	// 	HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
+	 if (huart->Instance == UART_VISION)
+	 {
+	 	vision.unpack();
+	 	HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
 		
-	// }
+	 }
 
 	if (huart->Instance == UART_VT13)
 	{

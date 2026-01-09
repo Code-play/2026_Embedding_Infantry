@@ -3,6 +3,11 @@
 #include "main.h"
 #include "fdcan.h"
 #include "ws2812.h"
+
+// 添加调试变量声明
+extern volatile uint32_t send_failure_count;
+extern volatile uint32_t success_send_count;
+
 void can_bsp_init(void);
 void can_filter_init(void);
 uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len);

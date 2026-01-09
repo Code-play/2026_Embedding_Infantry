@@ -68,7 +68,7 @@ public:
     VisionSendData_t vision_send_data;
 
     //数据接收
-    uint8_t *Rx_Buffer;
+    uint8_t Rx_Buffer[ VISION_READ_LEN_PACKED];
     uint16_t Rx_Buffer_Size;
     
     void init(UART_HandleTypeDef *huart,uint8_t *Rx_buf,uint16_t Rx_buf_size);

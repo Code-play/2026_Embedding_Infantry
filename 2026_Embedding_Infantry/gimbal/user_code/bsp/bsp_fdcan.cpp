@@ -20,6 +20,11 @@ void can_bsp_init(void)
 	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
 	HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
 	HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+	
+	// 激活Bus Off中断
+	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_BUS_OFF, 0);
+	HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_BUS_OFF, 0);
+	HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_BUS_OFF, 0);
 }
 /**
 ************************************************************************
@@ -126,3 +131,39 @@ __weak void fdcan2_rx_callback(void)
 __weak void fdcan3_rx_callback(void){
 	
 }
+
+
+
+
+// 封装一个通用的重启函数，避免代码重复
+void FDCAN_Reactivate(FDCAN_HandleTypeDef *hfdcan)
+{
+    FDCAN_FilterTypeDef fdcan_filter;
+    
+    // 1. 先停止 FDCAN (这会自动置位 INIT 位，进入初始化模式)
+    HAL_FDCAN_Stop(hfdcan);
+    
+
+    // 2. 在停止状态下重新配置过滤器 (必须在 Start 之前！)
+    fdcan_filter.IdType = FDCAN_STANDARD_ID;
+    fdcan_filter.FilterIndex = 0;
+    fdcan_filter.FilterType = FDCAN_FILTER_RANGE;
+    fdcan_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
+    fdcan_filter.FilterID1 = 0x000;
+    fdcan_filter.FilterID2 = 0x7FF;
+    
+    // 这里的配置必须与初始化时保持一致
+    HAL_FDCAN_ConfigFilter(hfdcan, &fdcan_filter);
+    HAL_FDCAN_ConfigGlobalFilter(hfdcan, FDCAN_REJECT, FDCAN_REJECT, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE);
+    HAL_FDCAN_ConfigFifoWatermark(hfdcan, FDCAN_CFG_RX_FIFO0, 1);
+    
+    // 3. 重新开启中断 (Stop 时可能会清除某些中断使能，保险起见重开)
+    HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+    HAL_FDCAN_ActivateNotification(hfdcan, FDCAN_IT_BUS_OFF, 0);
+
+    // 4. 最后才启动 (退出初始化模式，开始工作)
+    // 这一步会清零 TEC/REC，尝试重新同步总线
+    HAL_FDCAN_Start(hfdcan);
+}
+
+

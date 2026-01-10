@@ -10,6 +10,8 @@
 #include "bsp_buzzer.h"
 
 
+//extern uint32_t  bus_off_recovery_count = 0;
+
 class Communicate
 {
 public:

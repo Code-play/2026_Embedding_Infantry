@@ -8,6 +8,7 @@ Vision vision;
 Communicate communicate;
 Can_receive can_receive;
 
+//uint32_t  bus_off_recovery_count = 0;
 void Communicate::init()
 {
 	BSP_Buzzer_Init();
@@ -45,8 +46,31 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 	}
 }
 
-
-
+void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorStatusITs)
+{
+    // 判断是否是 Bus Off 导致的错误
+	if ((ErrorStatusITs & FDCAN_IT_BUS_OFF) != 0U)
+    {
+        // 这里不需要再手动清除标志位了，HAL_FDCAN_IRQHandler 帮你清过了
+        
+        // 执行重启逻辑
+        if (hfdcan == &hfdcan1)
+        {
+             FDCAN_Reactivate(&hfdcan1); // 调用之前封装好的重启函数
+        }
+        else if (hfdcan == &hfdcan2)
+        {
+             FDCAN_Reactivate(&hfdcan2);
+        }
+		else if (hfdcan == &hfdcan3)
+		{
+			 FDCAN_Reactivate(&hfdcan3);
+		}
+		
+		// 可以在这里加一个全局计数器，记录重启了多少次，方便调试
+		//bus_off_recovery_count++; 
+	}
+}
 
 uint8_t rx_data1[8] = {0};
 uint16_t id1;

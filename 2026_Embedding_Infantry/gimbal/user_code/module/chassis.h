@@ -44,10 +44,10 @@
 #define CHASSIS_MODE_CHANNEL 1
 
 //遥控器前进摇杆（max 660）转化成车体前进速度（m/s）的比例
-#define CHASSIS_VX_RC_SEN 0.001f
+#define CHASSIS_VX_RC_SEN 0.0025f
 
 //遥控器左右摇杆（max 660）转化成车体左右速度（m/s）的比例
-#define CHASSIS_VY_RC_SEN 0.001f
+#define CHASSIS_VY_RC_SEN 0.0025f
 
 //跟随底盘yaw模式下，遥控器的yaw遥杆（max 660）增加到车体角度的比例
 #define CHASSIS_ANGLE_Z_RC_SEN 0.000002f
@@ -92,9 +92,9 @@
 //单个底盘电机最大速度
 #define MAX_WHEEL_SPEED 5.0f //4
 //底盘运动过程最大前进速度
-#define NORMAL_MAX_CHASSIS_SPEED_X 4.0f //2.0
+#define NORMAL_MAX_CHASSIS_SPEED_X 8.0f //2.0
 //底盘运动过程最大平移速度
-#define NORMAL_MAX_CHASSIS_SPEED_Y 4.0f //1.5
+#define NORMAL_MAX_CHASSIS_SPEED_Y 8.0f //1.5
 //底盘运动过程最大旋转速度
 #define NORMAL_MAX_CHASSIS_SPEED_Z 14.0f
 

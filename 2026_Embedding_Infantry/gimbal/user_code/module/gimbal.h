@@ -64,7 +64,7 @@
 
 
 #define PITCH_MAX_ANGLE -0.25f
-#define PITCH_MIN_ANGLE -0.45f  
+#define PITCH_MIN_ANGLE -0.35f  
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
 #define GIMBAL_ACCEL_PITCH_NUM 0.3333333333f

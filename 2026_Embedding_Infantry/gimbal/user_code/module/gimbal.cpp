@@ -83,7 +83,7 @@ void Gimbal::mode_change_save()
         gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
         gimbal_yaw_motor.gyro_angle_pid.pid_clear();   // 模式切换安全清零
 
-        //这里不用归中！！！！！
+        //是从小陀螺到free模式不用归中
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }
@@ -317,11 +317,12 @@ void Gimbal::output()
         can_receive.DISABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
     }
     else{
-        while(gimbal_pitch_motor.motor_measure->state==0){
+        while(gimbal_pitch_motor.motor_measure->state==0 && gimbal_yaw_motor.motor_measure->state==0)
+        {
+
             can_receive.ENABLE_DM_Motor_mode(gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode);
             can_receive.ENABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
 						
-            
         }
     }
 

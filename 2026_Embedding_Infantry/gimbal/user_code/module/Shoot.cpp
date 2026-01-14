@@ -158,15 +158,16 @@ void Shoot::set_mode()
     {
         shoot_mode = SHOOT_STOP;
     }
-    else if (switch_is_mid(shoot_rc->rc.mode_sw))
+    else if (switch_is_mid(shoot_rc->rc.mode_sw)|| switch_is_up(shoot_rc->rc.mode_sw))
     {
         shoot_mode = SHOOT_READY;
     
-
-        if(rc_s_time == RC_S_LONG_TIME||shoot_rc->rc.shutter)
+        if(shoot_rc->rc.shutter)
         {
         shoot_mode = SHOOT_CONTINUE_BULLET;
         }
+        if(shoot_rc->rc.stop)
+        shoot_mode = SHOOT_STOP;
     }
 }
     

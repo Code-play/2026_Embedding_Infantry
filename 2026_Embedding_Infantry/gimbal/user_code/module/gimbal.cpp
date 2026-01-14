@@ -3,7 +3,7 @@
 //调试参数
 uint16_t aa=0 ;
 //自瞄相关数据
-bool_t auto_switch = 1; //自瞄开关
+bool_t auto_switch = false; //自瞄开关
 
 //云台模块 对象
 Gimbal gimbal;
@@ -216,13 +216,13 @@ void Gimbal::set_control()
 
     if (gimbal_mode == GIMBAL_TOP)
     {
-
+        auto_switch=true;//开启自瞄
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       
     }
     else if (gimbal_mode == GIMBAL_FREE)
-    {
-
+    {   
+        auto_switch=false;//关闭自瞄
         gimbal_free_control(&add_yaw_angle, &add_pitch_angle);//遥控器决定云台怎么动
         
     }
@@ -268,6 +268,7 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
     gimbal_pitch_motor.set(fp32_constrain(rad_format(gimbal_pitch_motor.encode_angle_set+*pitch), PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);//限制PITCH角度为-30到60度
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.encode_angle_set+*yaw) , ENCODE_ANGLE);
+
 }
 
 /**

@@ -78,7 +78,7 @@ fp32 DJI_Motor::ecd_to_angle(uint16_t ecd)
 void DM_Motor::dm_mit_init()
 {
     //映射表初始化
-    tmp.pmax = 3.14;    //位置范围
+    tmp.pmax = 3.1415926;    //位置范围
     tmp.vmax = 45.0f;   //速度范围
     tmp.tmax = 20.0f;   //力矩范围
     //控制参数初始化

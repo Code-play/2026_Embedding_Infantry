@@ -10,13 +10,17 @@ Gimbal gimbal;
 
 // Yaw0 Pitch1
 //       p     i     D     F     IOUT     OUT
-float Gimbal_SPEED_PID[2][6] = {{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {{1100.0f,10.0f,70.0f,0.0f,2500.0f,3500.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
-float Gimbal_ENCODE_PID[2][6] = {{8.0f,0.0f,0.0f,0.0f,1.0f,12.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {{10.0f,0.0f,0.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
 float Gimbal_GYRO_PID[6] ={8.0f,0.0f,0.0f,0.0f,1.0f,12.0f};
 
+//原有{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f}
 
+//SPEED P 1100 I 10 D 70 IOUT 2500 MAXOUT 3500
+
+//ENCODE P 8 I 0 D 15 IOUT 0 MAXOUT 16
 /**
  * @brief          初始化云台
  * @Author         WSJ
@@ -333,6 +337,7 @@ void Gimbal::output()
     can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,30,1.2,0,0,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
+    // can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     //can_receive.mit_ctrl(gimbal_yaw_motor.encode_angle_set,30,1.2,0,0,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     //yaw轴
 } 

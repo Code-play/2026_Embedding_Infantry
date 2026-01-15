@@ -43,7 +43,7 @@ shoot热量冷却 20 40 60 80 100 120
 一发shoot 100热量
 */
 fp32 fric_refree_para = 0.06f;//摩擦轮系数
-fp32 trigger_speed_to_radio = 0.7f;//拨盘系数
+fp32 trigger_speed_to_radio = 0.3f;//拨盘系数
 
 //通过读取裁判数据,直接修改射速和射频等级
 //射速等级  摩擦电机
@@ -158,7 +158,7 @@ void Shoot::set_mode()
     {
         shoot_mode = SHOOT_STOP;
     }
-    else if (switch_is_mid(shoot_rc->rc.mode_sw)|| switch_is_up(shoot_rc->rc.mode_sw))
+    else if (switch_is_mid(shoot_rc->rc.mode_sw))
     {
         shoot_mode = SHOOT_READY;
     
@@ -168,6 +168,9 @@ void Shoot::set_mode()
         }
         if(shoot_rc->rc.stop)
         shoot_mode = SHOOT_STOP;
+    }
+    else if(switch_is_up(shoot_rc->rc.mode_sw) && (vision.vision_recv_data.centre_lock)){
+        shoot_mode = SHOOT_CONTINUE_BULLET;
     }
 }
     

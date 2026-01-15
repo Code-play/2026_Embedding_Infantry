@@ -1,6 +1,7 @@
 #include "Vision.h"
 
 extern IMU imu;
+
 void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
 {
     this->Rx_Buffer_Size = Rx_buf_size;
@@ -20,9 +21,7 @@ void Vision::send()
   
     this->vision_send_data.CmdID = 0x01; //颜色
     this->vision_send_data.speed = 0;
-    //
     this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
-    this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
     this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
     this->vision_send_data.END = 0xFF;
   

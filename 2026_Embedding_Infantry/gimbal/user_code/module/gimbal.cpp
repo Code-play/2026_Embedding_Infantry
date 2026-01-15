@@ -10,13 +10,13 @@ Gimbal gimbal;
 
 // Yaw0 Pitch1
 //       p     i     D     F     IOUT     OUT
-float Gimbal_SPEED_PID[2][6] = {{1100.0f,10.0f,70.0f,0.0f,2500.0f,3500.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {{1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
-float Gimbal_ENCODE_PID[2][6] = {{10.0f,0.0f,0.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {{10.0f,0.0f,25.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float Gimbal_GYRO_PID[6] ={8.0f,0.0f,0.0f,0.0f,1.0f,12.0f};
+float Gimbal_GYRO_PID[6] ={6.0f,0.0f,15.0f,0.0f,1.0f,50.0f};
 
-//原有{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f}
+//原有{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f} {8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}
 
 //SPEED P 1100 I 10 D 70 IOUT 2500 MAXOUT 3500
 
@@ -105,7 +105,7 @@ void Gimbal::gimbal_data_update()
     gimbal_yaw_motor.gyro_angle = angle_to_rad(imu.get_imu_output_info_point()->yaw);
     gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
     gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
-
+    vision.vision_send_data.pitch = gimbal_pitch_motor.encode_angle;
 }
 
 
@@ -252,8 +252,8 @@ void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 {
 
     gimbal_rc_to_control_angle(yaw, pitch);
-    
-    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);
+     
+    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set + *pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
     
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set+*yaw) , GYRO_ANGLE);
  
@@ -269,7 +269,7 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 {
     gimbal_rc_to_control_angle(yaw, pitch);
 
-    gimbal_pitch_motor.set(fp32_constrain(rad_format(gimbal_pitch_motor.encode_angle_set+*pitch), PITCH_MIN_ANGLE, PITCH_MAX_ANGLE) , ENCODE_ANGLE);//限制PITCH角度为-30到60度
+    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.encode_angle_set+*yaw) , ENCODE_ANGLE);
 
@@ -322,7 +322,7 @@ void Gimbal::output()
         can_receive.DISABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
     }
     else{
-        while(gimbal_pitch_motor.motor_measure->state==0){
+        while(gimbal_pitch_motor.motor_measure->state==0 || gimbal_yaw_motor.motor_measure->state==0){
             can_receive.ENABLE_DM_Motor_mode(gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode);
             can_receive.ENABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
 						
@@ -342,7 +342,7 @@ void Gimbal::output()
     //yaw轴
 } 
 
-
+fp32 zzh;
 void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
 {
     if (yaw == NULL || pitch == NULL)
@@ -350,16 +350,17 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
         return;
     }
 
-    //当在自瞄模式下且识别到目标,云台控制权交给mini pc
-    if ( vision.vision_if_find_target() == TRUE&&auto_switch==true)
-    {
-        vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, pitch); //获取yaw 和 pitch的绝对角度
-        *yaw = 0;
-        //*pitch = 0;
-        BSP_Buzzer_Off();
-    }
-    else
-    {
+   // 当在自瞄模式下且识别到目标,云台控制权交给mini pc
+   if ( vision.vision_if_find_target() == TRUE && auto_switch==true)
+   {
+       vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set); //获取yaw 和 pitch的绝对角度
+       *pitch = 0;
+       *yaw = 0;
+        zzh=gimbal_pitch_motor.encode_angle_set;
+       BSP_Buzzer_Off();
+   }
+   else
+   {
         fp32 yaw_channel = 0, pitch_channel = 0;
         //死区限制
         rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
@@ -367,8 +368,9 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
   
         *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+    
         BSP_Buzzer_On();
-    }
+   }
 }
 
 int Gimbal::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)

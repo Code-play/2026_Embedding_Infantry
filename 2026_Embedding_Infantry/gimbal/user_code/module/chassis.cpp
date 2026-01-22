@@ -19,8 +19,9 @@ bool_t pisa_switch = 0;
 extern bool_t super_cap_switch;
 
 
+
 //底盘电机速度环PID       p     i    D    f    IOUT     OUT
-float Chassis_SPEED_PID[6] = {6000.0f,0.0f,2.0f,0.0f,2000.0f,6000.0f};
+float Chassis_SPEED_PID[6] = {800.0f,0.0f,2.0f,0.0f,2000.0f,6000.0f};
 
 float Chassis_ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
@@ -59,10 +60,6 @@ void Chassis::init()
     chassis_cmd_slow_set_vx.init(CHASSIS_CONTROL_TIME, chassis_x_order_filter);
     chassis_cmd_slow_set_vy.init(CHASSIS_CONTROL_TIME, chassis_y_order_filter);
 
-    //初始化角度Z轴PID
-    //fp32 z_angle_pid_parm[5] = {CHASSIS_FOLLOW_GIMBAL_PID_KP, CHASSIS_FOLLOW_GIMBAL_PID_KI, CHASSIS_FOLLOW_GIMBAL_PID_KD, CHASSIS_FOLLOW_GIMBAL_PID_MAX_IOUT, CHASSIS_FOLLOW_GIMBAL_PID_MAX_OUT};
-    // chassis_wz_angle_pid.init(PID_ANGLE, FOLLOW_PID, &chassis_relative_angle, &chassis_relative_angle_set, NULL);
-    // chassis_wz_angle_pid.pid_clear();
     //速度限幅设置
     x.min_speed = -NORMAL_MAX_CHASSIS_SPEED_X;
     x.max_speed = NORMAL_MAX_CHASSIS_SPEED_X;
@@ -111,13 +108,9 @@ void Chassis::feedback_update()
 {   
     chassis_last_key_v = chassis_RC->key.v;
     last_chassis_mode = chassis_mode;
-    //切入跟随云台模式
-    if ((chassis_behaviour_mode == CHASSIS_FREE)||(chassis_behaviour_mode == CHASSIS_TOP))
-    {
-        chassis_relative_angle_set = INIT_YAW_SET;
-    }
     //切入不跟随云台模式
-    else if ((last_chassis_mode == CHASSIS_ZERO_FORCE))
+    
+    if ((last_chassis_mode == CHASSIS_ZERO_FORCE))
     {
         chassis_yaw_set = 0;
     }
@@ -128,21 +121,19 @@ void Chassis::feedback_update()
         chassis_motive_motor[i].update();
     }
 
-    //更新底盘x, y, z速度值,右手坐标系
 
-    //TODO,理论解释
-    // x.speed = ( -chassis_motive_motor[0].speed + chassis_motive_motor[1].speed - chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX;
-    // y.speed = ( chassis_motive_motor[0].speed - chassis_motive_motor[1].speed  -  chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY;
-    // z.speed = ( chassis_motive_motor[0].speed + chassis_motive_motor[1].speed  +  chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
-
-    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX/1.414f;
-    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY/1.414f;
-    z.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed - chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ / MOTOR_DISTANCE_TO_CENTER;
+    x.speed = (-chassis_motive_motor[0].speed + chassis_motive_motor[1].speed + chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VX/1.414f*MOTOR_WHEEL_RADIUS;
+    y.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed + chassis_motive_motor[2].speed + chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_VY/1.414f*MOTOR_WHEEL_RADIUS;
+    z.speed = (-chassis_motive_motor[0].speed - chassis_motive_motor[1].speed - chassis_motive_motor[2].speed - chassis_motive_motor[3].speed) * MOTOR_SPEED_TO_CHASSIS_SPEED_WZ*MOTOR_WHEEL_RADIUS / MOTOR_DISTANCE_TO_CENTER;
 
 
     //底盘相对于云台的角度 编码器中的角度
-    // chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-0.846f;
      chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-1.3707f;
+
+    //串口绘图数据发送
+     float* speed_set_ptr = &chassis_motive_motor[0].speed_set;
+     float* speed_ptr = &chassis_motive_motor[0].speed;
+     serialplot.send(speed_set_ptr, speed_ptr);
 
 }
 
@@ -171,8 +162,6 @@ void Chassis::set_contorl()
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
         y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
 
-        //设置控制相对云台角度
-        chassis_relative_angle_set = rad_format(angle_set)+INIT_YAW_SET;
 
         //小陀螺模式
         if (top_switch == TRUE)
@@ -183,11 +172,6 @@ void Chassis::set_contorl()
         {
             z.speed_set = 0;
         }
-
-        //速度限幅
-        // x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        // y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
-        // z.speed_set = loop_fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
 
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
@@ -203,8 +187,7 @@ void Chassis::set_contorl()
 
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
         y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
-        // x.speed_set = loop_fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
-        // y.speed_set = loop_fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
+
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = 0;
@@ -219,6 +202,8 @@ void Chassis::set_contorl()
         chassis_motive_motor[i].set(wheel_speed[i], SPEED);
        
     }
+
+ 
 
 }
 

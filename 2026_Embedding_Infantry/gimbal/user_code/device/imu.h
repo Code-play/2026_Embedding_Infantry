@@ -10,17 +10,17 @@
 #include "struct_typedef.h"
 
 #define IMU_RX_BUFFER_SIZE 85
-#define IMU_UART (&huart10)
+#define IMU_UART (&huart2)
 #define ANGLE_TO_RAD 0.01745329251994329576923690768489f
 
 extern uint8_t IMU_Rx_Bigyaw[IMU_RX_BUFFER_SIZE];
 extern uint8_t IMU_Rx_yaw[IMU_RX_BUFFER_SIZE];
 
-extern uint16_t g_decode_data_pos;  // ½âÎö»º³åÇøµÄµ±Ç°Êý¾Ý³¤¶È
-extern uint16_t g_uart_rx_cnt;      // ½ÓÊÕ»º³åÇøµÄµ±Ç°Êý¾Ý³¤¶È
-//-------------ÐÂ´úÂëÊÔÑé----------------
+extern uint16_t g_decode_data_pos;  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Äµï¿½Ç°ï¿½ï¿½ï¿½Ý³ï¿½ï¿½ï¿½
+extern uint16_t g_uart_rx_cnt;      // ï¿½ï¿½ï¿½Õ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Äµï¿½Ç°ï¿½ï¿½ï¿½Ý³ï¿½ï¿½ï¿½
+//-------------ï¿½Â´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½----------------
 /*------------------------------------------------MARCOS define------------------------------------------------*/
-extern uint8_t g_uart_rx_buf[IMU_RX_BUFFER_SIZE];	//Ë«»º³åÇø½ÓÊÕÊý¾Ý
+extern uint8_t g_uart_rx_buf[IMU_RX_BUFFER_SIZE];	//Ë«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 extern uint8_t g_decode_data[IMU_RX_BUFFER_SIZE]; 
 
 #define PROTOCOL_FIRST_BYTE			(unsigned char)0x59
@@ -123,11 +123,11 @@ typedef struct
 	float accel_y;
 	float accel_z;
 
-	float angle_x;			/*unit: ¡ã (deg)/s*/
+	float angle_x;			/*unit: ï¿½ï¿½ (deg)/s*/
 	float angle_y;
 	float angle_z;
 
-	float mag_x;			/*unit: ¹éÒ»»¯Öµ*/
+	float mag_x;			/*unit: ï¿½ï¿½Ò»ï¿½ï¿½Öµ*/
 	float mag_y;
 	float mag_z;
 
@@ -135,7 +135,7 @@ typedef struct
 	float raw_mag_y;
 	float raw_mag_z;
 
-	float pitch;			/*unit: ¡ã (deg)*/
+	float pitch;			/*unit: ï¿½ï¿½ (deg)*/
 	float roll;
 	float yaw;
 
@@ -166,7 +166,7 @@ typedef struct
 extern protocol_info_t g_output_info;
 
 
-//-------------ÐÂ´úÂëÊÔÑé----------------
+//-------------ï¿½Â´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½----------------
 typedef struct
 {
 	uint8_t header;
@@ -216,7 +216,7 @@ public:
     void imu_data_unpack();
     void init(UART_HandleTypeDef *huart,uint8_t *Rx_buf_1,uint8_t *Rx_buf_2,uint16_t Rx_buf_size);
 	const dm_imu_t* get_imu_data_point();
-	//-------------ÐÂ´úÂëÊÔÑé----------------
+	//-------------ï¿½Â´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½----------------
     protocol_info_t g_output_info;
     const protocol_info_t* get_imu_output_info_point();
 

@@ -719,6 +719,11 @@
               <FileType>8</FileType>
               <FilePath>..\user_code\device\Vision.cpp</FilePath>
             </File>
+            <File>
+              <FileName>Serialplot.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\device\Serialplot.cpp</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

@@ -5,6 +5,7 @@
 #include "main.h"
 #include "VT13.h"
 #include "Vision.h"
+#include "Serialplot.h"
 #include "cmsis_os.h"
 #include "Can_receive.h"
 #include "bsp_buzzer.h"
@@ -28,6 +29,7 @@ extern VT13 vt13;
 extern Vision vision;
 extern Communicate communicate;
 extern Can_receive can_receive;
+extern Serialplot serialplot;
 
 #endif
 

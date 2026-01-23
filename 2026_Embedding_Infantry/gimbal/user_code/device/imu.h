@@ -10,7 +10,7 @@
 #include "struct_typedef.h"
 
 #define IMU_RX_BUFFER_SIZE 85
-#define IMU_UART (&huart2)
+#define IMU_UART (&huart10)
 #define ANGLE_TO_RAD 0.01745329251994329576923690768489f
 
 extern uint8_t IMU_Rx_Bigyaw[IMU_RX_BUFFER_SIZE];

@@ -4,8 +4,8 @@
 #include "main.h"
 #include "bsp_uart.h"
 
-#define UART_SERIALPLOT USART10
-#define SERIALPLOT_UART (&huart10)
+#define UART_SERIALPLOT USART2
+#define SERIALPLOT_UART (&huart2)
 
 #define CH_COUNT 2 
 

@@ -9,6 +9,28 @@ void Can_receive::init()
     can_bsp_init();
 }
 
+void Can_receive::can_cmd_super_cap(uint8_t enableDCDC, uint8_t systemRestart, uint16_t feedbackRefereePowerLimit, uint16_t feedbackRefereeEnergyBuffer, uint32_t ID)
+{
+// 字节0: 位域设置
+can_send_data[0] = (enableDCDC & 0x01) | ((systemRestart & 0x01) << 1);
+
+// 字节1-2: feedbackRefereePowerLimit (小端序：低字节在前)
+can_send_data[1] = feedbackRefereePowerLimit & 0xFF;        // 低字节
+can_send_data[2] = (feedbackRefereePowerLimit >> 8) & 0xFF; // 高字节
+
+// 字节3-4: feedbackRefereeEnergyBuffer (小端序：低字节在前)
+can_send_data[3] = feedbackRefereeEnergyBuffer & 0xFF;        // 低字节
+can_send_data[4] = (feedbackRefereeEnergyBuffer >> 8) & 0xFF; // 高字节
+
+// 字节5-7: 保留字节
+can_send_data[5] = 0;
+can_send_data[6] = 0;
+can_send_data[7] = 0;
+
+// 确保使用正确的CAN ID: 0x061
+fdcanx_send_data(&CHASSIS_CAN, ID, can_send_data, sizeof(can_send_data));
+}
+
 void Can_receive::can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID)
 {
 
@@ -48,6 +70,7 @@ void Can_receive::can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t 
 }
 
 
+
 /**
  * @brief          DM电机电流接收(云台上为yaw轴和pitch轴电机)
  * @param[out]     dm_motor: 指向电机数据的指针
@@ -85,6 +108,7 @@ void Can_receive::get_shoot_motor_measure(uint8_t num, uint8_t data[8])
     shoot_motor[num].given_current = (uint16_t)(data[4] << 8 | data[5]);
     shoot_motor[num].temperate = data[6];
 }
+
 
 
 //---------------------------达妙电机控制相关函数 start----------------------//

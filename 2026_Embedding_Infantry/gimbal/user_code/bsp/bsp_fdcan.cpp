@@ -135,7 +135,7 @@ __weak void fdcan3_rx_callback(void){
 
 
 
-// 封装一个通用的重启函数，避免代码重复
+// 封装一个通用的重启函数
 void FDCAN_Reactivate(FDCAN_HandleTypeDef *hfdcan)
 {
     FDCAN_FilterTypeDef fdcan_filter;

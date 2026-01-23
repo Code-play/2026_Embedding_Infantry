@@ -16,7 +16,7 @@ bool_t top_switch = 0;
 fp32 pisa_angle = 0.0f; //保留45度对敌前的云台相对底盘角度
 bool_t pisa_switch = 0;
 //超电控制数据
-extern bool_t super_cap_switch;
+bool_t super_cap_switch = 1; //超级电容使能开关
 
 
 
@@ -134,6 +134,9 @@ void Chassis::feedback_update()
      float* speed_set_ptr = &chassis_motive_motor[0].speed_set;
      float* speed_ptr = &chassis_motive_motor[0].speed;
      serialplot.send(speed_set_ptr, speed_ptr);
+
+     //底盘功率控制
+     can_receive.can_cmd_super_cap(super_cap_switch,0,50,100,0x061);
 
 }
 

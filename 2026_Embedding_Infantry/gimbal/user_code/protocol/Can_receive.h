@@ -109,6 +109,10 @@ void get_shoot_motor_measure(uint8_t num, uint8_t data[8]);
 void get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t data[8]);
 const dji_motor_measure_t *get_dji_motor_measure_point(uint8_t i);
 const dji_motor_measure_t *get_motor_chassis_measure_point(uint8_t i);
+
+//底盘能量数据发送超级电容
+void can_cmd_super_cap(uint8_t enableDCDC, uint8_t systemRestart, uint16_t feedbackRefereePowerLimit, uint16_t feedbackRefereeEnergyBuffer, uint32_t ID);
+//电机控制命令发送
 void can_cmd_shoot_motor(int16_t left_fric, int16_t right_fric, int16_t trigger,uint16_t ID);
 void can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t current3, int16_t current4,uint16_t ID);
 

@@ -2,6 +2,12 @@
 
 //调试参数
 uint16_t aa=0 ;
+double test_tor=-1.05;
+double initial_angle=-0.266;
+double deviation_angle=0;
+double final_tor=0;
+
+
 //自瞄相关数据
 bool_t auto_switch = false; //自瞄开关
 
@@ -311,8 +317,10 @@ void Gimbal::solve()
 
 
 void Gimbal::output()
-{
-     gimbal_yaw_motor.current_give = 0.001f*gimbal_yaw_motor.current_give;
+{   
+    deviation_angle=abs(initial_angle-gimbal.gimbal_pitch_motor.encode_angle)*180/PI;
+    final_tor=test_tor*sin(deviation_angle);
+    gimbal_yaw_motor.current_give = 0.001f*gimbal_yaw_motor.current_give;
 	
     if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
@@ -334,7 +342,8 @@ void Gimbal::output()
     //mit格式:pos,kp,kd,vel,tor
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,30,1.2,0,0,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    //can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,32,1.2,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     // can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);

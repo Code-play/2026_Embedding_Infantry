@@ -59,6 +59,9 @@ uint8_t fric_speed_grade;
 int fricflag=1;
 int is_shoot=1;
 int press_l=0;
+bool shoot_unlocked = false; // 射击解锁标志
+bool stop_pressed = false;   // STOP键是否正在被按下
+uint16_t stop_press_time = 0; // STOP键按下计时
 Shoot shoot;
 
 /**
@@ -162,7 +165,7 @@ void Shoot::set_mode()
     {
         shoot_mode = SHOOT_READY;
     
-        if(shoot_rc->rc.shutter)
+        if(shoot_unlocked && shoot_rc->rc.shutter)
         {
         shoot_mode = SHOOT_CONTINUE_BULLET;
         }
@@ -181,94 +184,60 @@ void Shoot::set_mode()
  * @param[in]      void
  * @retval         void
  */
-void Shoot::feedback_update()
-{
-    shoot_last_key_v = shoot_rc->key.v;
 
-    //更新摩擦轮电机速度
-    fric_motor_left.update();
-    fric_motor_right.update();
-    trigger_motor.update();
-
-
-    // 拨弹轮电机速度滤波一下
-    static fp32 trigger_speed_fliter_1 = 0.0f;
-    static fp32 trigger_speed_fliter_2 = 0.0f;
-    static fp32 trigger_speed_fliter_3 = 0.0f;
-
-    static const fp32 trigger_fliter_num[3] = {1.725709860247969f, -0.75594777109163436f, 0.030237910843665373f};
-    //二阶低通滤波
-    trigger_speed_fliter_1 = trigger_speed_fliter_2;
-    trigger_speed_fliter_2 = trigger_speed_fliter_3;
-    trigger_speed_fliter_3 = trigger_speed_fliter_2 * trigger_fliter_num[0] + trigger_speed_fliter_1 * trigger_fliter_num[1] + (trigger_motor.motor_measure->speed_rpm * MOTOR_RPM_TO_SPEED) * trigger_fliter_num[2];
-    trigger_motor.speed = trigger_speed_fliter_3;
-
-    // if(can_receive.gimbal_receive.level<3){
-    //     trigger_speed_grade=2;
-    // }
-    // else if(can_receive.gimbal_receive.level<7){
-    //     trigger_speed_grade=3;
-    // }
-    // else{
-    //     trigger_speed_grade=4;
-    // }
-
-
-
-    //电机圈数重置， 因为输出轴旋转一圈， 电机轴旋转 36圈，将电机轴数据处理成输出轴数据，用于控制输出轴角度
-    // if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd > HALF_ECD_RANGE)
-    // {
-    //     trigger_motor.ecd_count--;
-    // }
-    // else if (trigger_motor.motor_measure->ecd - trigger_motor.motor_measure->last_ecd < -HALF_ECD_RANGE)
-    // {
-    //     trigger_motor.ecd_count++;
-    // }
-
-    // if (trigger_motor.ecd_count == FULL_COUNT)
-    // {
-    //     trigger_motor.ecd_count = -(FULL_COUNT - 1);
-    // }
-    // else if (trigger_motor.ecd_count == -FULL_COUNT)
-    // {
-    //     trigger_motor.ecd_count = FULL_COUNT - 1;
-    // }
-    // //计算拨盘电机输出轴角度
-    // trigger_motor.angle = (trigger_motor.ecd_count * ECD_RANGE + trigger_motor.motor_measure->ecd) * MOTOR_ECD_TO_ANGLE;
-
-    // TODO 此处没有安装微动开关,暂时把key设置为0
-    //微动开关
-    key = 0;
-    //鼠标按键
-    last_press_l = press_l;
-    last_press_r = press_r;
-    press_l = shoot_rc->mouse.press_l;
-    press_r = shoot_rc->mouse.press_r;
-
-    //长按计时
-    if (press_l)
-    {
-        press_l_time++;
-    }
-    else
-    {
-        press_l_time = 0;
-    }
-    
-    //射击开关下档时间计时
-    if (stop_on(shoot_rc->rc.stop))
-    {
-        if (rc_s_time < RC_S_LONG_TIME)
-        {
-            rc_s_time++;
-        }
-    }
-    else
-    {
-        rc_s_time = 0;
-    }
-
-}
+ void Shoot::feedback_update()
+ {
+     // ... existing code ...
+ 
+     // 长按计时（鼠标左键）
+     if (press_l)
+     {
+         press_l_time++;
+     }
+     else
+     {
+         press_l_time = 0;
+     }
+     
+     // STOP键事件检测
+     if (stop_on(shoot_rc->rc.stop))
+     {
+         if (!stop_pressed)
+         {
+             // 刚开始按下
+             stop_pressed = true;
+             stop_press_time = 0;
+         }
+         else
+         {
+             // 持续按下，计时
+             if (stop_press_time < RC_S_LONG_TIME)
+             {
+                 stop_press_time++;
+             }
+         }
+     }
+     else
+     //stop键松开事件检测
+     {
+         if (stop_pressed)
+         {
+             // 刚松开
+             if (stop_press_time >= RC_S_LONG_TIME)
+             {
+                 // 长按：解锁
+                 shoot_unlocked = true;
+             }
+             else
+             {
+                 // 短按：上锁
+                 shoot_unlocked = false;
+             }
+             stop_pressed = false;
+         }
+     }
+ 
+ }
 
 /**
  * @brief          射击循环

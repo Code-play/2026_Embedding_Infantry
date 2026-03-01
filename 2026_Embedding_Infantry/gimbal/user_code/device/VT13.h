@@ -71,8 +71,8 @@ typedef __packed struct
                 int16_t ch[4];     //通道0~3       
                 uint8_t mode_sw;    //档位开关
                 uint8_t stop;     //暂停按键
-                uint8_t left_button;    //自左;
-                uint8_t	right_button;   //自右;
+                uint8_t left_button;    //自定义左;
+                uint8_t	right_button;   //自定义右;
                 int16_t wheel;          //拨轮
                 uint8_t shutter;        //扳机
         } rc;

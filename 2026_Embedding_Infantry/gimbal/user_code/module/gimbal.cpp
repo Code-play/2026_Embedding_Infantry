@@ -200,7 +200,16 @@ void Gimbal::set_mode()
 }
 
 
-
+/**
+ * @brief 云台拨杆控制模式切换函数
+ * 
+ * 根据遥控器模式拨杆的位置切换云台的工作模式：
+ * - 拨杆向上：切换到GIMBAL_TOP模式（跟随底盘模式）
+ * - 拨杆中位：切换到GIMBAL_FREE模式（自由模式）
+ * - 拨杆向下：切换到GIMBAL_ZERO_FORCE模式（无力模式）
+ * 
+ * 该函数通过读取遥控器mode_sw开关的状态，设置相应的云台工作模式。
+ */
 void Gimbal::switch_control()
 {
     if (switch_is_up(gimbal_RC->rc.mode_sw))
@@ -351,7 +360,18 @@ void Gimbal::output()
     //yaw轴
 } 
 
-fp32 zzh;
+
+/**
+ * @brief 将遥控器输入转换为云台控制角度
+ * 
+ * 该函数根据当前模式（自瞄模式或手动模式）处理遥控器和鼠标输入，
+ * 计算出云台的偏航角(yaw)和俯仰角(pitch)控制值。
+ * 在自瞄模式下且识别到目标时，云台控制权交给mini PC；
+ * 否则使用遥控器和鼠标输入进行手动控制。
+ * 
+ * @param[in,out] yaw 指向偏航角控制值的指针，函数会将计算结果存入该地址
+ * @param[in,out] pitch 指向俯仰角控制值的指针，函数会将计算结果存入该地址
+ */
 void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
 {
     if (yaw == NULL || pitch == NULL)
@@ -365,7 +385,6 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
        vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set); //获取yaw 和 pitch的绝对角度
        *pitch = 0;
        *yaw = 0;
-        zzh=gimbal_pitch_motor.encode_angle_set;
        BSP_Buzzer_Off();
    }
    else

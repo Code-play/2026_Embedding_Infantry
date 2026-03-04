@@ -1,0 +1,21 @@
+#ifndef REFEREE_H
+#define REFEREE_H
+
+#include "main.h"
+
+class Referee
+{
+public:
+    uint8_t color;                  // 己方颜色 0为红 1为蓝
+    uint8_t game_progress;          // 比赛进程
+    uint16_t current_HP;            // 机器人当前血量
+    uint16_t shooter_17mm_heat;     // 枪管当前热量
+    uint16_t launching_frequency;   // 当前射频
+    float initial_speed;            // 当前射速
+
+    void unpack_from_can(uint8_t data[8]);
+};
+
+extern Referee referee;
+
+#endif

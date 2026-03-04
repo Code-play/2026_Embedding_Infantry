@@ -216,11 +216,9 @@ const dji_motor_measure_t *Can_receive::get_dji_motor_measure_point(uint8_t i)
    return &shoot_motor[i];
 }
 
-//返回底盘动力电机 DJI电机数据指针
+// 返回底盘动力电机 DJI电机数据指针
 const dji_motor_measure_t *Can_receive::get_motor_chassis_measure_point(uint8_t i)
 {
     return &chassis_motive_motor[i];
 }
-
-
 

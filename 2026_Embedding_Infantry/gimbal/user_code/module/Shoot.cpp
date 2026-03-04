@@ -1,4 +1,5 @@
 #include "Shoot.h"
+#include "Referee.h"
 
 #include "main.h"
 
@@ -267,7 +268,7 @@ void Shoot::set_control()
     else if (shoot_mode == SHOOT_CONTINUE_BULLET)
     {
         trigger_motor.speed_set = shoot_trigger_grade[1] * SHOOT_TRIGGER_DIRECTION;
-        //cooling_ctrl();
+        cooling_ctrl();
     }
 }
 
@@ -276,18 +277,19 @@ void Shoot::set_control()
  * @param[in]      void
  * @retval
  */
-// void Shoot::cooling_ctrl()
-// {
-//     // shoot枪口热量上限, shoot枪口实时热量
-//     uint16_t shoot_cooling_limit;
-//     uint16_t shoot_cooling_heat;
-//     shoot_cooling_limit = can_receive.gimbal_receive.shooter_barrel_heat_limit ;
-//     shoot_cooling_heat = can_receive.gimbal_receive.shooter_17mm_1_barrel_heat;
-//     if(shoot_cooling_limit-shoot_cooling_heat<=30)
-//     {
-//         trigger_motor.speed_set = 0;
-//     }
-// }
+void Shoot::cooling_ctrl()
+{
+    // shoot枪口热量上限, shoot枪口实时热量
+    uint16_t shoot_cooling_limit;
+    uint16_t shoot_cooling_heat;
+    // 使用通过 CAN 收到的自定义裁判系统数据
+    shoot_cooling_limit = 200; // 根据比赛规则固定或获取，此处先假设为200
+    shoot_cooling_heat = referee.shooter_17mm_heat;
+    if(shoot_cooling_limit - shoot_cooling_heat <= 30)
+    {
+        trigger_motor.speed_set = 0;
+    }
+}
 
 /**
  * @brief          PID计算

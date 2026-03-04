@@ -1,4 +1,5 @@
 #include "Communicate.h"
+#include "Referee.h"
 
 //接收中断调试标志
 
@@ -84,6 +85,7 @@ void fdcan1_rx_callback(void)
 	switch (id1)
 	{
 		case CAN_MOTIVE_FR_MOTOR_ID:
+		// referee.unpack_from_can(rx_data1);
 		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
 		break;
 	case CAN_MOTIVE_FL_MOTOR_ID:
@@ -104,6 +106,9 @@ void fdcan1_rx_callback(void)
 		break;
 	case CAN_TRIGGER_MOTOR_ID:
 		can_receive.get_shoot_motor_measure(2, rx_data1);
+		break;
+	case CAN_REFEREE_DATA_ID:
+		referee.unpack_from_can(rx_data1);
 		break;
 	default:
 		break;

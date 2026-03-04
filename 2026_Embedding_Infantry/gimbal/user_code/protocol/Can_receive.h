@@ -6,6 +6,7 @@
 #include "ws2812.h"
 #include "cmsis_os.h"
 #include "bsp_fdcan.h"
+
 #include "struct_typedef.h"
 
 //DM设备和DJI设备CAN总线分离
@@ -21,7 +22,7 @@ typedef enum
     CAN_MOTIVE_FL_MOTOR_ID = 0x202,
     CAN_MOTIVE_BL_MOTOR_ID = 0x203,
     CAN_MOTIVE_BR_MOTOR_ID = 0x204,
-    CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
+   // CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
 
   //云台发射机构电机接收ID fdcan1
     CAN_LEFT_FRIC_MOTOR_ID = 0x205, //左摩擦轮
@@ -29,12 +30,17 @@ typedef enum
     CAN_TRIGGER_MOTOR_ID = 0x207,   //拨弹轮
     CAN_SHOOT_ALL_ID = 0x1FF,     
 
-    //云台控制机构电机接收ID fdcan2
+  //裁判系统数据接收ID fdcan1
+    CAN_REFEREE_DATA_ID = 0x103,
+
+  //云台控制机构电机接收ID fdcan2
     CAN_YAW_MOTOR_ID = 0x01, //yaw轴控制id
     MASTER_YAW_MOTOR_ID = 0x011, //yaw轴反馈id
     CAN_PITCH_MOTOR_ID = 0x02, //pitch轴控制id
     MASTER_PITCH_MOTOR_ID = 0x012, //pitch轴反馈id
     CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
+
+
 
     
 } can_msg_id_e;
@@ -79,8 +85,17 @@ typedef struct {
     fp32 tmax;
 } esc_inf_t;
 
+//接收裁判系统数据体 
+typedef struct
+{
+    uint8_t color; //己方颜色 0为红 1为蓝
+    uint8_t game_progress; //比赛进程
+    uint16_t current_HP;//机器人当前血量
+    uint16_t shooter_17mm_heat;//枪管当前热量
+    uint16_t launching_frequnency;//当前射频
+    float initial_speed;//当前射速
 
-
+} Referee_data_t;
 
 class Can_receive{
 public:
@@ -125,8 +140,6 @@ int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
 fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
 void ENABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
 void DISABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
-
-//ui...
 
 };
 

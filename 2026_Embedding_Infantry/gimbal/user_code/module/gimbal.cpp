@@ -69,7 +69,7 @@ void Gimbal::init()
 void Gimbal::feedback_update()
 {
     //按键数据更新
-    // key_state_update();
+    key_state_update();
     //模式切换数据保存
     mode_change_save();
     last_gimbal_mode = gimbal_mode;
@@ -117,36 +117,49 @@ void Gimbal::gimbal_data_update()
 
 void Gimbal::key_state_update()
 {
-    // /*--------------------------按键状态更新------------------------------*/
-    // //获取上一次的按键状态
-    // gimbal_last_key_v = gimbal_RC->key.v;
-    // last_press_r = press_r;
-    // press_r = gimbal_RC->mouse.press_r;
-    // press_l = gimbal_RC->mouse.press_l;
-    // is_shoot=false;
-    // //鼠标右键长按计时
+    /*--------------------------按键状态更新------------------------------*/
+    //获取上一次的按键状态
+    gimbal_last_key_v = gimbal_RC->key.v;
+    last_press_r = press_r;
+    press_r = gimbal_RC->mouse.press_r;
+    press_l = gimbal_RC->mouse.press_l;
+    is_shoot=false;
+    //鼠标右键长按计时
+    if (press_r)
+    {
+        if (press_r_time < PRESS_R_LONG_TIME)
+        {
+            press_r_time++;
+        }
+
+        if (press_r_time == PRESS_R_LONG_TIME )
+        {
+            //长按达到自瞄开启时间
+            auto_switch = true;
+        }
+    }
+    else
+    {
+        press_r_time = 0;
+    }
+
+    //鼠标左键长按计时
+    // if (press_l)
     // {
-    //     if (press_r_time < PRESS_R_LONG_TIME)
+    //     if (press_l_time < PRESS_L_LONG_TIME)
     //     {
-    //         press_r_time++;
+    //         press_l_time++;
+    //     }
+
+    //     if (press_l_time == PRESS_L_LONG_TIME )
+    //     {
+    //         //长按达到自瞄开启时间
+    //         is_shoot = true;
     //     }
     // }
     // else
     // {
     //     press_r_time = 0;
-    // }
-
-    // //鼠标左键长按计时
-    // if (press_l)
-    // {
-    //     press_l_time++;
-    // }
-    // else
-    // {
-    //     press_l_time = 0;
-    // }
-    // if(press_l_time>50){
-    //     is_shoot=true;
     // }
 
     // press_stop = if_key_pessed(gimbal_RC->key.v, KEY_PRESSED_STOP_GIMBAL);
@@ -181,8 +194,8 @@ void Gimbal::key_state_update()
     // {
     //     gimbal_stop_flag = false;
     // }
-    // //更新按键状态
-    // last_gimbal_RC->key.v = gimbal_RC->key.v;
+    //更新按键状态
+    last_gimbal_RC->key.v = gimbal_RC->key.v;
 }
 
 
@@ -233,13 +246,13 @@ void Gimbal::set_control()
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
 
-    if (gimbal_mode == GIMBAL_TOP)
+    if (auto_switch = false && gimbal_mode == GIMBAL_TOP)
     {
         auto_switch=true;//开启自瞄
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       
     }
-    else if (gimbal_mode == GIMBAL_FREE)
+    else if (press_r_time != PRESS_R_LONG_TIME && gimbal_mode == GIMBAL_FREE)
     {   
         auto_switch=false;//关闭自瞄
         gimbal_free_control(&add_yaw_angle, &add_pitch_angle);//遥控器决定云台怎么动

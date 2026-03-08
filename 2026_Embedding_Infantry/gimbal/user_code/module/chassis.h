@@ -80,7 +80,7 @@
 #define KEY_CHASSIS_LEFT            IF_KEY_PRESSED_A_VT13
 #define KEY_CHASSIS_RIGHT           IF_KEY_PRESSED_D_VT13
 
-#define KEY_CHASSIS_TOP_CLICK             (!KEY_PRESSED_OFFSET_G_LAST && KEY_PRESSED_OFFSET_G)
+#define KEY_CHASSIS_TOP_CLICK             (!IF_KEY_PRESSED_G_VT13_LAST && IF_KEY_PRESSED_G_VT13)
 // #define KEY_CHASSIS_SWING           if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_SWING)
 // #define KEY_CHASSIS_PISA            if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_PISA)
 // #define KEY_CHASSIS_SUPER_CAP       if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_SUPER_CAP)

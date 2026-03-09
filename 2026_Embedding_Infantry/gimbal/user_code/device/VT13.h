@@ -30,7 +30,7 @@
 #define KEY_PRESSED_OFFSET_V    ((uint16_t)1 << 14)
 #define KEY_PRESSED_OFFSET_B    ((uint16_t)1 << 15)
 
-/* 键盘按键状态检测 */
+/* 当前帧键盘按键状态检测 */
 #define IF_KEY_PRESSED_VT13         (vt13.vt13_rc_ctrl.key.v)
 #define IF_KEY_PRESSED_W_VT13       ((vt13.vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_W)     != 0)
 #define IF_KEY_PRESSED_S_VT13       ((vt13.vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_S)     != 0)
@@ -48,6 +48,25 @@
 #define IF_KEY_PRESSED_R_VT13       ((vt13.vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_R)     != 0)
 #define IF_KEY_PRESSED_CTRL_VT13    ((vt13.vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_CTRL)  != 0)
 #define IF_KEY_PRESSED_SHIFT_VT13   ((vt13.vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_SHIFT) != 0)
+
+/*上一帧键盘按键状态检测 */
+#define IF_KEY_PRESSED_VT13_LAST         (vt13.last_vt13_rc_ctrl.key.v)
+#define IF_KEY_PRESSED_W_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_W)     != 0)
+#define IF_KEY_PRESSED_S_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_S)     != 0)
+#define IF_KEY_PRESSED_A_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_A)     != 0)
+#define IF_KEY_PRESSED_D_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_D)     != 0)
+#define IF_KEY_PRESSED_Q_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Q)     != 0)
+#define IF_KEY_PRESSED_E_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_E)     != 0)
+#define IF_KEY_PRESSED_G_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_G)     != 0)
+#define IF_KEY_PRESSED_X_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_X)     != 0)
+#define IF_KEY_PRESSED_Z_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_Z)     != 0)
+#define IF_KEY_PRESSED_C_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_C)     != 0)
+#define IF_KEY_PRESSED_B_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_B)     != 0)
+#define IF_KEY_PRESSED_V_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_V)     != 0)
+#define IF_KEY_PRESSED_F_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_F)     != 0)
+#define IF_KEY_PRESSED_R_VT13_LAST       ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_R)     != 0)
+#define IF_KEY_PRESSED_CTRL_VT13_LAST    ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_CTRL)  != 0)
+#define IF_KEY_PRESSED_SHIFT_VT13_LAST   ((vt13.last_vt13_rc_ctrl.key.v & KEY_PRESSED_OFFSET_SHIFT) != 0)
 
 /* 鼠标按键状态检测*/
 #define IF_MOUSE_PRESSED_LEFT_VT13    (vt13.vt13_rc_ctrl.mouse.press_l == 1)

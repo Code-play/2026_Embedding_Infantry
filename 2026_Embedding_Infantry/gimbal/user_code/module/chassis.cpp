@@ -167,6 +167,14 @@ void Chassis::set_contorl()
 
 
         //小陀螺模式
+        if (KEY_CHASSIS_TOP_CLICK && top_switch == FALSE)
+        {
+           top_switch = TRUE;
+        }
+        else if (KEY_CHASSIS_TOP_CLICK && top_switch == TRUE)
+        {
+            top_switch = FALSE;
+        }
         if (top_switch == TRUE)
         {
             z.speed_set = angle_set;
@@ -378,24 +386,24 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
     vx_set_channel = vx_channel * CHASSIS_VX_RC_SEN;
     vy_set_channel = vy_channel * -CHASSIS_VY_RC_SEN;
 
-    // //键盘控制
-    // if (KEY_CHASSIS_FRONT)
-    // {
-    //     vx_set_channel = x.max_speed;
-    // }
-    // else if (KEY_CHASSIS_BACK)
-    // {
-    //     vx_set_channel = x.min_speed;
-    // }
+    //键盘控制
+    if (KEY_CHASSIS_FRONT)
+    {
+        vx_set_channel = x.max_speed;
+    }
+    else if (KEY_CHASSIS_BACK)
+    {
+        vx_set_channel = x.min_speed;
+    }
 
-    // if (KEY_CHASSIS_LEFT)
-    // {
-    //     vy_set_channel = y.max_speed;
-    // }
-    // else if (KEY_CHASSIS_RIGHT)
-    // {
-    //     vy_set_channel = y.min_speed;
-    // }
+    if (KEY_CHASSIS_LEFT)
+    {
+        vy_set_channel = y.max_speed;
+    }
+    else if (KEY_CHASSIS_RIGHT)
+    {
+        vy_set_channel = y.min_speed;
+    }
 
     //一阶低通滤波代替斜波作为底盘速度输入
     chassis_cmd_slow_set_vx.first_order_filter_cali(vx_set_channel);

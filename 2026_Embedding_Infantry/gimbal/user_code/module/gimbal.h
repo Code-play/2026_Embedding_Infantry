@@ -88,8 +88,8 @@
 #define PITCH_RC_SEN -0.0000015f
 
 //云台 鼠标速度
-#define YAW_MOUSE_SEN   -0.0001f
-#define PITCH_MOUSE_SEN 0.0001f
+#define YAW_MOUSE_SEN   -0.00005f
+#define PITCH_MOUSE_SEN 0.00005f
 
 //鼠标长按
 #define PRESS_L_LONG_TIME 400

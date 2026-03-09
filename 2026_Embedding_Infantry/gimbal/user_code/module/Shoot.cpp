@@ -164,14 +164,12 @@ void Shoot::set_mode()
     }
     else if (switch_is_mid(shoot_rc->rc.mode_sw))
     {
-        shoot_mode = SHOOT_READY;
-    
-        if((shoot_unlocked && shoot_rc->rc.shutter) || press_l_time >= PRESS_L_LONG_TIME )
-        {
-        shoot_mode = SHOOT_CONTINUE_BULLET;
+        if((shoot_unlocked && shoot_rc->rc.shutter) || IF_MOUSE_PRESSED_LEFT_VT13){
+            shoot_mode= SHOOT_CONTINUE_BULLET;
+        }else{
+            shoot_mode = SHOOT_READY;
         }
-        if(shoot_rc->rc.stop)
-        shoot_mode = SHOOT_STOP;
+
     }
     else if(switch_is_up(shoot_rc->rc.mode_sw) && (vision.vision_recv_data.centre_lock)){
         shoot_mode = SHOOT_CONTINUE_BULLET;
@@ -188,24 +186,7 @@ void Shoot::set_mode()
 
  void Shoot::feedback_update()
  {
-    //鼠标按键
-    last_press_l = press_l;
-    last_press_r = press_r;
-    press_l = shoot_rc->mouse.press_l;
-    press_r = shoot_rc->mouse.press_r;
-    
-     // 长按计时（鼠标左键）
-    if (press_l)
-{
-        if (press_l_time < PRESS_L_LONG_TIME)
-        {
-            press_l_time++;
-        }
 
-    else{
-        press_l_time = 0;
-
-        }
      // STOP键事件检测
      if (stop_on(shoot_rc->rc.stop))
      {
@@ -245,7 +226,6 @@ void Shoot::set_mode()
      }
  
  }
-}
 
 /**
  * @brief          射击循环

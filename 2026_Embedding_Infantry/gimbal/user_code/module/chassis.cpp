@@ -241,8 +241,8 @@ void Chassis::output()
             chassis_motive_motor[i].current_give = 0;
         }
     }
-//     can_receive.can_cmd_dji_motor(chassis_motive_motor[0].current_give, chassis_motive_motor[1].current_give,
- //                                chassis_motive_motor[2].current_give, chassis_motive_motor[3].current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
+    can_receive.can_cmd_dji_motor(chassis_motive_motor[0].current_give, chassis_motive_motor[1].current_give,
+                                chassis_motive_motor[2].current_give, chassis_motive_motor[3].current_give,CAN_CHASSIS_MOTIVE_ALL_ID);
 
 }
 
@@ -390,20 +390,20 @@ void Chassis::chassis_rc_to_control_vector(fp32 *vx_set, fp32 *vy_set)
     //键盘控制
     if (KEY_CHASSIS_FRONT)
     {
-        vx_set_channel = x.max_speed;
+        vy_set_channel = y.min_speed;
     }
     else if (KEY_CHASSIS_BACK)
     {
-        vx_set_channel = x.min_speed;
+        vy_set_channel = y.max_speed;
     }
 
     if (KEY_CHASSIS_LEFT)
     {
-        vy_set_channel = y.max_speed;
+        vx_set_channel = x.min_speed;
     }
     else if (KEY_CHASSIS_RIGHT)
     {
-        vy_set_channel = y.min_speed;
+        vx_set_channel = x.max_speed;
     }
 
     //一阶低通滤波代替斜波作为底盘速度输入

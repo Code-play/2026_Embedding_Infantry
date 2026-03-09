@@ -43,19 +43,15 @@ shoot热量上限 100 200 300 350 500
 shoot热量冷却 20 40 60 80 100 120
 一发shoot 100热量
 */
-fp32 fric_refree_para = 0.06f;//摩擦轮系数
-fp32 trigger_speed_to_radio = 0.3f;//拨盘系数
 
 //通过读取裁判数据,直接修改射速和射频等级
 //射速等级  摩擦电机
-fp32 shoot_fric_grade[4] = {0.0f, 14.6f * fric_refree_para, 32.0f * fric_refree_para, 45.0f * fric_refree_para};
+fp32 shoot_fric_speed = 100.0;
 
 //射频等级 拨弹电机
-fp32 shoot_trigger_grade[6] = {0, 8.666666f*trigger_speed_to_radio, 10.0f * trigger_speed_to_radio, 15.0f * trigger_speed_to_radio, 28.0f * trigger_speed_to_radio, 40.0f * trigger_speed_to_radio};
+fp32 shoot_trigger_speed = 60.0;
 
-//拨盘等级 摩擦轮等级
-uint8_t trigger_speed_grade=0;
-uint8_t fric_speed_grade;
+
 
 int fricflag=1;
 int is_shoot=1;
@@ -144,8 +140,8 @@ void Shoot::init()
     key_time = 0;
 
     //未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
-    // shoot_mode = SHOOT_READY_FRIC;
-    // buzzer_on(5, 10000);
+     shoot_mode = SHOOT_READY_FRIC;
+     //buzzer_on(5, 10000);
 }
 
 /**
@@ -262,8 +258,8 @@ void Shoot::set_mode()
 void Shoot::set_control()
 {
     //对摩擦轮电机输入控制值
-    fric_motor_left.speed_set = -1.0f * shoot_fric_grade[3];
-    fric_motor_right.speed_set =  shoot_fric_grade[3];
+    fric_motor_left.speed_set = shoot_fric_speed;
+    fric_motor_right.speed_set =  -shoot_fric_speed;
     if (shoot_mode == SHOOT_STOP)
     {
         fric_motor_left.speed_set = 0;
@@ -281,7 +277,7 @@ void Shoot::set_control()
     }
     else if (shoot_mode == SHOOT_CONTINUE_BULLET)
     {
-        trigger_motor.speed_set = shoot_trigger_grade[1] * SHOOT_TRIGGER_DIRECTION;
+        trigger_motor.speed_set = shoot_trigger_speed;
         cooling_ctrl();
     }
 }
@@ -319,7 +315,7 @@ void Shoot::solve()
         fric_motor_left.speed_set = 0;
         fric_motor_right.speed_set = 0;
         trigger_motor.speed_set = 0;
-
+				trigger_motor.solve(SPEED);
      
     }
     else if (shoot_mode == SHOOT_READY)

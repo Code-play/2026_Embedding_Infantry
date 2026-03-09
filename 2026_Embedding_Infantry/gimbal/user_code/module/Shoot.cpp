@@ -144,8 +144,8 @@ void Shoot::init()
     key_time = 0;
 
     //未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
-    // shoot_mode = SHOOT_READY_FRIC;
-    // buzzer_on(5, 10000);
+    //shoot_mode = SHOOT_READY_FRIC;
+    //buzzer_on(5, 10000);
 }
 
 /**
@@ -188,8 +188,12 @@ void Shoot::set_mode()
 
  void Shoot::feedback_update()
  {
-     // ... existing code ...
- 
+     
+    shoot_last_key_v = shoot_rc->key.v;
+
+    fric_motor_left.update();
+    fric_motor_right.update();
+    trigger_motor.update();
      // 长按计时（鼠标左键）
      if (press_l)
      {
@@ -250,6 +254,7 @@ void Shoot::set_control()
     //对摩擦轮电机输入控制值
     fric_motor_left.speed_set = -1.0f * shoot_fric_grade[3];
     fric_motor_right.speed_set =  shoot_fric_grade[3];
+
     if (shoot_mode == SHOOT_STOP)
     {
         fric_motor_left.speed_set = 0;
@@ -260,7 +265,7 @@ void Shoot::set_control()
     }
     else if (shoot_mode == SHOOT_READY)
     {
- 
+       
         trigger_motor.speed_set = 0.0f;
 
  
@@ -312,8 +317,8 @@ void Shoot::solve()
     {
  
         //调拨弹轮，暂时关闭摩擦轮
-     // fric_motor_left.current_give=0;
-			//fric_motor_right.current_give=0;
+            // fric_motor_left.current_give=0;
+			// fric_motor_right.current_give=0;
     }
     else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {

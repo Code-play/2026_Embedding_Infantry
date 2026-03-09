@@ -22,7 +22,7 @@ typedef enum
     CAN_MOTIVE_FL_MOTOR_ID = 0x202,
     CAN_MOTIVE_BL_MOTOR_ID = 0x203,
     CAN_MOTIVE_BR_MOTOR_ID = 0x204,
-   // CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
+    CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
 
   //云台发射机构电机接收ID fdcan1
     CAN_LEFT_FRIC_MOTOR_ID = 0x205, //左摩擦轮

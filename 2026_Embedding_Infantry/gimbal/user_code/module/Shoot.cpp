@@ -185,7 +185,34 @@ void Shoot::set_mode()
  */
 
  void Shoot::feedback_update()
- {
+ {  
+
+    shoot_last_key_v = shoot_rc->key.v;
+
+    //更新摩擦轮电机速度
+    fric_motor_left.update();
+    fric_motor_right.update();
+    trigger_motor.update();
+
+
+    // 拨弹轮电机速度滤波一下
+    static fp32 trigger_speed_fliter_1 = 0.0f;
+    static fp32 trigger_speed_fliter_2 = 0.0f;
+    static fp32 trigger_speed_fliter_3 = 0.0f;
+
+    static const fp32 trigger_fliter_num[3] = {1.725709860247969f, -0.75594777109163436f, 0.030237910843665373f};
+    //二阶低通滤波
+    trigger_speed_fliter_1 = trigger_speed_fliter_2;
+    trigger_speed_fliter_2 = trigger_speed_fliter_3;
+    trigger_speed_fliter_3 = trigger_speed_fliter_2 * trigger_fliter_num[0] + trigger_speed_fliter_1 * trigger_fliter_num[1] + (trigger_motor.motor_measure->speed_rpm * MOTOR_RPM_TO_SPEED) * trigger_fliter_num[2];
+    trigger_motor.speed = trigger_speed_fliter_3;
+
+
+    //鼠标按键
+    last_press_l = press_l;
+    last_press_r = press_r;
+    press_l = shoot_rc->mouse.press_l;
+    press_r = shoot_rc->mouse.press_r;
 
      // STOP键事件检测
      if (stop_on(shoot_rc->rc.stop))

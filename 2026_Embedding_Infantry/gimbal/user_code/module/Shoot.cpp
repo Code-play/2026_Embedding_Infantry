@@ -175,7 +175,7 @@ void Shoot::set_mode()
         }
 
     }
-    else if(switch_is_up(shoot_rc->rc.mode_sw) && (vision.vision_recv_data.centre_lock)){
+    else if(switch_is_up(shoot_rc->rc.mode_sw) && ((vision.vision_recv_data.centre_lock) || IF_MOUSE_PRESSED_LEFT_VT13)){
         shoot_mode = SHOOT_CONTINUE_BULLET;
     }
 }

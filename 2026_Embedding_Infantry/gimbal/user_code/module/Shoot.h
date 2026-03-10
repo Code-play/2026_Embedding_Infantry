@@ -51,8 +51,7 @@
 //鼠标左键长按判断
 #define PRESS_L_LONG_TIME 400
 #define PRESS_R_LONG_TIME 50
-//弹仓按键长按判断
-#define PRESS_COVER_LONG_TIME 400
+
 //摩擦轮开启按键延时
 #define KEY_FRIC_LONG_TIME 200
 
@@ -86,16 +85,18 @@
 #define KEY_OFF_JUGUE_TIME 500
 #define SWITCH_TRIGGER_ON 0
 #define SWITCH_TRIGGER_OFF 1
+//防卡弹参数设置
+#define TRIGGER_JAM_SPEED_THRESHOLD 1.0f //低速阈值 低于这个值 拨弹等于没转
+#define TRIGGER_JAM_CURRENT_THRESHOLD 3000 //高电流阈值 高于这个值 等于卡弹
+#define TRIGGER_JAM_DETECT_TIME 80 //检测卡弹时间 连续满足这个条件 等于真卡弹
+#define TRIGGER_JAM_REVERSE_TIME 100//反转时间 
+#define TRIGGER_JAM_RECOVERY_TIME 40//恢复时间 停止以后尝试前拨
+#define TRIGGER_JAM_STARTUP_IGNORE_TIME 100//启动忽略时间
+#define TRIGGER_JAM_RETRY_RESET_TIME 150//正常拨弹到这个时间 就把尝试次数重置 避免次数累计
+#define TRIGGER_JAM_RETRY_MAX 3//最大重试次数
+#define TRIGGER_JAM_CMD_MIN_SPEED 0.1f//如果前拨目标值接近0 就不判断卡弹了 避免误判
+#define TRIGGER_JAM_REVERSE_SPEED 30.0f//反转拨弹速度
 
-//卡弹时间 以及反转时间
-#define BLOCK_TRIGGER_CURRENT 3000 // 堵转电流阈值
-#define BLOCK_TRIGGER_SPEED 1.0f
-#define BLOCK_TIME 700
-#define REVERSE_TIME 500
-#define REVERSE_SPEED_LIMIT 13.0f
-
-#define PI_FOUR 0.78539816339744830961566084581988f
-#define PI_TEN 0.314f
 /*---------------------------pid----------------------*/
 //左摩擦轮电机PID
 #define FRIC_left_SPEED_PID_KP 2000.0f // 1800
@@ -143,7 +144,6 @@
 #define LEFT_FRIC 0
 #define RIGHT_FRIC 1
 #define TRIGGER 2
-#define COVER 3
 
 
 typedef enum
@@ -156,21 +156,15 @@ typedef enum
   SHOOT_CONTINUE_BULLET, //连发
   SHOOT_DONE,
 
-  // 防卡弹状态 ---
-  SHOOT_JAM_SUSPECTED,   // 卡弹嫌疑 进入此状态立即停止拨弹，并开始计时
-  SHOOT_JAM_REVERSE,     // 卡弹反转 执行反转动作 
-  SHOOT_JAM_RECOVERY,    // 卡弹恢复 反转后停止一段时间，准备恢复
-  
-
 } shoot_mode_e;
 
 typedef enum
 {
-  COVER_OPEN = 0,   //弹仓电机打开
-  COVER_CLOSE,      //弹仓电机关闭
-  COVER_OPEN_DONE,  //弹仓电机开启完毕
-  COVER_CLOSE_DONE, //弹仓电机关闭完毕
-} cover_mode_e;
+  TRIGGER_ANTI_JAM_IDLE = 0,//闲置状态机（正常连射）
+  TRIGGER_ANTI_JAM_REVERSE,//反转状态机
+  TRIGGER_ANTI_JAM_RECOVERY,//反转恢复状态机
+  TRIGGER_ANTI_JAM_LOCKED,//锁死状态机
+} trigger_anti_jam_state_e;
 
 class Shoot
 {
@@ -181,7 +175,6 @@ public:
   uint16_t shoot_last_key_v;
 
   shoot_mode_e shoot_mode;
-  cover_mode_e cover_mode;
 
   //摩擦轮电机
  DJI_Motor fric_motor_left;
@@ -207,15 +200,17 @@ public:
   uint16_t press_l_time;
   uint16_t press_r_time;
   uint16_t rc_s_time;
-  //弹仓电机按键状态
-  uint16_t press_cover;
-  uint16_t last_press_cover;
-  uint16_t press_cover_time;
 
   uint16_t block_time;
   uint16_t reverse_time;
+  uint16_t recovery_time;
+  uint16_t startup_ignore_time;
+  uint16_t forward_time;
   uint16_t move_flag;
   uint16_t cover_move_flag;
+  uint8_t jam_retry_count;
+  trigger_anti_jam_state_e trigger_anti_jam_state;
+  fp32 trigger_forward_speed_set;
 
   //TODO 暂时未安装微动开关
   //微动开关
@@ -231,8 +226,10 @@ public:
   void output();          //输出电流
 
   //拨盘旋转相关函数
- void trigger_motor_turn_back();
- 
+  void trigger_motor_turn_back();
+  void reset_trigger_anti_jam();
+  bool_t trigger_motor_blocked();
+  
 
 };
 

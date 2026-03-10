@@ -61,6 +61,11 @@ bool stop_pressed = false;   // STOP键是否正在被按下
 uint16_t stop_press_time = 0; // STOP键按下计时
 Shoot shoot;
 
+static int16_t abs_int16(int16_t x)
+{
+    return (x < 0) ? -x : x;
+}
+
 /**
  * @brief          射击初始化，初始化PID，遥控器指针，电机指针
  * @param[in]      void
@@ -138,6 +143,7 @@ void Shoot::init()
     move_flag = 0;
     cover_move_flag = 0;
     key_time = 0;
+    reset_trigger_anti_jam();
 
     //未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
      shoot_mode = SHOOT_READY_FRIC;
@@ -264,15 +270,16 @@ void Shoot::set_control()
     fric_motor_right.speed_set =  -shoot_fric_speed;
     if (shoot_mode == SHOOT_STOP)
     {
+        reset_trigger_anti_jam();
         fric_motor_left.speed_set = 0;
-       
+        
         fric_motor_right.speed_set = 0;
-       
+        
         trigger_motor.speed_set = 0.0f;
     }
     else if (shoot_mode == SHOOT_READY)
     {
-       
+        reset_trigger_anti_jam();
         trigger_motor.speed_set = 0.0f;
 
  
@@ -281,6 +288,13 @@ void Shoot::set_control()
     {
         trigger_motor.speed_set = shoot_trigger_speed;
         cooling_ctrl();
+        trigger_forward_speed_set = trigger_motor.speed_set;
+        trigger_motor_turn_back();
+    }
+    else
+    {
+        reset_trigger_anti_jam();
+        trigger_motor.speed_set = 0.0f;
     }
 }
 
@@ -314,30 +328,23 @@ void Shoot::solve()
     {
         //shoot_laser_off();
         fric_status = FALSE;
-        fric_motor_left.speed_set = 0;
-        fric_motor_right.speed_set = 0;
-        trigger_motor.speed_set = 0;
-				trigger_motor.solve(SPEED);
+		//按理来说不需要在这里再设置一次速度了
      
     }
     else if (shoot_mode == SHOOT_READY)
     {
  
         //调拨弹轮，暂时关闭摩擦轮
-            // fric_motor_left.current_give=0;
-			// fric_motor_right.current_give=0;
+
     }
     else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {
-        trigger_motor.solve(SPEED);
+      
     }
 
-    
+    trigger_motor.solve(SPEED);
     fric_motor_left.solve(SPEED);
     fric_motor_right.solve(SPEED);
-    //fric_motor_left.current_give *= -1.0f;
-    //fric_motor_right. *= -1.0f;
-    //trigger_motor.solve(SPEED);
 
 }
 
@@ -377,6 +384,30 @@ float fabss(float x)
     return (x < 0) ? -x : x;
 }
 
+void Shoot::reset_trigger_anti_jam()
+{
+    block_time = 0;
+    reverse_time = 0;
+    recovery_time = 0;
+    startup_ignore_time = 0;
+    forward_time = 0;
+    jam_retry_count = 0;
+    trigger_anti_jam_state = TRIGGER_ANTI_JAM_IDLE;
+    trigger_forward_speed_set = 0.0f;
+    trigger_motor.speed_pid.Clear();
+}
+
+bool_t Shoot::trigger_motor_blocked()
+{
+    if (trigger_motor.motor_measure == NULL)
+    {
+        return false;
+    }
+
+    return (fabss(trigger_motor.speed) < TRIGGER_JAM_SPEED_THRESHOLD) &&
+           (abs_int16(trigger_motor.motor_measure->given_current) > TRIGGER_JAM_CURRENT_THRESHOLD);
+}
+
 // int16_t abs_int16(int16_t x)
 // {
 //     return (x < 0) ? -x : x;
@@ -413,30 +444,106 @@ float fabss(float x)
 // }
 
 //拨弹轮反转控制
+//当前用状态机控制防卡弹逻辑：
+//刚开始连发不判断卡弹--检测卡弹--无卡弹继续连发--有卡弹反转--反转一段时间后停止--停止一段时间后继续尝试连发--如果多次尝试仍然卡弹则锁死拨弹轮（即设置目标速度为0）
 void Shoot::trigger_motor_turn_back()
 {
-         if (block_time < BLOCK_TIME)
-     {
-         trigger_motor.speed_set = trigger_motor.speed_set;
-     }
-     else
-     {
-         trigger_motor.speed_set = -trigger_motor.speed_set;
-     }
+    if (fabss(trigger_forward_speed_set) < TRIGGER_JAM_CMD_MIN_SPEED)
+    {
+        reset_trigger_anti_jam();
+        trigger_motor.speed_set = 0.0f;
+        return;
+    }
 
-     if (fabss(trigger_motor.speed) < BLOCK_TRIGGER_SPEED && block_time < BLOCK_TIME)
-     {
-        block_time++;
-        reverse_time = 0;
-     }
-     else if (block_time == BLOCK_TIME && reverse_time < REVERSE_TIME)
-     {
-         reverse_time++;
-     }
-     else
-     {
-         block_time = 0;
-     }
+    switch (trigger_anti_jam_state)
+    {
+        case TRIGGER_ANTI_JAM_IDLE:
+            trigger_motor.speed_set = trigger_forward_speed_set;
 
+            if (startup_ignore_time < TRIGGER_JAM_STARTUP_IGNORE_TIME)
+            {
+                startup_ignore_time++;
+                block_time = 0;
+                return;
+            }
+
+            if (trigger_motor_blocked())
+            {
+                forward_time = 0;
+                if (block_time < TRIGGER_JAM_DETECT_TIME)
+                {
+                    block_time++;
+                }
+
+                if (block_time >= TRIGGER_JAM_DETECT_TIME)
+                {
+                    block_time = 0;
+                    reverse_time = 0;
+                    recovery_time = 0;
+                    startup_ignore_time = 0;
+                    trigger_motor.speed_pid.Clear();
+                    if (jam_retry_count < 255)
+                    {
+                        jam_retry_count++;
+                    }
+                    trigger_anti_jam_state = TRIGGER_ANTI_JAM_REVERSE;
+                }
+            }
+            else
+            {
+                block_time = 0;
+                if (forward_time < TRIGGER_JAM_RETRY_RESET_TIME)
+                {
+                    forward_time++;
+                }
+                if (forward_time >= TRIGGER_JAM_RETRY_RESET_TIME)
+                {
+                    jam_retry_count = 0;
+                }
+            }
+            break;
+
+        case TRIGGER_ANTI_JAM_REVERSE:
+            trigger_motor.speed_set = -TRIGGER_JAM_REVERSE_SPEED * SHOOT_TRIGGER_DIRECTION;
+            if (reverse_time < TRIGGER_JAM_REVERSE_TIME)
+            {
+                reverse_time++;
+            }
+            else
+            {
+                reverse_time = 0;
+                recovery_time = 0;
+                trigger_motor.speed_pid.Clear();
+                trigger_anti_jam_state = TRIGGER_ANTI_JAM_RECOVERY;
+            }
+            break;
+
+        case TRIGGER_ANTI_JAM_RECOVERY:
+            trigger_motor.speed_set = 0.0f;
+            if (recovery_time < TRIGGER_JAM_RECOVERY_TIME)
+            {
+                recovery_time++;
+            }
+            else if (jam_retry_count >= TRIGGER_JAM_RETRY_MAX)
+            {
+                trigger_motor.speed_pid.Clear();
+                trigger_anti_jam_state = TRIGGER_ANTI_JAM_LOCKED;
+            }
+            else
+            {
+                recovery_time = 0;
+                block_time = 0;
+                startup_ignore_time = 0;
+                forward_time = 0;
+                trigger_motor.speed_pid.Clear();
+                trigger_anti_jam_state = TRIGGER_ANTI_JAM_IDLE;
+            }
+            break;
+
+        case TRIGGER_ANTI_JAM_LOCKED:
+        default:
+            trigger_motor.speed_set = 0.0f;
+            break;
+    }
 }
 

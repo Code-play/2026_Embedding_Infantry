@@ -128,7 +128,7 @@ void Chassis::feedback_update()
 
 
     //底盘相对于云台的角度 编码器中的角度
-     chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-2.8968f;
+     chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-2.3569f;
 
     //串口绘图数据发送
      float* speed_set_ptr = &chassis_motive_motor[0].speed_set;

@@ -102,7 +102,7 @@
 
 //原地旋转小陀螺下Z轴转速
 // #define TOP_WZ_ANGLE_STAND 17.0f //原来的速度
-#define TOP_WZ_ANGLE_STAND 9.0f
+#define TOP_WZ_ANGLE_STAND 0.0f
 
 //移动状态下小陀螺转速
 #define TOP_WZ_ANGLE_MOVE 3.333333f

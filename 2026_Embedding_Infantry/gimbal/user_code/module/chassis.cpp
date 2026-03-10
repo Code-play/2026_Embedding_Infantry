@@ -316,7 +316,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //单击F开启和关闭小陀螺
     if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
     {
-        top_switch = 0;   //调试自瞄，暂时关小陀螺 
+        top_switch = 1;   //调试自瞄，暂时关小陀螺 
     }
     // else //关闭小陀螺
     // {
@@ -330,7 +330,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
             top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
         }
         else
-            top_angle = 9.0;
+            top_angle = 0.0;
     }
     else
     {

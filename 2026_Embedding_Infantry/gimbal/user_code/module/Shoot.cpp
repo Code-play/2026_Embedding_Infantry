@@ -3,7 +3,7 @@
 
 #include "main.h"
 
-//#include "bsp_fric.h"
+// #include "bsp_fric.h"
 #include "user_lib.h"
 
 // #ifdef __cplusplus //告诉编译器，这部分代码按C语言的格式进行编译，而不是C++的
@@ -13,8 +13,8 @@
 // }
 // #endif
 
-//#include "detect_task.h"
-//#include "bsp_buzzer.h"
+// #include "detect_task.h"
+// #include "bsp_buzzer.h"
 
 // #define shoot_fric1_on(pwm) fric1_on((pwm)) //摩擦轮1pwm宏定义
 // #define shoot_fric2_on(pwm) fric2_on((pwm)) //摩擦轮2pwm宏定义
@@ -22,16 +22,16 @@
 
 // #define shoot_laser_on() laser_on()   //激光开启宏定义
 // #define shoot_laser_off() laser_off() //激光关闭宏定义
-//微动开关IO
+// 微动开关IO
 #define BUTTEN_TRIG_PIN HAL_GPIO_ReadPin(BUTTON_TRIG_GPIO_Port, BUTTON_TRIG_Pin)
 
-#define POWER_LIMIT         80.0f
-#define WARNING_POWER       40.0f
-#define WARNING_POWER_BUFF  50.0f
+#define POWER_LIMIT 80.0f
+#define WARNING_POWER 40.0f
+#define WARNING_POWER_BUFF 50.0f
 
 #define NO_JUDGE_TOTAL_CURRENT_LIMIT 64000.0f // 16000 * 4,
-#define BUFFER_TOTAL_CURRENT_LIMIT   16000.0f
-#define POWER_TOTAL_CURRENT_LIMIT    20000.0f
+#define BUFFER_TOTAL_CURRENT_LIMIT 16000.0f
+#define POWER_TOTAL_CURRENT_LIMIT 20000.0f
 /*
 shoot射速上限 15 18 30 m/s
 shoot热量上限 50 100 150 280 400
@@ -44,20 +44,18 @@ shoot热量冷却 20 40 60 80 100 120
 一发shoot 100热量
 */
 
-//通过读取裁判数据,直接修改射速和射频等级
-//射速等级  摩擦电机
+// 通过读取裁判数据,直接修改射速和射频等级
+// 射速等级  摩擦电机
 fp32 shoot_fric_speed = 100.0;
 
-//射频等级 拨弹电机
+// 射频等级 拨弹电机
 fp32 shoot_trigger_speed = 60.0;
 
-
-
-int fricflag=1;
-int is_shoot=1;
-int press_l=0;
-bool shoot_unlocked = false; // 射击解锁标志
-bool stop_pressed = false;   // STOP键是否正在被按下
+int fricflag = 1;
+int is_shoot = 1;
+int press_l = 0;
+bool shoot_unlocked = false;  // 射击解锁标志
+bool stop_pressed = false;    // STOP键是否正在被按下
 uint16_t stop_press_time = 0; // STOP键按下计时
 Shoot shoot;
 
@@ -75,38 +73,38 @@ void Shoot::init()
 {
     shoot_rc = vt13.get_vt13_remote_control_point();
     last_shoot_rc = vt13.get_last_vt13_remote_control_point();
-    //设置初试模式
+    // 设置初试模式
     shoot_mode = SHOOT_STOP;
 
-    //摩擦轮电机
-        //获取电机数据
-        fric_motor_left=DJI_Motor(CAN_LEFT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(LEFT_FRIC),0,8191);
-        //初始化PID
-        fp32 fric_left_speed_pid_parm[6] = {FRIC_left_SPEED_PID_KP, FRIC_left_SPEED_PID_KI, FRIC_left_SPEED_PID_KD,FRIC_left_SPEED_PID_KF, FRIC_left_PID_MAX_IOUT, FRIC_left_PID_MAX_OUT};
-        fric_motor_left.speed_pid.init(PID_SPEED, fric_left_speed_pid_parm, &fric_motor_left.speed, &fric_motor_left.speed_set, NULL);
-        fric_motor_left.speed_pid.pid_clear();
+    // 摩擦轮电机
+    // 获取电机数据
+    fric_motor_left = DJI_Motor(CAN_LEFT_FRIC_MOTOR_ID, can_receive.get_dji_motor_measure_point(LEFT_FRIC), 0, 8191);
+    // 初始化PID
+    fp32 fric_left_speed_pid_parm[6] = {FRIC_left_SPEED_PID_KP, FRIC_left_SPEED_PID_KI, FRIC_left_SPEED_PID_KD, FRIC_left_SPEED_PID_KF, FRIC_left_PID_MAX_IOUT, FRIC_left_PID_MAX_OUT};
+    fric_motor_left.speed_pid.init(PID_SPEED, fric_left_speed_pid_parm, &fric_motor_left.speed, &fric_motor_left.speed_set, NULL);
+    fric_motor_left.speed_pid.pid_clear();
 
-        //设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
-        // fric_motor_left.max_speed = FRIC_MAX_SPEED;
-        // fric_motor_left.min_speed = -FRIC_MAX_SPEED;
-        // fric_motor_left.require_speed = -FRIC_MAX_REQUIRE_SPEED;
+    // 设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
+    //  fric_motor_left.max_speed = FRIC_MAX_SPEED;
+    //  fric_motor_left.min_speed = -FRIC_MAX_SPEED;
+    //  fric_motor_left.require_speed = -FRIC_MAX_REQUIRE_SPEED;
 
-        //获取电机数据
-        fric_motor_right=DJI_Motor(CAN_RIGHT_FRIC_MOTOR_ID,can_receive.get_dji_motor_measure_point(RIGHT_FRIC),0,8191);
-        //初始化PID
-        fp32 fric_right_speed_pid_parm[6] = {FRIC_right_SPEED_PID_KP, FRIC_right_SPEED_PID_KI, FRIC_right_SPEED_PID_KD,FRIC_right_SPEED_PID_KF, FRIC_right_PID_MAX_IOUT, FRIC_right_PID_MAX_OUT};
-        fric_motor_right.speed_pid.init(PID_SPEED, fric_right_speed_pid_parm, &fric_motor_right.speed, &fric_motor_right.speed_set, NULL);
-        fric_motor_right.speed_pid.pid_clear();
+    // 获取电机数据
+    fric_motor_right = DJI_Motor(CAN_RIGHT_FRIC_MOTOR_ID, can_receive.get_dji_motor_measure_point(RIGHT_FRIC), 0, 8191);
+    // 初始化PID
+    fp32 fric_right_speed_pid_parm[6] = {FRIC_right_SPEED_PID_KP, FRIC_right_SPEED_PID_KI, FRIC_right_SPEED_PID_KD, FRIC_right_SPEED_PID_KF, FRIC_right_PID_MAX_IOUT, FRIC_right_PID_MAX_OUT};
+    fric_motor_right.speed_pid.init(PID_SPEED, fric_right_speed_pid_parm, &fric_motor_right.speed, &fric_motor_right.speed_set, NULL);
+    fric_motor_right.speed_pid.pid_clear();
 
-        //设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
-        // fric_motor_right.max_speed = FRIC_MAX_SPEED;
-        // fric_motor_right.min_speed = -FRIC_MAX_SPEED;
-        // fric_motor_right.require_speed = -FRIC_MAX_REQUIRE_SPEED;
-    //拨弹电机
-        trigger_motor=DJI_Motor(CAN_TRIGGER_MOTOR_ID,can_receive.get_dji_motor_measure_point(TRIGGER),0,8191);
-        fp32 trigger_speed_pid_parm[6] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD,TRIGGER_ANGLE_PID_KF, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
-        trigger_motor.speed_pid.init(PID_SPEED, trigger_speed_pid_parm, &trigger_motor.speed, &trigger_motor.speed_set, NULL);
-        trigger_motor.speed_pid.pid_clear();                       
+    // 设置最大 最小值  左摩擦轮顺时针转 右摩擦轮逆时针转
+    //  fric_motor_right.max_speed = FRIC_MAX_SPEED;
+    //  fric_motor_right.min_speed = -FRIC_MAX_SPEED;
+    //  fric_motor_right.require_speed = -FRIC_MAX_REQUIRE_SPEED;
+    // 拨弹电机
+    trigger_motor = DJI_Motor(CAN_TRIGGER_MOTOR_ID, can_receive.get_dji_motor_measure_point(TRIGGER), 0, 8191);
+    fp32 trigger_speed_pid_parm[6] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD, TRIGGER_ANGLE_PID_KF, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
+    trigger_motor.speed_pid.init(PID_SPEED, trigger_speed_pid_parm, &trigger_motor.speed, &trigger_motor.speed_set, NULL);
+    trigger_motor.speed_pid.pid_clear();
     // trigger_motor.init(can_receive.get_shoot_motor_measure_point(TRIGGER));
     // //初始化PID
     // fp32 trigger_speed_pid_parm[5] = {TRIGGER_ANGLE_PID_KP, TRIGGER_ANGLE_PID_KI, TRIGGER_ANGLE_PID_KD, TRIGGER_READY_PID_MAX_IOUT, TRIGGER_READY_PID_MAX_OUT};
@@ -118,7 +116,7 @@ void Shoot::init()
     // trigger_motor.min_speed = -FRIC_MAX_SPEED_RMP;
     // trigger_motor.require_speed = -FRIC_REQUIRE_SPEED_RMP;
 
-    //摩擦轮 限位舵机状态
+    // 摩擦轮 限位舵机状态
     fric_status = FALSE;
     limit_switch_status = FALSE;
 
@@ -130,14 +128,13 @@ void Shoot::init()
     // trigger_motor.speed = 0.0f;
     // trigger_motor.speed_set = 0.0f;
 
-
     const static fp32 chassis_x_order_filter[1] = {SHOOT_ACCEL_FRIC_LEFT_NUM};
     const static fp32 chassis_y_order_filter[1] = {SHOOT_ACCEL_FRIC_RIGHT_NUM};
 
     shoot_cmd_slow_fric_left.init(SHOOT_CONTROL_TIME, chassis_x_order_filter);
     shoot_cmd_slow_fric_right.init(SHOOT_CONTROL_TIME, chassis_y_order_filter);
 
-    //更新数据
+    // 更新数据
     feedback_update();
 
     move_flag = 0;
@@ -145,11 +142,11 @@ void Shoot::init()
     key_time = 0;
     reset_trigger_anti_jam();
 
-    //未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
-     shoot_mode = SHOOT_READY_FRIC;
-     //buzzer_on(5, 10000);
-    //shoot_mode = SHOOT_READY_FRIC;
-    //buzzer_on(5, 10000);
+    // 未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
+    shoot_mode = SHOOT_READY_FRIC;
+    // buzzer_on(5, 10000);
+    // shoot_mode = SHOOT_READY_FRIC;
+    // buzzer_on(5, 10000);
 }
 
 /**
@@ -168,18 +165,25 @@ void Shoot::set_mode()
     }
     else if (switch_is_mid(shoot_rc->rc.mode_sw))
     {
-        if((shoot_unlocked && shoot_rc->rc.shutter) || IF_MOUSE_PRESSED_LEFT_VT13){
-            shoot_mode= SHOOT_CONTINUE_BULLET;
-        }else{
+        if ((shoot_unlocked && shoot_rc->rc.shutter) || IF_MOUSE_PRESSED_LEFT_VT13)
+        {
+            shoot_mode = SHOOT_CONTINUE_BULLET;
+        }
+        else
+        {
             shoot_mode = SHOOT_READY;
         }
-
     }
-    else if(switch_is_up(shoot_rc->rc.mode_sw) && ((vision.vision_recv_data.centre_lock) || IF_MOUSE_PRESSED_LEFT_VT13)){
-        shoot_mode = SHOOT_CONTINUE_BULLET;
+    else if(switch_is_up(shoot_rc->rc.mode_sw)) {
+        if ((vision.vision_recv_data.centre_lock) || IF_MOUSE_PRESSED_LEFT_VT13){
+            shoot_mode = SHOOT_CONTINUE_BULLET;
+        }
+        else
+        {
+            shoot_mode = SHOOT_READY;
+        }
     }
-}
-    
+}    
 
 
 /**
@@ -189,72 +193,69 @@ void Shoot::set_mode()
  */
 
  void Shoot::feedback_update()
- {  
+ {
+        shoot_last_key_v = shoot_rc->key.v;
 
-    shoot_last_key_v = shoot_rc->key.v;
+        // 更新摩擦轮电机速度
+        fric_motor_left.update();
+        fric_motor_right.update();
+        trigger_motor.update();
 
-    //更新摩擦轮电机速度
-    fric_motor_left.update();
-    fric_motor_right.update();
-    trigger_motor.update();
+        // 拨弹轮电机速度滤波一下
+        static fp32 trigger_speed_fliter_1 = 0.0f;
+        static fp32 trigger_speed_fliter_2 = 0.0f;
+        static fp32 trigger_speed_fliter_3 = 0.0f;
 
+        static const fp32 trigger_fliter_num[3] = {1.725709860247969f, -0.75594777109163436f, 0.030237910843665373f};
+        // 二阶低通滤波
+        trigger_speed_fliter_1 = trigger_speed_fliter_2;
+        trigger_speed_fliter_2 = trigger_speed_fliter_3;
+        trigger_speed_fliter_3 = trigger_speed_fliter_2 * trigger_fliter_num[0] + trigger_speed_fliter_1 * trigger_fliter_num[1] + (trigger_motor.motor_measure->speed_rpm * MOTOR_RPM_TO_SPEED) * trigger_fliter_num[2];
+        trigger_motor.speed = trigger_speed_fliter_3;
 
-    // 拨弹轮电机速度滤波一下
-    static fp32 trigger_speed_fliter_1 = 0.0f;
-    static fp32 trigger_speed_fliter_2 = 0.0f;
-    static fp32 trigger_speed_fliter_3 = 0.0f;
+        // 鼠标按键
+        last_press_l = press_l;
+        last_press_r = press_r;
+        press_l = shoot_rc->mouse.press_l;
+        press_r = shoot_rc->mouse.press_r;
 
-    static const fp32 trigger_fliter_num[3] = {1.725709860247969f, -0.75594777109163436f, 0.030237910843665373f};
-    //二阶低通滤波
-    trigger_speed_fliter_1 = trigger_speed_fliter_2;
-    trigger_speed_fliter_2 = trigger_speed_fliter_3;
-    trigger_speed_fliter_3 = trigger_speed_fliter_2 * trigger_fliter_num[0] + trigger_speed_fliter_1 * trigger_fliter_num[1] + (trigger_motor.motor_measure->speed_rpm * MOTOR_RPM_TO_SPEED) * trigger_fliter_num[2];
-    trigger_motor.speed = trigger_speed_fliter_3;
-
-
-    //鼠标按键
-    last_press_l = press_l;
-    last_press_r = press_r;
-    press_l = shoot_rc->mouse.press_l;
-    press_r = shoot_rc->mouse.press_r;
-
-     // STOP键事件检测
-     if (stop_on(shoot_rc->rc.stop))
-     {
-         if (!stop_pressed)
-         {
-             // 刚开始按下
-             stop_pressed = true;
-             stop_press_time = 0;
-         }
-         else
-         {
-             // 持续按下，计时
-             if (stop_press_time < RC_S_LONG_TIME)
-             {
-                stop_press_time++;
-             }
-         }
-     }
-     else
-     //stop键松开事件检测
-     {
-         if (stop_pressed)
-         {
-             // 刚松开
-             if (stop_press_time >= RC_S_LONG_TIME)
-             {
-                 // 长按：解锁
-                 shoot_unlocked = true;
-             }
-             else
-             {
-                 // 短按：上锁
-                 shoot_unlocked = false;
-             }
-             stop_pressed = false;
-         }
-     }
+        // STOP键事件检测
+        if (stop_on(shoot_rc->rc.stop))
+        {
+            if (!stop_pressed)
+            {
+                // 刚开始按下
+                stop_pressed = true;
+                stop_press_time = 0;
+            }
+            else
+            {
+                // 持续按下，计时
+                if (stop_press_time < RC_S_LONG_TIME)
+                {
+                    stop_press_time++;
+                }
+            }
+        }
+        else
+        // stop键松开事件检测
+        {
+            if (stop_pressed)
+            {
+                // 刚松开
+                if (stop_press_time >= RC_S_LONG_TIME)
+                {
+                    // 长按：解锁
+                    shoot_unlocked = true;
+                }
+                else
+                {
+                    // 短按：上锁
+                    shoot_unlocked = false;
+                }
+                stop_pressed = false;
+            }
+        }
  
  }
 
@@ -265,37 +266,35 @@ void Shoot::set_mode()
  */
 void Shoot::set_control()
 {
-    //对摩擦轮电机输入控制值
-    fric_motor_left.speed_set = shoot_fric_speed;
-    fric_motor_right.speed_set =  -shoot_fric_speed;
-    if (shoot_mode == SHOOT_STOP)
-    {
-        reset_trigger_anti_jam();
-        fric_motor_left.speed_set = 0;
-        
-        fric_motor_right.speed_set = 0;
-        
-        trigger_motor.speed_set = 0.0f;
-    }
-    else if (shoot_mode == SHOOT_READY)
-    {
-        reset_trigger_anti_jam();
-        trigger_motor.speed_set = 0.0f;
+        // 对摩擦轮电机输入控制值
+        fric_motor_left.speed_set = shoot_fric_speed;
+        fric_motor_right.speed_set = -shoot_fric_speed;
+        if (shoot_mode == SHOOT_STOP)
+        {
+            reset_trigger_anti_jam();
+            fric_motor_left.speed_set = 0;
 
- 
-    }
-    else if (shoot_mode == SHOOT_CONTINUE_BULLET)
-    {
-        trigger_motor.speed_set = shoot_trigger_speed;
-        cooling_ctrl();
-        trigger_forward_speed_set = trigger_motor.speed_set;
-        trigger_motor_turn_back();
-    }
-    else
-    {
-        reset_trigger_anti_jam();
-        trigger_motor.speed_set = 0.0f;
-    }
+            fric_motor_right.speed_set = 0;
+
+            trigger_motor.speed_set = 0.0f;
+        }
+        else if (shoot_mode == SHOOT_READY)
+        {
+            reset_trigger_anti_jam();
+            trigger_motor.speed_set = 0.0f;
+        }
+        else if (shoot_mode == SHOOT_CONTINUE_BULLET)
+        {
+            trigger_motor.speed_set = shoot_trigger_speed;
+            cooling_ctrl();
+            trigger_forward_speed_set = trigger_motor.speed_set;
+            trigger_motor_turn_back();
+        }
+        else
+        {
+            reset_trigger_anti_jam();
+            trigger_motor.speed_set = 0.0f;
+        }
 }
 
 /**
@@ -305,16 +304,16 @@ void Shoot::set_control()
  */
 void Shoot::cooling_ctrl()
 {
-    // shoot枪口热量上限, shoot枪口实时热量
-    uint16_t shoot_cooling_limit;
-    uint16_t shoot_cooling_heat;
-    // 使用通过 CAN 收到的自定义裁判系统数据
-    shoot_cooling_limit = 200; // 根据比赛规则固定或获取，此处先假设为200
-    shoot_cooling_heat = referee.shooter_17mm_heat;
-    if(shoot_cooling_limit - shoot_cooling_heat <= 30)
-    {
-        trigger_motor.speed_set = 0;
-    }
+        // shoot枪口热量上限, shoot枪口实时热量
+        uint16_t shoot_cooling_limit;
+        uint16_t shoot_cooling_heat;
+        // 使用通过 CAN 收到的自定义裁判系统数据
+        shoot_cooling_limit = 200; // 根据比赛规则固定或获取，此处先假设为200
+        shoot_cooling_heat = referee.shooter_17mm_heat;
+        if (shoot_cooling_limit - shoot_cooling_heat <= 30)
+        {
+            trigger_motor.speed_set = 0;
+        }
 }
 
 /**
@@ -324,37 +323,32 @@ void Shoot::cooling_ctrl()
  */
 void Shoot::solve()
 {
-    if (shoot_mode == SHOOT_STOP)
-    {
-        //shoot_laser_off();
-        fric_status = FALSE;
-		//按理来说不需要在这里再设置一次速度了
-     
-    }
-    else if (shoot_mode == SHOOT_READY)
-    {
- 
-        //调拨弹轮，暂时关闭摩擦轮
+        if (shoot_mode == SHOOT_STOP)
+        {
+            // shoot_laser_off();
+            fric_status = FALSE;
+            // 按理来说不需要在这里再设置一次速度了
+        }
+        else if (shoot_mode == SHOOT_READY)
+        {
 
-    }
-    else if(shoot_mode == SHOOT_CONTINUE_BULLET)
-    {
-      
-    }
+            // 调拨弹轮，暂时关闭摩擦轮
+        }
+        else if (shoot_mode == SHOOT_CONTINUE_BULLET)
+        {
+        }
 
-    trigger_motor.solve(SPEED);
-    fric_motor_left.solve(SPEED);
-    fric_motor_right.solve(SPEED);
+        trigger_motor.solve(SPEED);
+        fric_motor_left.solve(SPEED);
+        fric_motor_right.solve(SPEED);
 
 }
 
 void Shoot::output()
 {
-    
-
-    //发送电流
-    can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
-    //can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
+        // 发送电流
+        can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+        // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }
 
@@ -369,43 +363,43 @@ void Shoot::output()
  */
 bool_t shoot_open_fric_cmd_to_gimbal_up()
 {
-    if (shoot.shoot_mode > SHOOT_READY_FRIC)
-    {
-        return 1;
-    }
-    else
-    {
-        return 1;
-    }
+        if (shoot.shoot_mode > SHOOT_READY_FRIC)
+        {
+            return 1;
+        }
+        else
+        {
+            return 1;
+        }
 }
 
 float fabss(float x)
 {
-    return (x < 0) ? -x : x;
+        return (x < 0) ? -x : x;
 }
 
 void Shoot::reset_trigger_anti_jam()
 {
-    block_time = 0;
-    reverse_time = 0;
-    recovery_time = 0;
-    startup_ignore_time = 0;
-    forward_time = 0;
-    jam_retry_count = 0;
-    trigger_anti_jam_state = TRIGGER_ANTI_JAM_IDLE;
-    trigger_forward_speed_set = 0.0f;
-    trigger_motor.speed_pid.Clear();
+        block_time = 0;
+        reverse_time = 0;
+        recovery_time = 0;
+        startup_ignore_time = 0;
+        forward_time = 0;
+        jam_retry_count = 0;
+        trigger_anti_jam_state = TRIGGER_ANTI_JAM_IDLE;
+        trigger_forward_speed_set = 0.0f;
+        trigger_motor.speed_pid.Clear();
 }
 
 bool_t Shoot::trigger_motor_blocked()
 {
-    if (trigger_motor.motor_measure == NULL)
-    {
-        return false;
-    }
+        if (trigger_motor.motor_measure == NULL)
+        {
+            return false;
+        }
 
-    return (fabss(trigger_motor.speed) < TRIGGER_JAM_SPEED_THRESHOLD) &&
-           (abs_int16(trigger_motor.motor_measure->given_current) > TRIGGER_JAM_CURRENT_THRESHOLD);
+        return (fabss(trigger_motor.speed) < TRIGGER_JAM_SPEED_THRESHOLD) &&
+               (abs_int16(trigger_motor.motor_measure->given_current) > TRIGGER_JAM_CURRENT_THRESHOLD);
 }
 
 // int16_t abs_int16(int16_t x)
@@ -448,15 +442,15 @@ bool_t Shoot::trigger_motor_blocked()
 //刚开始连发不判断卡弹--检测卡弹--无卡弹继续连发--有卡弹反转--反转一段时间后停止--停止一段时间后继续尝试连发--如果多次尝试仍然卡弹则锁死拨弹轮（即设置目标速度为0）
 void Shoot::trigger_motor_turn_back()
 {
-    if (fabss(trigger_forward_speed_set) < TRIGGER_JAM_CMD_MIN_SPEED)
-    {
-        reset_trigger_anti_jam();
-        trigger_motor.speed_set = 0.0f;
-        return;
-    }
+        if (fabss(trigger_forward_speed_set) < TRIGGER_JAM_CMD_MIN_SPEED)
+        {
+            reset_trigger_anti_jam();
+            trigger_motor.speed_set = 0.0f;
+            return;
+        }
 
-    switch (trigger_anti_jam_state)
-    {
+        switch (trigger_anti_jam_state)
+        {
         case TRIGGER_ANTI_JAM_IDLE:
             trigger_motor.speed_set = trigger_forward_speed_set;
 
@@ -544,6 +538,5 @@ void Shoot::trigger_motor_turn_back()
         default:
             trigger_motor.speed_set = 0.0f;
             break;
-    }
+        }
 }
-

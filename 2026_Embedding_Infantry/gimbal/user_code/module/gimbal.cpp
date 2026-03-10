@@ -2,6 +2,7 @@
 
 //调试参数
 uint16_t aa=0 ;
+//重力补偿参数
 double test_tor=-1.05;
 double initial_angle=-0.266;
 double deviation_angle=0;
@@ -246,7 +247,7 @@ void Gimbal::set_control()
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
 
-    if (auto_switch = false && gimbal_mode == GIMBAL_TOP)
+    if (gimbal_mode == GIMBAL_TOP)
     {
         auto_switch=true;//开启自瞄
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
@@ -281,7 +282,7 @@ void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_rc_to_control_angle(yaw, pitch);
      
-    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set + *pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
+    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
     
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set+*yaw) , GYRO_ANGLE);
  

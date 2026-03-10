@@ -142,6 +142,8 @@ void Shoot::init()
     //未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
      shoot_mode = SHOOT_READY_FRIC;
      //buzzer_on(5, 10000);
+    //shoot_mode = SHOOT_READY_FRIC;
+    //buzzer_on(5, 10000);
 }
 
 /**
@@ -270,7 +272,7 @@ void Shoot::set_control()
     }
     else if (shoot_mode == SHOOT_READY)
     {
- 
+       
         trigger_motor.speed_set = 0.0f;
 
  
@@ -322,8 +324,8 @@ void Shoot::solve()
     {
  
         //调拨弹轮，暂时关闭摩擦轮
-     // fric_motor_left.current_give=0;
-			//fric_motor_right.current_give=0;
+            // fric_motor_left.current_give=0;
+			// fric_motor_right.current_give=0;
     }
     else if(shoot_mode == SHOOT_CONTINUE_BULLET)
     {

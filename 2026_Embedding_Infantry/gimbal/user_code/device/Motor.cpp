@@ -81,6 +81,7 @@ void DM_Motor::dm_mit_init()
     tmp.pmax = 3.1415926;    //位置范围
     tmp.vmax = 45.0f;   //速度范围
     tmp.tmax = 20.0f;   //力矩范围
+    //这里的参数不准 dm上位机查看
     //控制参数初始化
     ctrl.mode = MIT_MODE;
 }

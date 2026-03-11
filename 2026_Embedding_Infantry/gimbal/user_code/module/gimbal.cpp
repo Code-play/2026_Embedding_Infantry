@@ -3,6 +3,8 @@
 //调试参数
 uint16_t aa=0 ;
 //重力补偿参数
+
+
 double test_tor=-1.05;
 double initial_angle=-0.266;
 double deviation_angle=0;
@@ -16,16 +18,23 @@ bool_t auto_switch = false; //自瞄开关
 Gimbal gimbal;
 
 // Yaw0 Pitch1
-//       p     i     D     F     IOUT     OUT
-float Gimbal_SPEED_PID[2][6] = {{1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+//弧度制需要控制精度在0.01rad以内，角度制需要控制精度在0.5度以内
+//因为编码器控制和陀螺仪控制的时候反馈对象不一样，一个是电机内部的编码器，
+//一个是带载的云台角度，所以二者在调整pid的时候，陀螺仪模式受到的由于摩擦力、负载受到的扰动更大
+//所以在两种模式下都请保证编码器角度的误差在0.01rad以内（即目标值和当前值在上位机上的偏差），
+//陀螺仪角度的误差在0.5度以内，这样才能保证接入自瞄模块后能够较好地进行自瞄控制
+
+float Gimbal_SPEED_PID[2][6] = {{1350.0f,0.0f,110.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
 float Gimbal_ENCODE_PID[2][6] = {{10.0f,0.0f,25.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float Gimbal_GYRO_PID[6] ={6.0f,0.0f,15.0f,0.0f,1.0f,50.0f};
+float Gimbal_GYRO_PID[6] ={0.5f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
-//原有{1000.0f,0.0f,40.0f,0.0f,1.0f,2000.0f} {8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}
+//原有speed PID参数 {1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f}
+//原有encode PID参数 {10.0f,0.0f,25.0f,0.0f,1.0f,50.0f}
+//原有gyro PID参数 {6.0f,0.0f,15.0f,0.0f,1.0f,50.0f}
+//   分别是          P I D F IOUT MAX_IOUT MAX_OUT
 
-//SPEED P 1100 I 10 D 70 IOUT 2500 MAXOUT 3500
 
 //ENCODE P 8 I 0 D 15 IOUT 0 MAXOUT 16
 /**
@@ -100,6 +109,7 @@ void Gimbal::mode_change_save()
     }
 
 }
+
 /**
  * @brief          云台数据计算更新
  * @Author         WSJ
@@ -279,12 +289,13 @@ void Gimbal::set_control()
 
 void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 {
-
     gimbal_rc_to_control_angle(yaw, pitch);
-     
+
+    gimbal_yaw_motor.gyro_angle_set = rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw);
+
     gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
     
-    gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set+*yaw) , GYRO_ANGLE);
+    gimbal_yaw_motor.set(gimbal_yaw_motor.gyro_angle_set , GYRO_ANGLE);
  
 }
 
@@ -327,13 +338,37 @@ void Gimbal::solve()
 	
     if (gimbal_mode == GIMBAL_TOP)
     {
-        gimbal_yaw_motor.solve(GYRO_ANGLE);
-        // gimbal_pitch_motor.solve(ENCODE_ANGLE);
+        // 核心改动：双环位置直接映射（彻底消除积分拖沓）
+        // 算出目标绝对角与当前绝对角的真实偏差（包含 360 度防卷绕）
+        fp32 gyro_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
+        
+        // 将误差 1:1 折算为“需要编码器额外跑的距离”
+        // encode_angle_set = 当前实时编码器位置 + 刚刚算出的绝对偏差 + PID微调量
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle + gyro_error + gimbal_yaw_motor.gyro_angle_pid.pid_calc();
+        
+        // 将新的编码器目标交给极刚硬的编码器 PID，算出速度
+        gimbal_yaw_motor.speed_set = gimbal_yaw_motor.encode_angle_pid.pid_calc();
+        gimbal_yaw_motor.speed_set = fp32_constrain(gimbal_yaw_motor.speed_set, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax);
+        
+        //最后交给速度环算出最终力矩
+        gimbal_yaw_motor.current_give = gimbal_yaw_motor.speed_pid.pid_calc();
+
+        // Yaw轴库仑摩擦力补偿
+        // fp32 yaw_friction_comp = 0.0f;
+        // if (gimbal_yaw_motor.speed_set > YAW_FRICTION_SPEED_DEADBAND) {
+        //     yaw_friction_comp = YAW_FRICTION_COMP_MAX;
+        // } else if (gimbal_yaw_motor.speed_set < -YAW_FRICTION_SPEED_DEADBAND) {
+        //     yaw_friction_comp = -YAW_FRICTION_COMP_MAX;
+        // }
+        // gimbal_yaw_motor.current_give += yaw_friction_comp;
+         gimbal_pitch_motor.solve(ENCODE_ANGLE);
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
          gimbal_yaw_motor.solve(ENCODE_ANGLE);
-        //gimbal_pitch_motor.solve(ENCODE_ANGLE);
+
+
+        gimbal_pitch_motor.solve(ENCODE_ANGLE);
     }
 
 }
@@ -343,8 +378,9 @@ void Gimbal::output()
 {   
     deviation_angle=abs(initial_angle-gimbal.gimbal_pitch_motor.encode_angle)*180/PI;
     final_tor=test_tor*sin(deviation_angle);
-    gimbal_yaw_motor.current_give = 0.001f*gimbal_yaw_motor.current_give;
-	
+    gimbal_yaw_motor.current_give = 0.00095f*gimbal_yaw_motor.current_give;
+	//这里×0.001是进行单位转化，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
+    //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
     if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         gimbal_yaw_motor.current_give = 0;
@@ -365,7 +401,7 @@ void Gimbal::output()
     //mit格式:pos,kp,kd,vel,tor
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,0,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,32,1.2,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);

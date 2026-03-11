@@ -36,13 +36,6 @@
 // #define YAW_GYRO_PID_MAX_IOUT 0.2f
 // #define YAW_GYRO_PID_MAX_OUT 120.0f
 
-// //pitch轴陀螺仪PID 由陀螺仪角度控制
-// #define PITCH_GYRO_PID_KP 30.0f
-// #define PITCH_GYRO_PID_KI 0.01f
-// #define PITCH_GYRO_PID_KD 12.0f
-// #define PITCH_GYRO_PID_KF 0.0f
-// #define PITCH_GYRO_PID_MAX_IOUT 1.0f
-// #define PITCH_GYRO_PID_MAX_OUT 100.0f
 
 
 // /*------------------------------编码器PID------------------------*/
@@ -54,13 +47,6 @@
 #define YAW_ENCODE_PID_MAX_IOUT 0.0f
 #define YAW_ENCODE_PID_MAX_OUT 16.0f
 
-// // pitch轴编码器PID 由编码器角度控制
-// #define PITCH_ENCODE_PID_KP 30.0f
-// #define PITCH_ENCODE_PID_KI 0.01f
-// #define PITCH_ENCODE_PID_KD 3.0f
-// #define PITCH_ENCODE_PID_KF 0.0f
-// #define PITCH_ENCODE_PID_MAX_IOUT 1.0f
-// #define PITCH_ENCODE_PID_MAX_OUT 100.0f
 
 
 #define PITCH_MAX_ANGLE -0.245f
@@ -68,8 +54,11 @@
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
 #define GIMBAL_ACCEL_PITCH_NUM 0.3333333333f
-
-#define GIMBAL_CONTROL_TIME 0.001f
+//云台控制周期
+#define GIMBAL_CONTROL_TIME ((fp32)GIMBAL_CONTROL_TIME_MS * 0.001f)
+//云台摩擦力补偿参数 (单位与电流/扭矩环输出一致)
+#define YAW_FRICTION_COMP_MAX 0.3f // 初始给0，由用户逐步增加测试 (例如 200, 500)
+#define YAW_FRICTION_SPEED_DEADBAND 0.1f // 速度死区，防止静止时高频抖动
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0
@@ -150,7 +139,7 @@ public:
     void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //编码器模式
     fp32 gimbal_free_angle_limit(fp32 angle); //自由模式下的角度限幅
     void gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch); //遥控器控制云台角度增量
-    //change
+    //常用函数
     int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
     fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
     fp32 angle_to_rad(fp32 angle);

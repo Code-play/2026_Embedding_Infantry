@@ -330,7 +330,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
             top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
         }
         else
-            top_angle = 0.0;
+            top_angle = 9.0;
     }
     else
     {

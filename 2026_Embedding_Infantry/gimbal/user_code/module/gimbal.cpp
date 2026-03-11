@@ -339,10 +339,9 @@ void Gimbal::solve()
     if (gimbal_mode == GIMBAL_TOP)
     {
         // 核心改动：双环位置直接映射（彻底消除积分拖沓）
-        // 算出目标绝对角与当前绝对角的真实偏差（包含 360 度防卷绕）
+        // 算出目标绝对角与当前绝对角的真实偏差
         fp32 gyro_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
         
-        // 将误差 1:1 折算为“需要编码器额外跑的距离”
         // encode_angle_set = 当前实时编码器位置 + 刚刚算出的绝对偏差 + PID微调量
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle + gyro_error + gimbal_yaw_motor.gyro_angle_pid.pid_calc();
         

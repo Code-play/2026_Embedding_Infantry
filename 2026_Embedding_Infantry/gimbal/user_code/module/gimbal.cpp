@@ -5,9 +5,9 @@ uint16_t aa=0 ;
 //重力补偿参数
 
 
-double test_tor=-1.05;
+double test_tor=-1.55;
 double initial_angle=-0.266;
-double deviation_angle=0;
+double deviation_angle=0; 
 double final_tor=0;
 
 
@@ -375,8 +375,8 @@ void Gimbal::solve()
 
 void Gimbal::output()
 {   
-    deviation_angle=abs(initial_angle-gimbal.gimbal_pitch_motor.encode_angle)*180/PI;
-    final_tor=test_tor*sin(deviation_angle);
+    deviation_angle = gimbal.gimbal_pitch_motor.encode_angle_set - initial_angle;
+    final_tor = test_tor * cos(deviation_angle);
     gimbal_yaw_motor.current_give = 0.00095f*gimbal_yaw_motor.current_give;
 	//这里×0.001是进行单位转化，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
@@ -400,7 +400,7 @@ void Gimbal::output()
     //mit格式:pos,kp,kd,vel,tor
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,0,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,32,1.2,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);

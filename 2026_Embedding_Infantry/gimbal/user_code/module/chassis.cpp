@@ -21,7 +21,7 @@ bool_t super_cap_switch = 1; //超级电容使能开关
 
 
 //底盘电机速度环PID       p     i    D    f    IOUT     OUT
-float Chassis_SPEED_PID[6] = {800.0f,0.0f,2.0f,0.0f,2000.0f,6000.0f};
+float Chassis_SPEED_PID[6] = {800.0f,2.0f,15.0f,0.0f,2000.0f,6000.0f};
 
 float Chassis_ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 

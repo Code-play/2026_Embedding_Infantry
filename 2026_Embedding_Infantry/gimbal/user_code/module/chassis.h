@@ -94,9 +94,9 @@
 //单个底盘电机最大速度
 #define MAX_WHEEL_SPEED 15.0f //4
 //底盘运动过程最大前进速度
-#define NORMAL_MAX_CHASSIS_SPEED_X 2.0
+#define NORMAL_MAX_CHASSIS_SPEED_X 1.0
 //底盘运动过程最大平移速度
-#define NORMAL_MAX_CHASSIS_SPEED_Y 1.5
+#define NORMAL_MAX_CHASSIS_SPEED_Y 0.75
 //底盘运动过程最大旋转速度
 #define NORMAL_MAX_CHASSIS_SPEED_Z 14.0f
 

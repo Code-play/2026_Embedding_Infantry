@@ -268,8 +268,8 @@ void Shoot::set_mode()
 void Shoot::set_control()
 {
         // 对摩擦轮电机输入控制值
-        fric_motor_left.speed_set = shoot_fric_speed;
-        fric_motor_right.speed_set = -shoot_fric_speed;
+        fric_motor_left.speed_set = shoot_fric_speed*FRIC_STD_SPEED_RATIO;
+        fric_motor_right.speed_set = -shoot_fric_speed*FRIC_STD_SPEED_RATIO;
         if (shoot_mode == SHOOT_STOP)
         {
             reset_trigger_anti_jam();
@@ -348,7 +348,7 @@ void Shoot::solve()
 void Shoot::output()
 {
         // 发送电流  yyh暂停摩擦轮太耗电
-        // can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+         can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
         // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }

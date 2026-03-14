@@ -25,14 +25,15 @@ typedef enum
    CAN_CHASSIS_MOTIVE_ALL_ID = 0x200,
 
   //云台发射机构电机接收ID fdcan1
-    CAN_LEFT_FRIC_MOTOR_ID = 0x205, //左摩擦轮
-    CAN_RIGHT_FRIC_MOTOR_ID = 0x206,//右摩擦轮
+    CAN_LEFT_FRIC_MOTOR_ID = 0x205, //
+    CAN_RIGHT_FRIC_MOTOR_ID = 0x206,//
     CAN_TRIGGER_MOTOR_ID = 0x207,   //拨弹轮
     CAN_SHOOT_ALL_ID = 0x1FF,     
 
   //裁判系统数据接收ID fdcan1
     CAN_REFEREE_DATA_ID = 0x103,
-
+  //超级电容数据接收ID fdcan1
+    CAN_SUPER_CAP_ID = 0x051,
   //云台控制机构电机接收ID fdcan2
     CAN_YAW_MOTOR_ID = 0x01, //yaw轴控制id
     MASTER_YAW_MOTOR_ID = 0x011, //yaw轴反馈id

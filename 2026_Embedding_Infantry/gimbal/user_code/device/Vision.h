@@ -5,6 +5,7 @@
 #include "bsp_uart.h"
 #include "ws2812.h"
 #include "imu.h"
+#include "Referee.h"
 //#include "gimbal.h"
 
 #define UART_VISION USART1
@@ -80,6 +81,6 @@ public:
 
 };
 
-
+extern Referee referee;
 
 #endif

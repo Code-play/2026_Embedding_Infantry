@@ -110,6 +110,10 @@ void fdcan1_rx_callback(void)
 	case CAN_REFEREE_DATA_ID:
 		referee.unpack_from_can(rx_data1);
 		break;
+
+	//case CAN_SUPER_CAP_ID:
+		
+		//break;
 	default:
 		break;
 	}

@@ -65,6 +65,7 @@
 
 //摩擦轮电机rmp 变化成 旋转速度的比例
 #define FRIC_RPM_TO_SPEED 0.000415809748903494517209f
+#define FRIC_STD_SPEED_RATIO 0.43f //摩擦轮规范速度倍率
 
 #define FRIC_REQUIRE_SPEED_RMP 500.0f
 #define FRIC_MAX_SPEED_RMP 4000.0f
@@ -126,25 +127,15 @@
 #define TRIGGER_READY_PID_MAX_OUT 4000.0f
 
 
-#define SHOOT_HEAT_REMAIN_VALUE 80
-//拨盘格数
-#define TRIGGER_GRID_NUM 8
-#define TRIGGER_ONCE 2 * PI / TRIGGER_GRID_NUM
-
-#define COVER_OPEN_ANGLE 0.2 * PI
-#define COVER_MOTOR_SPEED 1.0f
-
 //一阶低通滤波参数
 #define SHOOT_ACCEL_FRIC_LEFT_NUM 0.2666666667f
 #define SHOOT_ACCEL_FRIC_RIGHT_NUM 0.2666666667f
-
 
 
 //电机序号
 #define LEFT_FRIC 0
 #define RIGHT_FRIC 1
 #define TRIGGER 2
-
 
 typedef enum
 {

@@ -20,7 +20,7 @@ void Vision::send()
     this->vision_send_data.BEGIN = VISION_BEGIN;
   
     this->vision_send_data.CmdID = 0x01; //颜色
-    this->vision_send_data.speed = 0;
+    this->vision_send_data.speed = referee.initial_speed;  
     this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
     this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
     this->vision_send_data.END = 0xFF;

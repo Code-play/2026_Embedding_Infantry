@@ -9,6 +9,7 @@
 #include "cmsis_os.h"
 #include "Can_receive.h"
 #include "bsp_buzzer.h"
+#include "Referee.h"
 
 
 //extern uint32_t  bus_off_recovery_count = 0;
@@ -29,6 +30,7 @@ extern VT13 vt13;
 extern Vision vision;
 extern Communicate communicate;
 extern Can_receive can_receive;
+extern Referee referee;
 extern Serialplot serialplot;
 
 #endif

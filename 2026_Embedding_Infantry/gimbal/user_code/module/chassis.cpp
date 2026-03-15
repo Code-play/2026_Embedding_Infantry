@@ -21,7 +21,7 @@ bool_t super_cap_switch = 1; //超级电容使能开关
 
 
 //底盘电机速度环PID       p     i    D    f    IOUT     OUT
-float Chassis_SPEED_PID[6] = {800.0f,2.0f,15.0f,0.0f,2000.0f,6000.0f};
+float Chassis_SPEED_PID[6] = {800.0f,2.0f,15.0f,0.0f,2000.0f,8000.0f};
 
 float Chassis_ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
@@ -136,7 +136,7 @@ void Chassis::feedback_update()
      serialplot.send(speed_set_ptr, speed_ptr);
 
      //底盘功率控制
-     can_receive.can_cmd_super_cap(super_cap_switch,0,50,100,0x061);
+     can_receive.can_cmd_super_cap(super_cap_switch,0,referee.chassis_power_limit,referee.chassis_power_buffer,0x061);
 
 }
 
@@ -316,7 +316,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //单击F开启和关闭小陀螺
     if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
     {
-        top_switch = 0;   //调试自瞄，暂时关小陀螺 
+        top_switch = 1;   //调试自瞄，暂时关小陀螺 
     }
     // else //关闭小陀螺
     // {

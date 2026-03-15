@@ -4,9 +4,39 @@
 
 //底盘模块 对象
 Chassis chassis;
+volatile top_tune_debug_t top_tune_debug = {0};
 
 
 uint8_t key_pressed_num_ctrl = 0;
+
+static const fp32 top_relative_ff_delay = 0.020f;
+static const fp32 top_relative_ff_max_delta_angle = 0.35f;
+static const fp32 top_relative_ff_sign = 1.0f;
+static const fp32 top_tune_min_ref_speed = 0.15f;
+static const fp32 top_tune_min_relative_omega = 0.5f;
+static const fp32 rad_to_deg = 57.295779513f;
+
+static void clear_top_tune_debug()
+{
+    top_tune_debug.ref_vx = 0.0f;
+    top_tune_debug.ref_vy = 0.0f;
+    top_tune_debug.ref_speed_norm = 0.0f;
+    top_tune_debug.meas_vx_ref = 0.0f;
+    top_tune_debug.meas_vy_ref = 0.0f;
+    top_tune_debug.meas_speed_norm = 0.0f;
+    top_tune_debug.direction_error_rad = 0.0f;
+    top_tune_debug.direction_error_deg = 0.0f;
+    top_tune_debug.lateral_speed = 0.0f;
+    top_tune_debug.lateral_ratio = 0.0f;
+    top_tune_debug.relative_omega = 0.0f;
+    top_tune_debug.equivalent_delay_s = 0.0f;
+    top_tune_debug.equivalent_delay_ms = 0.0f;
+    top_tune_debug.feedforward_delta_angle_rad = 0.0f;
+    top_tune_debug.feedforward_delta_angle_deg = 0.0f;
+    top_tune_debug.active = 0;
+    top_tune_debug.valid_direction = 0;
+    top_tune_debug.valid_delay = 0;
+}
 
 //小陀螺控制数据
 fp32 top_angle = 0.0f;
@@ -43,6 +73,8 @@ void Chassis::init()
     //设置初试状态机
     chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     last_chassis_behaviour_mode = chassis_behaviour_mode;
+    chassis_relative_angle = 0.0f;
+    last_chassis_relative_angle = 0.0f;
 
     for(int i=0;i<4;i++)
     {
@@ -72,6 +104,7 @@ void Chassis::init()
 
     //更新一下数据
     feedback_update();
+    last_chassis_relative_angle = chassis_relative_angle;
 }
 
 /**
@@ -128,6 +161,7 @@ void Chassis::feedback_update()
 
 
     //底盘相对于云台的角度 编码器中的角度
+     last_chassis_relative_angle = chassis_relative_angle;
      chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-2.3569f;
 
     //串口绘图数据发送
@@ -154,13 +188,26 @@ void Chassis::set_contorl()
     //获取三个控制设置值
     chassis_behaviour_control_set(&vx_set, &vy_set, &angle_set);
 
-
+    //小陀螺模式下由于电控和机械延时 增加解算前馈
     if (chassis_behaviour_mode == CHASSIS_TOP)
     {
         fp32 sin_yaw = 0.0f, cos_yaw = 0.0f;
+        fp32 rotate_relative_angle = chassis_relative_angle;
+        fp32 feedforward_delta_angle = 0.0f;
+
+        if (top_switch == TRUE)
+        {
+            fp32 relative_delta_angle = rad_format(chassis_relative_angle - last_chassis_relative_angle);
+            fp32 relative_omega = relative_delta_angle / CHASSIS_CONTROL_TIME;
+            feedforward_delta_angle = relative_omega * top_relative_ff_delay;
+
+            feedforward_delta_angle = fp32_constrain(feedforward_delta_angle, -top_relative_ff_max_delta_angle,top_relative_ff_max_delta_angle);
+            rotate_relative_angle = rad_format(chassis_relative_angle + top_relative_ff_sign * feedforward_delta_angle);
+        }
+
         //旋转控制底盘速度方向，保证前进方向是云台方向，有利于运动平稳
-        sin_yaw = sin(chassis_relative_angle);
-        cos_yaw = cos(chassis_relative_angle);
+        sin_yaw = sin(rotate_relative_angle);
+        cos_yaw = cos(rotate_relative_angle);
 
         x.speed_set = cos_yaw * vx_set + sin_yaw * vy_set;
         y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
@@ -187,7 +234,71 @@ void Chassis::set_contorl()
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
-        
+
+        if (top_switch == TRUE)
+        {
+            fp32 measured_sin_yaw = sin(chassis_relative_angle);
+            fp32 measured_cos_yaw = cos(chassis_relative_angle);
+            fp32 ref_speed_norm = sqrt(vx_set * vx_set + vy_set * vy_set);
+            fp32 meas_vx_ref = measured_cos_yaw * x.speed + measured_sin_yaw * y.speed;
+            fp32 meas_vy_ref = measured_sin_yaw * x.speed - measured_cos_yaw * y.speed;
+            fp32 meas_speed_norm = sqrt(meas_vx_ref * meas_vx_ref + meas_vy_ref * meas_vy_ref);
+            fp32 relative_delta_angle = rad_format(chassis_relative_angle - last_chassis_relative_angle);
+            fp32 relative_omega = relative_delta_angle / CHASSIS_CONTROL_TIME;
+
+            top_tune_debug.ref_vx = vx_set;
+            top_tune_debug.ref_vy = vy_set;
+            top_tune_debug.ref_speed_norm = ref_speed_norm;
+            top_tune_debug.meas_vx_ref = meas_vx_ref;
+            top_tune_debug.meas_vy_ref = meas_vy_ref;
+            top_tune_debug.meas_speed_norm = meas_speed_norm;
+            top_tune_debug.relative_omega = relative_omega;
+            top_tune_debug.feedforward_delta_angle_rad = feedforward_delta_angle;
+            top_tune_debug.feedforward_delta_angle_deg = feedforward_delta_angle * rad_to_deg;
+            top_tune_debug.active = 1;
+            top_tune_debug.valid_direction = 0;
+            top_tune_debug.valid_delay = 0;
+
+            if (ref_speed_norm > top_tune_min_ref_speed && meas_speed_norm > top_tune_min_ref_speed)
+            {
+                fp32 direction_cross = vx_set * meas_vy_ref - vy_set * meas_vx_ref;
+                fp32 direction_dot = vx_set * meas_vx_ref + vy_set * meas_vy_ref;
+                fp32 lateral_speed = (-vy_set * meas_vx_ref + vx_set * meas_vy_ref) / ref_speed_norm;
+                fp32 direction_error_rad = atan2(direction_cross, direction_dot);
+
+                top_tune_debug.direction_error_rad = direction_error_rad;
+                top_tune_debug.direction_error_deg = direction_error_rad * rad_to_deg;
+                top_tune_debug.lateral_speed = lateral_speed;
+                top_tune_debug.lateral_ratio = lateral_speed / ref_speed_norm;
+                top_tune_debug.valid_direction = 1;
+
+                if (fabs(relative_omega) > top_tune_min_relative_omega)
+                {
+                    top_tune_debug.equivalent_delay_s = direction_error_rad / relative_omega;
+                    top_tune_debug.equivalent_delay_ms = top_tune_debug.equivalent_delay_s * 1000.0f;
+                    top_tune_debug.valid_delay = 1;
+                }
+                else
+                {
+                    top_tune_debug.equivalent_delay_s = 0.0f;
+                    top_tune_debug.equivalent_delay_ms = 0.0f;
+                }
+            }
+            else
+            {
+                top_tune_debug.direction_error_rad = 0.0f;
+                top_tune_debug.direction_error_deg = 0.0f;
+                top_tune_debug.lateral_speed = 0.0f;
+                top_tune_debug.lateral_ratio = 0.0f;
+                top_tune_debug.equivalent_delay_s = 0.0f;
+                top_tune_debug.equivalent_delay_ms = 0.0f;
+            }
+        }
+        else
+        {
+            clear_top_tune_debug();
+        }
+         
     }
     else if (chassis_behaviour_mode == CHASSIS_FREE)
     {
@@ -202,6 +313,11 @@ void Chassis::set_contorl()
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = 0;
+        clear_top_tune_debug();
+    }
+    else
+    {
+        clear_top_tune_debug();
     }
 
     float wheel_speed[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //动力电机目标速度

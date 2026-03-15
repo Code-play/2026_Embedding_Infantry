@@ -164,6 +164,29 @@ struct speed_t
     fp32 min_speed;
 };
 
+//细化观测小陀螺前馈误差
+struct top_tune_debug_t
+{
+    fp32 ref_vx;
+    fp32 ref_vy;
+    fp32 ref_speed_norm;
+    fp32 meas_vx_ref;
+    fp32 meas_vy_ref;
+    fp32 meas_speed_norm;
+    fp32 direction_error_rad;
+    fp32 direction_error_deg;
+    fp32 lateral_speed;
+    fp32 lateral_ratio;
+    fp32 relative_omega;
+    fp32 equivalent_delay_s;
+    fp32 equivalent_delay_ms;
+    fp32 feedforward_delta_angle_rad;
+    fp32 feedforward_delta_angle_deg;
+    uint8_t active;
+    uint8_t valid_direction;
+    uint8_t valid_delay;
+};
+
 
 
 class Chassis {
@@ -192,6 +215,7 @@ public:
     speed_t z;
 
     fp32 chassis_relative_angle;     //底盘与云台的相对角度，单位 rad
+    fp32 last_chassis_relative_angle;
     fp32 chassis_relative_angle_set; //设置相对云台控制角度
     fp32 chassis_yaw_set;
 
@@ -237,6 +261,7 @@ public:
 
 
 extern Chassis chassis;
+extern volatile top_tune_debug_t top_tune_debug;
 
 
 

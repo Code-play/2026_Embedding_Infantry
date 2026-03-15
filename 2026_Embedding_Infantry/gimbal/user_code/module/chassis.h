@@ -58,6 +58,7 @@
 #define CHASSIS_ACCEL_X_NUM 0.1666666667f
 #define CHASSIS_ACCEL_Y_NUM 0.3333333333f
 
+
 //摇杆死区
 #define CHASSIS_RC_DEADLINE 10
 
@@ -106,6 +107,14 @@
 
 //移动状态下小陀螺转速
 #define TOP_WZ_ANGLE_MOVE 3.333333f
+//小陀螺模式 底盘相对云台的前馈补偿 全部参数
+#define TOP_RELATIVE_FF_DELAY 0.032f
+#define TOP_RELATIVE_FF_MAX_DELTA_ANGLE 0.45f
+#define TOP_RELATIVE_FF_SIGN 1.0f
+
+#define TOP_TUNE_MIN_REF_SPEED 0.15f
+#define TOP_TUNE_MIN_RELATIVE_OMEGA 0.5f
+#define TOP_TUNE_RAD_TO_DEG 57.295779513f
 
 
 #define CHASSIS_WZ_SET_SCALE 0.1f
@@ -256,6 +265,12 @@ public:
 
     void chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4]);
 
+    fp32 calc_top_feedforward_delta_angle();
+
+    void clear_top_tune_debug();
+
+    void update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_delta_angle);
+    
     
 };
 

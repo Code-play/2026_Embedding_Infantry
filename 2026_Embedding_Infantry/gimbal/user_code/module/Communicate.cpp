@@ -191,5 +191,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 	{
 		HAL_UARTEx_ReceiveToIdle_DMA(huart, imu.Rx_Buffer_1 , imu.Rx_Buffer_Size);
 		__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
+	}
+		if(huart->Instance == USART1)
+	{
+	 	HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
+		__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
 	}	
 }

@@ -22,6 +22,6 @@ void Referee::unpack_from_can(uint8_t data[12])
     this->launching_frequency = data[9];
 
     // 10-11: 射速 (发送端乘了100，这里除以100.0f还原为float)
-    uint16_t speed_int = (uint16_t)(data[6] | (data[7] << 8));
+    uint16_t speed_int = (uint16_t)(data[10] | (data[11] << 8));
     this->initial_speed = (float)speed_int / 100.0f;
 }

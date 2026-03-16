@@ -1,6 +1,10 @@
 #include "Communicate.h"
 #include "Referee.h"
 
+#include "simple_ref_test.h"
+
+#include <cstring>
+
 //接收中断调试标志
 
 IMU imu;
@@ -78,6 +82,8 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
 }
 
 uint8_t rx_data1[8] = {0};
+uint8_t referee_rx_data[12] = {0};
+uint8_t referee_frame0_ready = 0U;
 uint16_t id1;
 void fdcan1_rx_callback(void)
 {
@@ -108,7 +114,17 @@ void fdcan1_rx_callback(void)
 		can_receive.get_shoot_motor_measure(2, rx_data1);
 		break;
 	case CAN_REFEREE_DATA_ID:
-		referee.unpack_from_can(rx_data1);
+		std::memcpy(referee_rx_data, rx_data1, sizeof(rx_data1));
+		std::memset(referee_rx_data + 8, 0, 4);
+		referee_frame0_ready = 1U;
+		break;
+	case CAN_REFEREE_DATA_EXT_ID:
+		if (referee_frame0_ready != 0U)
+		{
+			std::memcpy(referee_rx_data + 8, rx_data1, 4);
+			referee.unpack_from_can(referee_rx_data);
+			simple_ref_test_on_referee(referee_rx_data);
+		}
 		break;
 
 	//case CAN_SUPER_CAP_ID:

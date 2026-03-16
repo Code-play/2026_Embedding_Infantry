@@ -2,6 +2,7 @@
 #include "Referee.h"
 
 #include "main.h"
+#include "simple_ref_test.h"
 
 // #include "bsp_fric.h"
 #include "user_lib.h"
@@ -158,6 +159,11 @@ void Shoot::init()
 void Shoot::set_mode()
 {
     // static int8_t last_s= RC_SW_UP; 记录上一次遥控器按键值
+    uint8_t prev_manual_fire = 0U;
+    if (shoot_mode == SHOOT_CONTINUE_BULLET && switch_is_mid(shoot_rc->rc.mode_sw))
+    {
+        prev_manual_fire = 1U;
+    }
 
     if (switch_is_down(shoot_rc->rc.mode_sw))
     {
@@ -183,6 +189,15 @@ void Shoot::set_mode()
         {
             shoot_mode = SHOOT_READY;
         }
+    }
+
+    if (prev_manual_fire == 0U &&
+        switch_is_mid(shoot_rc->rc.mode_sw) &&
+        shoot_unlocked &&
+        shoot_rc->rc.shutter &&
+        shoot_mode == SHOOT_CONTINUE_BULLET)
+    {
+        simple_ref_test_on_start();
     }
 }    
 

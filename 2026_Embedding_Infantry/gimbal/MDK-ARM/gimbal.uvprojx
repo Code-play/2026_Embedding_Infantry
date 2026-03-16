@@ -750,6 +750,11 @@
               <FileType>8</FileType>
               <FilePath>..\user_code\application\test_task.cpp</FilePath>
             </File>
+            <File>
+              <FileName>simple_ref_test.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\application\simple_ref_test.cpp</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

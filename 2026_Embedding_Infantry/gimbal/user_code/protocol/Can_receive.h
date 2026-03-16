@@ -32,6 +32,7 @@ typedef enum
 
   //裁判系统数据接收ID fdcan1
     CAN_REFEREE_DATA_ID = 0x103,
+    CAN_REFEREE_DATA_EXT_ID = 0x104,
   //超级电容数据接收ID fdcan1
     CAN_SUPER_CAP_ID = 0x051,
   //云台控制机构电机接收ID fdcan2

@@ -206,7 +206,11 @@ fp32 Chassis::calc_top_feedforward_delay(fp32 relative_omega_abs)
 {
     if (TOP_RELATIVE_FF_OMEGA_MAX <= TOP_RELATIVE_FF_OMEGA_MIN)
     {
-        return TOP_RELATIVE_FF_DELAY_MAX;
+        fp32 fixed_scale = 1.0f + (1.0f - fp32_constrain(power_eta, 0.0f, 1.0f)) * TOP_RELATIVE_FF_POWER_GAIN;
+        fixed_scale = fp32_constrain(fixed_scale, 1.0f, TOP_RELATIVE_FF_DELAY_SCALE_MAX);
+        return fp32_constrain(TOP_RELATIVE_FF_DELAY_MAX * fixed_scale,
+                              TOP_RELATIVE_FF_DELAY_MIN,
+                              TOP_RELATIVE_FF_DELAY_MAX * TOP_RELATIVE_FF_DELAY_SCALE_MAX);
     }
 
     fp32 omega_schedule = fp32_constrain(relative_omega_abs,
@@ -214,9 +218,13 @@ fp32 Chassis::calc_top_feedforward_delay(fp32 relative_omega_abs)
                                          TOP_RELATIVE_FF_OMEGA_MAX);
     fp32 omega_ratio = (omega_schedule - TOP_RELATIVE_FF_OMEGA_MIN) /
                        (TOP_RELATIVE_FF_OMEGA_MAX - TOP_RELATIVE_FF_OMEGA_MIN);
-
-    return TOP_RELATIVE_FF_DELAY_MIN +
-           omega_ratio * (TOP_RELATIVE_FF_DELAY_MAX - TOP_RELATIVE_FF_DELAY_MIN);
+    fp32 base_delay = TOP_RELATIVE_FF_DELAY_MIN +
+                      omega_ratio * (TOP_RELATIVE_FF_DELAY_MAX - TOP_RELATIVE_FF_DELAY_MIN);
+    fp32 eta_scale = 1.0f + (1.0f - fp32_constrain(power_eta, 0.0f, 1.0f)) * TOP_RELATIVE_FF_POWER_GAIN;
+    eta_scale = fp32_constrain(eta_scale, 1.0f, TOP_RELATIVE_FF_DELAY_SCALE_MAX);
+    return fp32_constrain(base_delay * eta_scale,
+                          TOP_RELATIVE_FF_DELAY_MIN,
+                          TOP_RELATIVE_FF_DELAY_MAX * TOP_RELATIVE_FF_DELAY_SCALE_MAX);
 }
 
 fp32 Chassis::calc_top_feedforward_delta_angle(fp32 *feedforward_delay)
@@ -595,7 +603,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
             top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
         }
         else
-            top_angle = 14.0;
+            top_angle = 18.0;
     }
     else
     {

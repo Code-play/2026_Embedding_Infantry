@@ -94,8 +94,8 @@ void Can_receive::get_dji_motor_measure(dji_motor_measure_t *dji_motor, uint8_t 
 
     dji_motor->last_ecd = dji_motor->ecd;
     dji_motor->ecd = (uint16_t)(data[0] << 8 | data[1]);
-    dji_motor->speed_rpm = (uint16_t)(data[2] << 8 | data[3]);
-    dji_motor->given_current = (uint16_t)(data[4] << 8 | data[5]);
+    dji_motor->speed_rpm = (int16_t)(data[2] << 8 | data[3]);
+    dji_motor->given_current = (int16_t)(data[4] << 8 | data[5]);
     dji_motor->temperate = data[6];
 
 }
@@ -104,8 +104,8 @@ void Can_receive::get_shoot_motor_measure(uint8_t num, uint8_t data[8])
 {
     shoot_motor[num].last_ecd = shoot_motor[num].ecd;
     shoot_motor[num].ecd = (uint16_t)(data[0] << 8 | data[1]);
-    shoot_motor[num].speed_rpm = (uint16_t)(data[2] << 8 | data[3]);
-    shoot_motor[num].given_current = (uint16_t)(data[4] << 8 | data[5]);
+    shoot_motor[num].speed_rpm = (int16_t)(data[2] << 8 | data[3]);
+    shoot_motor[num].given_current = (int16_t)(data[4] << 8 | data[5]);
     shoot_motor[num].temperate = data[6];
 }
 

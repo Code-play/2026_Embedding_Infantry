@@ -70,10 +70,18 @@
 
 //底盘3508最大can发送电流值
 #define MAX_MOTOR_CAN_CURRENT 16000.0f
+#define CHASSIS_POWER_LIMIT_W 75.0f
+#define CHASSIS_POWER_MODEL_K0 0.2962f
+#define CHASSIS_POWER_MODEL_K1 0.0f
+#define CHASSIS_POWER_MODEL_K2 0.1519f
+#define CHASSIS_POWER_MODEL_A 1.3544f
+#define CHASSIS_POWER_CURRENT_TO_A (20.0f / 16384.0f)
+#define CHASSIS_POWER_SOLVE_EPS 1e-6f
+#define CHASSIS_POWER_GUARD_W 12.0f
+#define CHASSIS_POWER_ESTIMATE_SCALE 1.25f
 
 /*----------------按键-------------------------*/
 
-//新版代码定义在VT13.h
 
 //底盘前后左右控制按键WASD
 #define KEY_CHASSIS_FRONT           IF_KEY_PRESSED_W_VT13
@@ -103,12 +111,13 @@
 
 //原地旋转小陀螺下Z轴转速
 // #define TOP_WZ_ANGLE_STAND 17.0f //原来的速度
-#define TOP_WZ_ANGLE_STAND 16.0f
+#define TOP_WZ_ANGLE_STAND 14.0f
 
-//移动状态下小陀螺转速
-#define TOP_WZ_ANGLE_MOVE 3.333333f
 //小陀螺模式 底盘相对云台的前馈补偿 全部参数
-#define TOP_RELATIVE_FF_DELAY 0.032f
+#define TOP_RELATIVE_FF_DELAY_MIN 0.032f
+#define TOP_RELATIVE_FF_DELAY_MAX 0.036f
+#define TOP_RELATIVE_FF_OMEGA_MIN 3.333333f
+#define TOP_RELATIVE_FF_OMEGA_MAX 14.0f
 #define TOP_RELATIVE_FF_MAX_DELTA_ANGLE 0.45f
 #define TOP_RELATIVE_FF_SIGN 1.0f
 
@@ -189,6 +198,8 @@ struct top_tune_debug_t
     fp32 relative_omega;
     fp32 equivalent_delay_s;
     fp32 equivalent_delay_ms;
+    fp32 feedforward_delay_s;
+    fp32 feedforward_delay_ms;
     fp32 feedforward_delta_angle_rad;
     fp32 feedforward_delta_angle_deg;
     uint8_t active;
@@ -229,6 +240,11 @@ public:
     fp32 chassis_yaw_set;
 
     fp32 chassis_yaw;   //底盘的yaw角度
+    //功率控制参数
+    volatile fp32 power_eta;
+    volatile fp32 power_estimate_w;
+    volatile fp32 power_estimate_raw_w;
+    volatile fp32 power_budget_w;
 
     
 
@@ -265,11 +281,13 @@ public:
 
     void chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4]);
 
-    fp32 calc_top_feedforward_delta_angle();
+    fp32 calc_top_feedforward_delay(fp32 relative_omega_abs);
+
+    fp32 calc_top_feedforward_delta_angle(fp32 *feedforward_delay);
 
     void clear_top_tune_debug();
 
-    void update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_delta_angle);
+    void update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_delay, fp32 feedforward_delta_angle);
     
     
 };

@@ -33,6 +33,58 @@ float FOLLOW_PID[6] = {16.66666f,0.0099999f,666.0f,0.0f,0.233333f,10.0f};
 
 uint16_t  CHASSIS_CANID[4]={CAN_MOTIVE_FR_MOTOR_ID,CAN_MOTIVE_FL_MOTOR_ID,CAN_MOTIVE_BL_MOTOR_ID,CAN_MOTIVE_BR_MOTOR_ID};
 
+static fp32 chassis_power_abs(fp32 value)
+{
+    return value >= 0.0f ? value : -value;
+}
+
+static fp32 chassis_power_pick_conservative_current(fp32 command_current_a, fp32 feedback_current_a)
+{
+    return chassis_power_abs(command_current_a) >= chassis_power_abs(feedback_current_a) ? command_current_a : feedback_current_a;
+}
+
+static fp32 chassis_power_estimate_motor(fp32 current_a, fp32 omega)
+{
+    fp32 power = CHASSIS_POWER_MODEL_K0 * current_a * omega +
+                 CHASSIS_POWER_MODEL_K1 * omega * omega +
+                 CHASSIS_POWER_MODEL_K2 * current_a * current_a +
+                 CHASSIS_POWER_MODEL_A;
+    power *= CHASSIS_POWER_ESTIMATE_SCALE;
+    return power > 0.0f ? power : 0.0f;
+}
+
+static fp32 chassis_power_estimate_total(const fp32 current_a[4], const fp32 omega[4], fp32 eta)
+{
+    fp32 total_power = 0.0f;
+    for (int i = 0; i < 4; i++)
+    {
+        total_power += chassis_power_estimate_motor(current_a[i] * eta, omega[i]);
+    }
+    return total_power;
+}
+
+static fp32 chassis_power_solve_eta(const fp32 current_a[4], const fp32 omega[4], fp32 power_budget)
+{
+    fp32 low = 0.0f;
+    fp32 high = 1.0f;
+
+    for (int i = 0; i < 20; i++)
+    {
+        fp32 mid = 0.5f * (low + high);
+        fp32 power_mid = chassis_power_estimate_total(current_a, omega, mid);
+        if (power_mid > power_budget)
+        {
+            high = mid;
+        }
+        else
+        {
+            low = mid;
+        }
+    }
+
+    return low;
+}
+
 
 void Chassis::init()
 {
@@ -76,6 +128,11 @@ void Chassis::init()
     //更新一下数据
     feedback_update();
     last_chassis_relative_angle = chassis_relative_angle;
+
+    power_eta = 1.0f;
+    power_estimate_w = 0.0f;
+    power_estimate_raw_w = 0.0f;
+    power_budget_w = CHASSIS_POWER_LIMIT_W;
 }
 
 /**
@@ -145,11 +202,34 @@ void Chassis::feedback_update()
 
 }
 
-fp32 Chassis::calc_top_feedforward_delta_angle()
+fp32 Chassis::calc_top_feedforward_delay(fp32 relative_omega_abs)
+{
+    if (TOP_RELATIVE_FF_OMEGA_MAX <= TOP_RELATIVE_FF_OMEGA_MIN)
+    {
+        return TOP_RELATIVE_FF_DELAY_MAX;
+    }
+
+    fp32 omega_schedule = fp32_constrain(relative_omega_abs,
+                                         TOP_RELATIVE_FF_OMEGA_MIN,
+                                         TOP_RELATIVE_FF_OMEGA_MAX);
+    fp32 omega_ratio = (omega_schedule - TOP_RELATIVE_FF_OMEGA_MIN) /
+                       (TOP_RELATIVE_FF_OMEGA_MAX - TOP_RELATIVE_FF_OMEGA_MIN);
+
+    return TOP_RELATIVE_FF_DELAY_MIN +
+           omega_ratio * (TOP_RELATIVE_FF_DELAY_MAX - TOP_RELATIVE_FF_DELAY_MIN);
+}
+
+fp32 Chassis::calc_top_feedforward_delta_angle(fp32 *feedforward_delay)
 {
     fp32 relative_delta_angle = rad_format(chassis_relative_angle - last_chassis_relative_angle);
     fp32 relative_omega = relative_delta_angle / CHASSIS_CONTROL_TIME;
-    fp32 feedforward_delta_angle = relative_omega * TOP_RELATIVE_FF_DELAY;
+    fp32 current_feedforward_delay = calc_top_feedforward_delay(fabs(relative_omega));
+    fp32 feedforward_delta_angle = relative_omega * current_feedforward_delay;
+
+    if (feedforward_delay != NULL)
+    {
+        *feedforward_delay = current_feedforward_delay;
+    }
 
     return fp32_constrain(feedforward_delta_angle,
                           -TOP_RELATIVE_FF_MAX_DELTA_ANGLE,
@@ -171,6 +251,8 @@ void Chassis::clear_top_tune_debug()
     top_tune_debug.relative_omega = 0.0f;
     top_tune_debug.equivalent_delay_s = 0.0f;
     top_tune_debug.equivalent_delay_ms = 0.0f;
+    top_tune_debug.feedforward_delay_s = 0.0f;
+    top_tune_debug.feedforward_delay_ms = 0.0f;
     top_tune_debug.feedforward_delta_angle_rad = 0.0f;
     top_tune_debug.feedforward_delta_angle_deg = 0.0f;
     top_tune_debug.active = 0;
@@ -178,7 +260,7 @@ void Chassis::clear_top_tune_debug()
     top_tune_debug.valid_delay = 0;
 }
 
-void Chassis::update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_delta_angle)
+void Chassis::update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_delay, fp32 feedforward_delta_angle)
 {
     fp32 measured_sin_yaw = sin(chassis_relative_angle);
     fp32 measured_cos_yaw = cos(chassis_relative_angle);
@@ -196,6 +278,8 @@ void Chassis::update_top_tune_debug(fp32 vx_set, fp32 vy_set, fp32 feedforward_d
     top_tune_debug.meas_vy_ref = meas_vy_ref;
     top_tune_debug.meas_speed_norm = meas_speed_norm;
     top_tune_debug.relative_omega = relative_omega;
+    top_tune_debug.feedforward_delay_s = feedforward_delay;
+    top_tune_debug.feedforward_delay_ms = feedforward_delay * 1000.0f;
     top_tune_debug.feedforward_delta_angle_rad = feedforward_delta_angle;
     top_tune_debug.feedforward_delta_angle_deg = feedforward_delta_angle * TOP_TUNE_RAD_TO_DEG;
     top_tune_debug.active = 1;
@@ -257,11 +341,12 @@ void Chassis::set_contorl()
     {
         fp32 sin_yaw = 0.0f, cos_yaw = 0.0f;
         fp32 rotate_relative_angle = chassis_relative_angle;
+        fp32 feedforward_delay = 0.0f;
         fp32 feedforward_delta_angle = 0.0f;
 
         if (top_switch == TRUE)
         {
-            feedforward_delta_angle = calc_top_feedforward_delta_angle();
+            feedforward_delta_angle = calc_top_feedforward_delta_angle(&feedforward_delay);
             rotate_relative_angle = rad_format(chassis_relative_angle + TOP_RELATIVE_FF_SIGN * feedforward_delta_angle);
         }
 
@@ -297,7 +382,7 @@ void Chassis::set_contorl()
 
         if (top_switch == TRUE)
         {
-            update_top_tune_debug(vx_set, vy_set, feedforward_delta_angle);
+            update_top_tune_debug(vx_set, vy_set, feedforward_delay, feedforward_delta_angle);
         }
         else
         {
@@ -348,6 +433,65 @@ void Chassis::solve()
 				
 	
     }
+}
+void Chassis::power_ctrl()
+{
+    power_budget_w = CHASSIS_POWER_LIMIT_W - CHASSIS_POWER_GUARD_W;
+    if (power_budget_w < 0.0f)
+    {
+        power_budget_w = 0.0f;
+    }
+
+    if (chassis_behaviour_mode == CHASSIS_ZERO_FORCE)
+    {
+        power_eta = 1.0f;
+        power_estimate_raw_w = 0.0f;
+        power_estimate_w = 0.0f;
+        return;
+    }
+
+    fp32 current_a[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    fp32 omega[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    for (int i = 0; i < 4; i++)
+    {
+        fp32 command_current_a = chassis_motive_motor[i].current_give * CHASSIS_POWER_CURRENT_TO_A;
+        fp32 feedback_current_a = chassis_motive_motor[i].motor_measure->given_current * CHASSIS_POWER_CURRENT_TO_A;
+        current_a[i] = chassis_power_pick_conservative_current(command_current_a, feedback_current_a);
+        omega[i] = chassis_motive_motor[i].speed;
+    }
+
+    power_estimate_raw_w = chassis_power_estimate_total(current_a, omega, 1.0f);
+
+    fp32 eta = 1.0f;
+    if (power_estimate_raw_w > power_budget_w)
+    {
+        if (chassis_power_estimate_total(current_a, omega, 0.0f) >= power_budget_w)
+        {
+            eta = 0.0f;
+        }
+        else
+        {
+            eta = chassis_power_solve_eta(current_a, omega, power_budget_w);
+        }
+    }
+
+    eta = fp32_constrain(eta, 0.0f, 1.0f);
+    power_eta = eta;
+
+    for (int i = 0; i < 4; i++)
+    {
+        chassis_motive_motor[i].current_give *= eta;
+        chassis_motive_motor[i].speed_pid.data.Iout *= eta;
+        chassis_motive_motor[i].speed_pid.data.Iout = fp32_constrain(chassis_motive_motor[i].speed_pid.data.Iout,
+                                                                     -chassis_motive_motor[i].speed_pid.data.max_iout,
+                                                                     chassis_motive_motor[i].speed_pid.data.max_iout);
+        chassis_motive_motor[i].current_give = fp32_constrain(chassis_motive_motor[i].current_give,
+                                                              -MAX_MOTOR_CAN_CURRENT,
+                                                              MAX_MOTOR_CAN_CURRENT);
+    }
+
+    power_estimate_w = chassis_power_estimate_total(current_a, omega, eta);
 }
 
 
@@ -451,7 +595,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
             top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
         }
         else
-            top_angle = 16.0;
+            top_angle = 14.0;
     }
     else
     {

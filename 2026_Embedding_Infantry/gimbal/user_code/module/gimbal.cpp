@@ -1,7 +1,30 @@
 #include "gimbal.h"
+#include "Serialplot.h"
+
+extern Serialplot serialplot;
 
 //调试参数
 uint16_t aa=0 ;
+float fuck = 0.001f;
+float negative_fuck = -0.46005f;
+float positive_fuck = 0.4670f;
+const fp32 yaw_startup_speed_deadband = 0.05f;
+const fp32 yaw_startup_torque_deadband = 0.01f;
+
+static fp32 get_yaw_startup_bias_nm(fp32 speed_set, fp32 torque_cmd_nm)
+{
+    if (speed_set > yaw_startup_speed_deadband || torque_cmd_nm > yaw_startup_torque_deadband)
+    {
+        return positive_fuck;
+    }
+
+    if (speed_set < -yaw_startup_speed_deadband || torque_cmd_nm < -yaw_startup_torque_deadband)
+    {
+        return negative_fuck;
+    }
+
+    return 0.0f;
+}
 //重力补偿参数
 
 
@@ -24,9 +47,9 @@ Gimbal gimbal;
 //所以在两种模式下都请保证编码器角度的误差在0.01rad以内（即目标值和当前值在上位机上的偏差），
 //陀螺仪角度的误差在0.5度以内，这样才能保证接入自瞄模块后能够较好地进行自瞄控制
 
-float Gimbal_SPEED_PID[2][6] = {{1350.0f,0.0f,110.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {{720.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
-float Gimbal_ENCODE_PID[2][6] = {{10.0f,0.0f,25.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {{6.5f,0.0f,2.5f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
 float Gimbal_GYRO_PID[6] ={0.5f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
@@ -103,8 +126,12 @@ void Gimbal::mode_change_save()
         gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
         gimbal_yaw_motor.gyro_angle_pid.pid_clear();   // 模式切换安全清零
 
+#if YAW_SYSID_ENABLE
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
+#else
         //这里不用归中！！！！！
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
+#endif
         gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
     }
 
@@ -218,8 +245,13 @@ void Gimbal::set_mode()
     //记录上一次的模式
     last_gimbal_mode = gimbal_mode;
 
+#if YAW_SYSID_ENABLE
+    gimbal_mode = GIMBAL_FREE;
+    serialplot.update_yaw_sysid_state(gimbal_mode);
+#else
     //拨杆改变模式(在这里修改拨杆值对应的模式)
     switch_control();
+#endif
 
 }
 
@@ -257,6 +289,14 @@ void Gimbal::set_control()
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
 
+#if YAW_SYSID_ENABLE
+    if (serialplot.is_yaw_sysid_mode_active() != 0U)
+    {
+        auto_switch=false;
+        return;
+    }
+    else
+#endif
     if (gimbal_mode == GIMBAL_TOP)
     {
         auto_switch=true;//开启自瞄
@@ -336,6 +376,15 @@ void Gimbal::solve()
 {
 		
 	
+#if YAW_SYSID_ENABLE
+    if (serialplot.is_yaw_sysid_mode_active() != 0U)
+    {
+        gimbal_yaw_motor.speed_set = 0.0f;
+        gimbal_yaw_motor.current_give = serialplot.get_yaw_sysid_torque_raw_eq();
+        gimbal_pitch_motor.solve(ENCODE_ANGLE);
+    }
+    else
+#endif
     if (gimbal_mode == GIMBAL_TOP)
     {
         // 核心改动：双环位置直接映射（彻底消除积分拖沓）
@@ -375,11 +424,27 @@ void Gimbal::solve()
 
 void Gimbal::output()
 {   
+    const uint8_t yaw_motor_ready = (gimbal_yaw_motor.motor_measure != NULL && gimbal_yaw_motor.motor_measure->state != 0) ? 1U : 0U;
+    const uint8_t pitch_motor_ready = (gimbal_pitch_motor.motor_measure != NULL && gimbal_pitch_motor.motor_measure->state != 0) ? 1U : 0U;
+
     deviation_angle = gimbal.gimbal_pitch_motor.encode_angle_set - initial_angle;
     final_tor = test_tor * cos(deviation_angle);
-    gimbal_yaw_motor.current_give = 0.00095f*gimbal_yaw_motor.current_give;
-	//这里×0.001是进行单位转化，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
+     gimbal_yaw_motor.current_give = fuck*gimbal_yaw_motor.current_give;
+
+#if YAW_SYSID_ENABLE
+    gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give);
+#else
+    if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
+    {
+        gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give);
+    }
+#endif
+	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
+    //力矩和电流的转化关系在mit模式里，达妙电机中是这样：
+    //i=tot/kt_out,kt_out=kt*减速比,kt=1.5*极对数*磁链，这些参数dm上位机可以看
+    //本人测试大约，4310电机：kt=1.5*14*0.00439719,减速比为10
+    //6006电机kt=1.5*14*0.006071686,减速比为6（每个电机实际都不一样，相同的种类相近而已）
     if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         gimbal_yaw_motor.current_give = 0;
@@ -387,12 +452,17 @@ void Gimbal::output()
         can_receive.DISABLE_DM_Motor_mode(gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode);
         can_receive.DISABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
     }
-    else{
-        while(gimbal_pitch_motor.motor_measure->state==0 || gimbal_yaw_motor.motor_measure->state==0){
+    else
+    {
+        if (pitch_motor_ready == 0U || yaw_motor_ready == 0U)
+        {
             can_receive.ENABLE_DM_Motor_mode(gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode);
             can_receive.ENABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
-						
-            
+
+#if YAW_SYSID_ENABLE
+            serialplot.send_yaw_sysid_frame();
+#endif
+            return;
         }
     }
 
@@ -404,6 +474,10 @@ void Gimbal::output()
     //can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,32,1.2,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
+
+#if YAW_SYSID_ENABLE
+    serialplot.send_yaw_sysid_frame();
+#endif
     // can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     //can_receive.mit_ctrl(gimbal_yaw_motor.encode_angle_set,30,1.2,0,0,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     //yaw轴

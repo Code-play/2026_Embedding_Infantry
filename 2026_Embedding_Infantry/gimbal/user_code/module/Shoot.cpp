@@ -144,9 +144,7 @@ void Shoot::init()
     reset_trigger_anti_jam();
 
     // 未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
-    shoot_mode = SHOOT_READY_FRIC;
-    // buzzer_on(5, 10000);
-    // shoot_mode = SHOOT_READY_FRIC;
+    shoot_mode = SHOOT_READY_FRIC;  
     // buzzer_on(5, 10000);
 }
 
@@ -363,7 +361,7 @@ void Shoot::solve()
 void Shoot::output()
 {
         // 发送电流  yyh暂停摩擦轮太耗电
-         //can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+        // can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
         // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }

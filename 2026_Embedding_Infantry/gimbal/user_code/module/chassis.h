@@ -70,7 +70,7 @@
 
 //底盘3508最大can发送电流值
 #define MAX_MOTOR_CAN_CURRENT 16000.0f
-#define CHASSIS_POWER_LIMIT_W 95.0f
+#define CHASSIS_POWER_LIMIT_W 98.0f
 #define CHASSIS_POWER_MODEL_K0 0.2962f
 #define CHASSIS_POWER_MODEL_K1 0.0f
 #define CHASSIS_POWER_MODEL_K2 0.1519f
@@ -111,7 +111,7 @@
 
 //原地旋转小陀螺下Z轴转速
 // #define TOP_WZ_ANGLE_STAND 17.0f //原来的速度
-#define TOP_WZ_ANGLE_STAND 18.0f
+#define TOP_WZ_ANGLE_STAND 20.0f
 
 //小陀螺模式 底盘相对云台的前馈补偿 全部参数
 #define TOP_RELATIVE_FF_DELAY_MIN 0.030f

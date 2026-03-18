@@ -193,9 +193,9 @@ void Chassis::feedback_update()
      chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-2.3569f;
 
     //串口绘图数据发送
-     float* speed_set_ptr = &chassis_motive_motor[0].speed_set;
-     float* speed_ptr = &chassis_motive_motor[0].speed;
-     serialplot.send(speed_set_ptr, speed_ptr);
+    //  float* speed_set_ptr = &chassis_motive_motor[0].speed_set;
+    //  float* speed_ptr = &chassis_motive_motor[0].speed;
+    //  serialplot.send(speed_set_ptr, speed_ptr);
 
      //底盘功率控制
      can_receive.can_cmd_super_cap(super_cap_switch,0,referee.chassis_power_limit,referee.chassis_power_buffer,0x061);
@@ -603,7 +603,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
             top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
         }
         else
-            top_angle = 18.0;
+            top_angle = 20.0;
     }
     else
     {

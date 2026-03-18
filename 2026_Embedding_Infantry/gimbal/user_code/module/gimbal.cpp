@@ -6,24 +6,101 @@ extern Serialplot serialplot;
 //调试参数
 uint16_t aa=0 ;
 float fuck = 0.001f;
-float negative_fuck = -0.46005f;
-float positive_fuck = 0.4670f;
+float negative_fuck = -0.46105f;
+float positive_fuck = 0.4690f;
 const fp32 yaw_startup_speed_deadband = 0.05f;
 const fp32 yaw_startup_torque_deadband = 0.01f;
+const fp32 yaw_bias_fade_error_zero_rad = 0.0002f;
+const fp32 yaw_bias_fade_error_hold_rad = 0.001f;
+const fp32 yaw_bias_fade_error_knee_rad = 0.01f;
+const fp32 yaw_bias_fade_error_full_rad = 0.02f;
+const fp32 yaw_bias_fade_min_scale = 0.25f;
+const fp32 yaw_bias_fade_knee_scale = 0.80f;
+const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
+const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
+const fp32 yaw_bias_hold_speed_radps = 0.03f;
+static uint8_t yaw_bias_hold_latched = 0U;
 
-static fp32 get_yaw_startup_bias_nm(fp32 speed_set, fp32 torque_cmd_nm)
+static fp32 abs_fp32(fp32 value)
 {
+    return (value >= 0.0f) ? value : -value;
+}
+
+static fp32 get_yaw_bias_fade_scale(fp32 control_error_rad)
+{
+    const fp32 error_abs = abs_fp32(control_error_rad);
+
+    if (error_abs <= yaw_bias_fade_error_zero_rad)
+    {
+        return 0.0f;
+    }
+
+    if (error_abs >= yaw_bias_fade_error_full_rad)
+    {
+        return 1.0f;
+    }
+
+    if (error_abs <= yaw_bias_fade_error_hold_rad)
+    {
+        return yaw_bias_fade_min_scale * (error_abs - yaw_bias_fade_error_zero_rad) / (yaw_bias_fade_error_hold_rad - yaw_bias_fade_error_zero_rad);
+    }
+
+    if (error_abs >= yaw_bias_fade_error_knee_rad)
+    {
+        const fp32 upper_scale = (error_abs - yaw_bias_fade_error_knee_rad) / (yaw_bias_fade_error_full_rad - yaw_bias_fade_error_knee_rad);
+        return yaw_bias_fade_knee_scale + (1.0f - yaw_bias_fade_knee_scale) * upper_scale;
+    }
+
+    return yaw_bias_fade_min_scale + (yaw_bias_fade_knee_scale - yaw_bias_fade_min_scale) * (error_abs - yaw_bias_fade_error_hold_rad) / (yaw_bias_fade_error_knee_rad - yaw_bias_fade_error_hold_rad);
+}
+
+static uint8_t get_yaw_bias_hold_disable(fp32 control_error_rad, fp32 actual_speed_radps, uint8_t bias_fade_enable)
+{
+    if (bias_fade_enable == 0U)
+    {
+        yaw_bias_hold_latched = 0U;
+        return 0U;
+    }
+
+    const fp32 error_abs = abs_fp32(control_error_rad);
+    const fp32 speed_abs = abs_fp32(actual_speed_radps);
+
+    if (error_abs <= yaw_bias_hold_enter_error_rad && speed_abs <= yaw_bias_hold_speed_radps)
+    {
+        yaw_bias_hold_latched = 1U;
+    }
+    else if (error_abs >= yaw_bias_hold_exit_error_rad || speed_abs >= (yaw_bias_hold_speed_radps * 2.0f))
+    {
+        yaw_bias_hold_latched = 0U;
+    }
+
+    return yaw_bias_hold_latched;
+}
+
+static fp32 get_yaw_startup_bias_nm(fp32 speed_set, fp32 torque_cmd_nm, fp32 control_error_rad, fp32 actual_speed_radps, uint8_t fade_enable)
+{
+    fp32 base_bias = 0.0f;
+
     if (speed_set > yaw_startup_speed_deadband || torque_cmd_nm > yaw_startup_torque_deadband)
     {
-        return positive_fuck;
+        base_bias = positive_fuck;
     }
-
-    if (speed_set < -yaw_startup_speed_deadband || torque_cmd_nm < -yaw_startup_torque_deadband)
+    else if (speed_set < -yaw_startup_speed_deadband || torque_cmd_nm < -yaw_startup_torque_deadband)
     {
-        return negative_fuck;
+        base_bias = negative_fuck;
     }
 
-    return 0.0f;
+    if (fade_enable == 0U)
+    {
+        return base_bias;
+    }
+
+    if (get_yaw_bias_hold_disable(control_error_rad, actual_speed_radps, fade_enable) != 0U)
+    {
+        return 0.0f;
+    }
+
+    return base_bias * get_yaw_bias_fade_scale(control_error_rad);
 }
 //重力补偿参数
 
@@ -47,9 +124,9 @@ Gimbal gimbal;
 //所以在两种模式下都请保证编码器角度的误差在0.01rad以内（即目标值和当前值在上位机上的偏差），
 //陀螺仪角度的误差在0.5度以内，这样才能保证接入自瞄模块后能够较好地进行自瞄控制
 
-float Gimbal_SPEED_PID[2][6] = {{720.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
-float Gimbal_ENCODE_PID[2][6] = {{6.5f,0.0f,2.5f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {{6.0f,0.0f,2.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
 float Gimbal_GYRO_PID[6] ={0.5f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
@@ -426,20 +503,33 @@ void Gimbal::output()
 {   
     const uint8_t yaw_motor_ready = (gimbal_yaw_motor.motor_measure != NULL && gimbal_yaw_motor.motor_measure->state != 0) ? 1U : 0U;
     const uint8_t pitch_motor_ready = (gimbal_pitch_motor.motor_measure != NULL && gimbal_pitch_motor.motor_measure->state != 0) ? 1U : 0U;
+    fp32 yaw_control_error = 0.0f;
+    uint8_t yaw_bias_fade_enable = 1U;
 
     deviation_angle = gimbal.gimbal_pitch_motor.encode_angle_set - initial_angle;
     final_tor = test_tor * cos(deviation_angle);
      gimbal_yaw_motor.current_give = fuck*gimbal_yaw_motor.current_give;
 
 #if YAW_SYSID_ENABLE
-    gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give);
+    if (serialplot.is_yaw_sysid_mode_active() != 0U)
+    {
+        yaw_bias_fade_enable = 0U;
+    }
 #else
     if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
     {
-        gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give);
+        if (gimbal_mode == GIMBAL_TOP)
+        {
+            yaw_control_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
+        }
+        else
+        {
+            yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.encode_angle);
+        }
     }
 #endif
-	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
+    gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give, yaw_control_error, gimbal_yaw_motor.speed, yaw_bias_fade_enable);
+ 	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
     //力矩和电流的转化关系在mit模式里，达妙电机中是这样：
     //i=tot/kt_out,kt_out=kt*减速比,kt=1.5*极对数*磁链，这些参数dm上位机可以看

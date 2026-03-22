@@ -560,7 +560,8 @@ void Gimbal::output()
     //mit格式:pos,kp,kd,vel,tor
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-    can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+    // can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+     can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,24.0,1.15,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,32,1.2,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     //yaw轴
     can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);

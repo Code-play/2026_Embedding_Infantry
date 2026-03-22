@@ -11,22 +11,16 @@ uint8_t key_pressed_num_ctrl = 0;
 
 //小陀螺控制数据
 fp32 top_angle = 0.0f;
-bool_t top_switch = 0;
+bool_t top_switch = TOP_SWITCH_DEFAULT;
 
-// 45度角对敌数据
-fp32 pisa_angle = 0.0f; //保留45度对敌前的云台相对底盘角度
-bool_t pisa_switch = 0;
 //超电控制数据
 bool_t super_cap_switch = 1; //超级电容使能开关
-
 
 
 //底盘电机速度环PID       p     i    D    f    IOUT     OUT
 float Chassis_SPEED_PID[6] = {800.0f,2.0f,15.0f,0.0f,2000.0f,8000.0f};
 
 float Chassis_ENCODE_PID[6] = {0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
-
-float Chassis_GYRO_PID[6] ={ 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 
 //底盘跟随PID
 float FOLLOW_PID[6] = {16.66666f,0.0099999f,666.0f,0.0f,0.233333f,10.0f};
@@ -85,6 +79,24 @@ static fp32 chassis_power_solve_eta(const fp32 current_a[4], const fp32 omega[4]
     return low;
 }
 
+static fp32 get_top_var_stage_speed(top_var_stage_e stage)
+{
+    if (stage == TOP_VAR_STAGE_1)
+    {
+        return TOP_WZ_ANGLE_VAR_STAGE1;
+    }
+    else if (stage == TOP_VAR_STAGE_2)
+    {
+        return TOP_WZ_ANGLE_VAR_STAGE2;
+    }
+    else if (stage == TOP_VAR_STAGE_3)
+    {
+        return TOP_WZ_ANGLE_VAR_STAGE3;
+    }
+
+    return TOP_WZ_ANGLE_STAND;
+}
+
 
 void Chassis::init()
 {
@@ -104,7 +116,7 @@ void Chassis::init()
         chassis_motive_motor[i] = DJI_Motor(CHASSIS_CANID[i],  can_receive.get_motor_chassis_measure_point(i), 0, DJI_ECD_RANGE);
         chassis_motive_motor[i].speed_pid.init(PID_SPEED, Chassis_SPEED_PID, &chassis_motive_motor[i].speed, &chassis_motive_motor[i].speed_set, NULL);
         chassis_motive_motor[i].encode_angle_pid.init(PID_ANGLE, Chassis_ENCODE_PID, &chassis_motive_motor[i].encode_angle, &chassis_motive_motor[i].encode_angle_set, NULL);
-        chassis_motive_motor[i].gyro_angle_pid.init(PID_ANGLE, Chassis_GYRO_PID, &chassis_motive_motor[i].gyro_angle, &chassis_motive_motor[i].gyro_angle_set, NULL);
+        // chassis_motive_motor[i].gyro_angle_pid.init(PID_ANGLE, Chassis_GYRO_PID, &chassis_motive_motor[i].gyro_angle, &chassis_motive_motor[i].gyro_angle_set, NULL);
         chassis_motive_motor[i].speed_pid.pid_clear();
     }
 
@@ -133,6 +145,11 @@ void Chassis::init()
     power_estimate_w = 0.0f;
     power_estimate_raw_w = 0.0f;
     power_budget_w = CHASSIS_POWER_LIMIT_W;
+
+    reset_top_spin_state_machine();
+    last_referee_hp = referee.current_HP;
+    referee_hp_initialized = TRUE;
+    top_switch = TOP_SWITCH_DEFAULT;
 }
 
 /**
@@ -192,14 +209,200 @@ void Chassis::feedback_update()
      last_chassis_relative_angle = chassis_relative_angle;
      chassis_relative_angle = gimbal.gimbal_yaw_motor.encode_angle-2.3569f;
 
-    //串口绘图数据发送
-    //  float* speed_set_ptr = &chassis_motive_motor[0].speed_set;
-    //  float* speed_ptr = &chassis_motive_motor[0].speed;
-    //  serialplot.send(speed_set_ptr, speed_ptr);
 
      //底盘功率控制
      can_receive.can_cmd_super_cap(super_cap_switch,0,referee.chassis_power_limit,referee.chassis_power_buffer,0x061);
 
+     if (last_chassis_behaviour_mode != CHASSIS_TOP && chassis_behaviour_mode == CHASSIS_TOP)
+     {
+         // 状态机切换：刚进入 CHASSIS_TOP 时重置受击变速小陀螺，避免把历史掉血误判为新受击
+         reset_top_spin_state_machine();
+         last_referee_hp = referee.current_HP;
+         referee_hp_initialized = TRUE;
+     }
+     else if (last_chassis_behaviour_mode == CHASSIS_TOP && chassis_behaviour_mode != CHASSIS_TOP)
+     {
+         // 状态机切换：离开 CHASSIS_TOP 时清空变速序列，禁止把旧状态带到其它模式
+         reset_top_spin_state_machine();
+         last_referee_hp = referee.current_HP;
+         referee_hp_initialized = TRUE;
+     }
+
+}
+
+void Chassis::reset_top_spin_state_machine()
+{
+    top_spin_state = TOP_SPIN_STEADY;
+    top_var_stage = TOP_VAR_STAGE_NONE;
+    top_var_stage_start_ms = 0U;
+    top_no_move_start_ms = 0U;
+    top_hit_event_pending_start_ms = 0U;
+    top_no_move_timer_started = FALSE;
+    top_no_move_confirmed = FALSE;
+    top_move_intent = FALSE;
+    top_hit_event_pending = FALSE;
+}
+
+bool_t Chassis::chassis_has_move_intent()
+{
+    if (chassis_RC == NULL)
+    {
+        return FALSE;
+    }
+
+    if (chassis_RC->rc.ch[CHASSIS_X_CHANNEL] > TOP_MOVE_INTENT_RC_DEADLINE ||
+        chassis_RC->rc.ch[CHASSIS_X_CHANNEL] < -TOP_MOVE_INTENT_RC_DEADLINE)
+    {
+        return TRUE;
+    }
+
+    if (chassis_RC->rc.ch[CHASSIS_Y_CHANNEL] > TOP_MOVE_INTENT_RC_DEADLINE ||
+        chassis_RC->rc.ch[CHASSIS_Y_CHANNEL] < -TOP_MOVE_INTENT_RC_DEADLINE)
+    {
+        return TRUE;
+    }
+
+    if (KEY_CHASSIS_FRONT || KEY_CHASSIS_BACK || KEY_CHASSIS_LEFT || KEY_CHASSIS_RIGHT)
+    {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+void Chassis::update_top_no_move_confirm(uint32_t now_ms)
+{
+    top_move_intent = chassis_has_move_intent();
+
+    if (top_move_intent == TRUE)
+    {
+        top_no_move_timer_started = FALSE;
+        top_no_move_confirmed = FALSE;
+        top_no_move_start_ms = 0U;
+        return;
+    }
+
+    if (top_no_move_timer_started == FALSE)
+    {
+        top_no_move_timer_started = TRUE;
+        top_no_move_start_ms = now_ms;
+        top_no_move_confirmed = FALSE;
+        return;
+    }
+
+    top_no_move_confirmed = ((now_ms - top_no_move_start_ms) >= TOP_NO_MOVE_CONFIRM_TIME_MS) ? TRUE : FALSE;
+}
+
+bool_t Chassis::consume_valid_hit_event()
+{
+    const uint16_t current_hp = referee.current_HP;
+    const uint8_t hp_deduction_reason = referee.HP_deduction_reason;
+
+    if (referee_hp_initialized == FALSE)
+    {
+        last_referee_hp = current_hp;
+        referee_hp_initialized = TRUE;
+        return FALSE;
+    }
+
+    if (current_hp == last_referee_hp)
+    {
+        return FALSE;
+    }
+
+    const uint16_t last_hp = last_referee_hp;
+    last_referee_hp = current_hp;
+
+    if (last_hp <= current_hp)
+    {
+        return FALSE;
+    }
+
+    return (hp_deduction_reason == 0U) ? TRUE : FALSE;
+}
+
+void Chassis::start_top_var_spin(uint32_t now_ms)
+{
+    top_spin_state = TOP_SPIN_VAR_SPIN;
+    top_var_stage = TOP_VAR_STAGE_1;
+    top_var_stage_start_ms = now_ms;
+}
+
+fp32 Chassis::update_top_spin_command(uint32_t now_ms)
+{
+    update_top_no_move_confirm(now_ms);
+
+    const bool_t valid_hit_event = consume_valid_hit_event();
+
+    if (top_move_intent == TRUE)
+    {
+        if (top_spin_state != TOP_SPIN_STEADY || top_var_stage != TOP_VAR_STAGE_NONE || top_hit_event_pending == TRUE)
+        {
+            // 状态机切换：操作手一旦给出移动意图，立即退出变速小陀螺并回到常态 15rad/s
+            reset_top_spin_state_machine();
+        }
+        return TOP_WZ_ANGLE_STAND;
+    }
+
+    if (valid_hit_event == TRUE)
+    {
+        if (top_no_move_confirmed == TRUE)
+        {
+            // 状态机切换：静止窗口内检测到装甲模块被弹丸攻击导致的扣血，进入/重启阶梯变速小陀螺
+            start_top_var_spin(now_ms);
+            top_hit_event_pending = FALSE;
+            top_hit_event_pending_start_ms = 0U;
+            return get_top_var_stage_speed(top_var_stage);
+        }
+
+        top_hit_event_pending = TRUE;
+        top_hit_event_pending_start_ms = now_ms;
+    }
+
+    if (top_hit_event_pending == TRUE)
+    {
+        if (top_no_move_confirmed == TRUE)
+        {
+            // 状态机切换：刚恢复静止确认时补触发上一拍受击，避免事件在重新静止的空档里被吃掉
+            start_top_var_spin(now_ms);
+            top_hit_event_pending = FALSE;
+            top_hit_event_pending_start_ms = 0U;
+            return get_top_var_stage_speed(top_var_stage);
+        }
+        else if ((now_ms - top_hit_event_pending_start_ms) > TOP_NO_MOVE_CONFIRM_TIME_MS)
+        {
+            top_hit_event_pending = FALSE;
+            top_hit_event_pending_start_ms = 0U;
+        }
+    }
+
+    if (top_spin_state == TOP_SPIN_VAR_SPIN)
+    {
+        const uint32_t stage_elapsed_ms = now_ms - top_var_stage_start_ms;
+
+        if (top_var_stage == TOP_VAR_STAGE_1 && stage_elapsed_ms >= TOP_WZ_VAR_STAGE1_TIME_MS)
+        {
+            // 状态机切换：Stage1 -> Stage2，继续提升到受击峰值小陀螺速度
+            top_var_stage = TOP_VAR_STAGE_2;
+            top_var_stage_start_ms = now_ms;
+        }
+        else if (top_var_stage == TOP_VAR_STAGE_2 && stage_elapsed_ms >= TOP_WZ_VAR_STAGE2_TIME_MS)
+        {
+            // 状态机切换：Stage2 -> Stage3，从峰值回落到过渡速度
+            top_var_stage = TOP_VAR_STAGE_3;
+            top_var_stage_start_ms = now_ms;
+        }
+        else if (top_var_stage == TOP_VAR_STAGE_3 && stage_elapsed_ms >= TOP_WZ_VAR_STAGE3_TIME_MS)
+        {
+            // 状态机切换：变速序列结束，回到常态小陀螺 15rad/s
+            reset_top_spin_state_machine();
+            return TOP_WZ_ANGLE_STAND;
+        }
+
+        return get_top_var_stage_speed(top_var_stage);
+    }
+
+    return TOP_WZ_ANGLE_STAND;
 }
 
 fp32 Chassis::calc_top_feedforward_delay(fp32 relative_omega_abs)
@@ -366,36 +569,13 @@ void Chassis::set_contorl()
         y.speed_set = -(-sin_yaw * vx_set + cos_yaw * vy_set);
 
 
-        //小陀螺模式
-        if (KEY_CHASSIS_TOP_CLICK && top_switch == FALSE)
-        {
-           top_switch = TRUE;
-        }
-        else if (KEY_CHASSIS_TOP_CLICK && top_switch == TRUE)
-        {
-            top_switch = FALSE;
-        }
-        if (top_switch == TRUE)
-        {
-            z.speed_set = angle_set;
-        }
-        else
-        {
-            z.speed_set = 0;
-        }
+        z.speed_set = angle_set;
 
         x.speed_set = fp32_constrain(x.speed_set, x.min_speed, x.max_speed);
         y.speed_set = fp32_constrain(y.speed_set, y.min_speed, y.max_speed);
         z.speed_set = fp32_constrain(z.speed_set, z.min_speed, z.max_speed);
 
-        if (top_switch == TRUE)
-        {
-            update_top_tune_debug(vx_set, vy_set, feedforward_delay, feedforward_delta_angle);
-        }
-        else
-        {
-            clear_top_tune_debug();
-        }
+        update_top_tune_debug(vx_set, vy_set, feedforward_delay, feedforward_delta_angle);
          
     }
     else if (chassis_behaviour_mode == CHASSIS_FREE)
@@ -565,8 +745,6 @@ void Chassis::chassis_zero_force_control(fp32 *vx_can_set, fp32 *vy_can_set, fp3
 
 
 
-fp32 top_wz_ctrl = TOP_WZ_ANGLE_STAND; //变速小陀螺
-uint8_t top_wz_ctrl_i = 0;
 /**
  * @brief          底盘跟随云台的行为状态机下，底盘模式是跟随云台角度，底盘旋转速度会根据角度差计算底盘旋转的角速度
  * @author         RM
@@ -585,30 +763,16 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
     chassis_rc_to_control_vector(vx_set, vy_set);
 
-   // /**************************小陀螺控制输入********************************/
-    //单击F开启和关闭小陀螺
-    if (chassis_behaviour_mode == CHASSIS_TOP) //开启小陀螺
+    if (top_switch == FALSE)
     {
-        top_switch = 1;   //调试自瞄，暂时关小陀螺 
+        reset_top_spin_state_machine();
+        last_referee_hp = referee.current_HP;
+        referee_hp_initialized = TRUE;
+        *angle_set = 0.0f;
+        return;
     }
-    // else //关闭小陀螺
-    // {
-    //     top_switch = 0;
-    // }
 
-    if (top_switch == 1)
-    {
-        if ((fabs(*vx_set) < 0.001f) && (fabs(*vy_set) < 0.001f))
-        {
-            top_angle = TOP_WZ_ANGLE_STAND;//top_wz_ctrl;
-        }
-        else
-            top_angle = 20.0;
-    }
-    else
-    {
-        top_angle = 0;
-    }
+    top_angle = update_top_spin_command(HAL_GetTick());
 
 		
     *angle_set = top_angle;

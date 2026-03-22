@@ -14,8 +14,10 @@ public:
     uint16_t chassis_power_buffer;  // 底盘缓冲能量 
     uint16_t launching_frequency;   // 当前射频
     float initial_speed;            // 当前射速
+    uint8_t armor_id;               //装甲板id
+    uint8_t HP_deduction_reason;    //扣血原因
 
-    void unpack_from_can(uint8_t data[12]);
+    void unpack_from_can(const uint8_t data[13]);
 };
 
 extern Referee referee;

@@ -62,6 +62,8 @@
 //摇杆死区
 #define CHASSIS_RC_DEADLINE 10
 
+#define TOP_MOVE_INTENT_RC_DEADLINE 30
+
 #define MOTOR_SPEED_TO_CHASSIS_SPEED_VX 0.25f//0.50f
 #define MOTOR_SPEED_TO_CHASSIS_SPEED_VY 0.25f
 #define MOTOR_SPEED_TO_CHASSIS_SPEED_WZ 0.25f
@@ -70,7 +72,7 @@
 
 //底盘3508最大can发送电流值
 #define MAX_MOTOR_CAN_CURRENT 16000.0f
-#define CHASSIS_POWER_LIMIT_W 98.0f
+#define CHASSIS_POWER_LIMIT_W 120.0f
 #define CHASSIS_POWER_MODEL_K0 0.2962f
 #define CHASSIS_POWER_MODEL_K1 0.0f
 #define CHASSIS_POWER_MODEL_K2 0.1519f
@@ -89,7 +91,6 @@
 #define KEY_CHASSIS_LEFT            IF_KEY_PRESSED_A_VT13
 #define KEY_CHASSIS_RIGHT           IF_KEY_PRESSED_D_VT13
 
-#define KEY_CHASSIS_TOP_CLICK             (!IF_KEY_PRESSED_G_VT13_LAST && IF_KEY_PRESSED_G_VT13)
 // #define KEY_CHASSIS_SWING           if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_SWING)
 // #define KEY_CHASSIS_PISA            if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_PISA)
 // #define KEY_CHASSIS_SUPER_CAP       if_key_singal_pessed(chassis_RC, last_chassis_RC, KEY_PRESSED_CHASSIS_SUPER_CAP)
@@ -109,9 +110,21 @@
 //底盘运动过程最大旋转速度
 #define NORMAL_MAX_CHASSIS_SPEED_Z 14.0f
 
-//原地旋转小陀螺下Z轴转速
-// #define TOP_WZ_ANGLE_STAND 17.0f //原来的速度
-#define TOP_WZ_ANGLE_STAND 20.0f
+//原地旋转小陀螺下Z轴常态转速
+#define TOP_WZ_ANGLE_STAND 4.0f
+//小陀螺开关 0关 1开
+#define TOP_SWITCH_DEFAULT 0
+
+//受击后阶梯变速小陀螺参数
+#define TOP_WZ_ANGLE_VAR_STAGE1 16.0f
+#define TOP_WZ_ANGLE_VAR_STAGE2 24.0f
+#define TOP_WZ_ANGLE_VAR_STAGE3 16.0f
+#define TOP_WZ_VAR_STAGE1_TIME_MS 1000U
+#define TOP_WZ_VAR_STAGE2_TIME_MS 2000U
+#define TOP_WZ_VAR_STAGE3_TIME_MS 1000U
+
+//只有在操作手连续无移动意图一段时间后，才允许受击触发变速小陀螺
+#define TOP_NO_MOVE_CONFIRM_TIME_MS 50U
 
 //小陀螺模式 底盘相对云台的前馈补偿 全部参数
 #define TOP_RELATIVE_FF_DELAY_MIN 0.030f
@@ -175,6 +188,22 @@ typedef enum
 
 
 } chassis_mode_e; 
+
+//CHASSIS_TOP 内部的二级状态机：常态小陀螺 / 受击后变速小陀螺
+typedef enum
+{
+    TOP_SPIN_STEADY = 0,
+    TOP_SPIN_VAR_SPIN,
+} top_spin_state_e;
+
+//受击后阶梯变速小陀螺的阶段状态机
+typedef enum
+{
+    TOP_VAR_STAGE_NONE = 0,
+    TOP_VAR_STAGE_1,
+    TOP_VAR_STAGE_2,
+    TOP_VAR_STAGE_3,
+} top_var_stage_e;
 
 struct speed_t
 {
@@ -248,6 +277,19 @@ public:
     volatile fp32 power_estimate_raw_w;
     volatile fp32 power_budget_w;
 
+    //CHASSIS_TOP 内部受击变速小陀螺状态机数据
+    top_spin_state_e top_spin_state;
+    top_var_stage_e top_var_stage;
+    uint32_t top_var_stage_start_ms;
+    uint32_t top_no_move_start_ms;
+    uint32_t top_hit_event_pending_start_ms;
+    bool_t top_no_move_timer_started;
+    bool_t top_no_move_confirmed;
+    bool_t top_move_intent;
+    bool_t top_hit_event_pending;
+    uint16_t last_referee_hp;
+    bool_t referee_hp_initialized;
+
     
 
 
@@ -286,6 +328,19 @@ public:
     fp32 calc_top_feedforward_delay(fp32 relative_omega_abs);
 
     fp32 calc_top_feedforward_delta_angle(fp32 *feedforward_delay);
+
+    //CHASSIS_TOP 内部受击变速小陀螺状态机辅助函数
+    void reset_top_spin_state_machine();
+
+    bool_t chassis_has_move_intent();
+
+    void update_top_no_move_confirm(uint32_t now_ms);
+
+    bool_t consume_valid_hit_event();
+
+    void start_top_var_spin(uint32_t now_ms);
+
+    fp32 update_top_spin_command(uint32_t now_ms);
 
     void clear_top_tune_debug();
 

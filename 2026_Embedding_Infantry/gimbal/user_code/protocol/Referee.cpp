@@ -2,8 +2,13 @@
 
 Referee referee;
 
-void Referee::unpack_from_can(uint8_t data[12])
+void Referee::unpack_from_can(const uint8_t data[13])
 {
+    if (data == 0)
+    {
+        return;
+    }
+
     // 0: 高4位为颜色，低4位为比赛进程
     this->color = (data[0] >> 4) & 0x0F;
     this->game_progress = data[0] & 0x0F;
@@ -24,4 +29,8 @@ void Referee::unpack_from_can(uint8_t data[12])
     // 10-11: 射速 (发送端乘了100，这里除以100.0f还原为float)
     uint16_t speed_int = (uint16_t)(data[10] | (data[11] << 8));
     this->initial_speed = (float)speed_int / 100.0f;
+
+    // 12: robot_hurt 扩展字节，低4位为armor_id，高4位为扣血原因
+    this->armor_id = data[12] & 0x0F;
+    this->HP_deduction_reason = (data[12] >> 4) & 0x0F;
 }

@@ -49,8 +49,8 @@
 
 
 
-#define PITCH_MAX_ANGLE -0.245f
-#define PITCH_MIN_ANGLE -0.45f  
+#define PITCH_MAX_ANGLE 0.22f
+#define PITCH_MIN_ANGLE -0.27f  
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
 #define GIMBAL_ACCEL_PITCH_NUM 0.3333333333f
@@ -74,7 +74,7 @@
 
 //云台 遥控器速度
 #define YAW_RC_SEN  -0.00001f // 右手系 z轴逆时针为正 但是遥控器通道向右为正 故加负号
-#define PITCH_RC_SEN -0.0000015f
+#define PITCH_RC_SEN -0.000004f
 
 //云台 鼠标速度
 #define YAW_MOUSE_SEN   -0.0005f

@@ -82,13 +82,13 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
 		//bus_off_recovery_count++; 
 	}
 }
-
 uint8_t rx_data1[8] = {0};
-uint8_t referee_rx_data[12] = {0};
+uint8_t referee_rx_data[13] = {0};
 uint8_t referee_frame0_ready = 0U;
 uint16_t id1;
 void fdcan1_rx_callback(void)
 {
+	std::memset(rx_data1, 0, sizeof(rx_data1));
 	id1=fdcanx_receive(&hfdcan1, rx_data1);
 	switch (id1)
 	{
@@ -117,15 +117,17 @@ void fdcan1_rx_callback(void)
 		break;
 	case CAN_REFEREE_DATA_ID:
 		std::memcpy(referee_rx_data, rx_data1, sizeof(rx_data1));
-		std::memset(referee_rx_data + 8, 0, 4);
+		std::memset(referee_rx_data + 8, 0, 5);
 		referee_frame0_ready = 1U;
 		break;
 	case CAN_REFEREE_DATA_EXT_ID:
 		if (referee_frame0_ready != 0U)
 		{
-			std::memcpy(referee_rx_data + 8, rx_data1, 4);
+			// 扩展帧按 5 字节预留，第 5 字节用于 robot_hurt 的 armor_id/reason
+			std::memcpy(referee_rx_data + 8, rx_data1, 5);
 			referee.unpack_from_can(referee_rx_data);
 			simple_ref_test_on_referee(referee_rx_data);
+			referee_frame0_ready = 0U;
 		}
 		break;
 
@@ -189,7 +191,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		
 		vt13.unpack();
-		HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
+		HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	}
 #endif
 
@@ -205,7 +207,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {	
 	#if YAW_SYSID_ENABLE == 0
 	if (huart->Instance == UART_VT13){
-	HAL_UARTEx_ReceiveToIdle_IT(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
+	HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
 	}
 	#endif

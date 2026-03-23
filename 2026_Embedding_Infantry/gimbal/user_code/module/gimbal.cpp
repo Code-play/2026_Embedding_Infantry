@@ -1,5 +1,6 @@
 #include "gimbal.h"
 #include "Serialplot.h"
+#include "chassis.h"
 
 extern Serialplot serialplot;
 
@@ -116,6 +117,195 @@ bool_t auto_switch = false; //自瞄开关
 
 //云台模块 对象
 Gimbal gimbal;
+
+static fp32 constrain_symmetric(fp32 value, fp32 limit)
+{
+    return fp32_constrain(value, -limit, limit);
+}
+
+static uint8_t vision_delta_mode_allowed(void)
+{
+    return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+}
+
+static void vision_delta_sync_setpoint_to_feedback(void)
+{
+    gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
+    gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
+    gimbal.gimbal_pitch_motor.encode_angle_set = gimbal.gimbal_pitch_motor.encode_angle;
+
+    gimbal.gimbal_yaw_motor.speed_pid.Clear();
+    gimbal.gimbal_yaw_motor.encode_angle_pid.Clear();
+    gimbal.gimbal_yaw_motor.gyro_angle_pid.Clear();
+    gimbal.gimbal_pitch_motor.speed_pid.Clear();
+    gimbal.gimbal_pitch_motor.encode_angle_pid.Clear();
+}
+
+static void vision_delta_enter_acquire(void)
+{
+    vision_delta_sync_setpoint_to_feedback();
+    vision.clear_lock_qualification();
+    vision.rt.last_rx_tick = 0U;
+    vision.rt.fresh = 0U;
+    vision.rt.consumed = 1U;
+    vision.rt.timeout = 0U;
+    vision.rt.target_lost_count = 0U;
+    vision.rt.state = VISION_ACQUIRE;
+}
+
+static void vision_delta_enter_lost_hold(void)
+{
+    vision.clear_lock_qualification();
+    vision.rt.fresh = 0U;
+    vision.rt.consumed = 1U;
+    vision.rt.timeout = 1U;
+    vision.rt.target_lost_count = 0U;
+    vision.rt.state = VISION_LOST_HOLD;
+}
+
+static void vision_delta_disable(void)
+{
+    vision.reset_runtime_state(0U);
+}
+
+static void vision_delta_update_lock_qualification(void)
+{
+    if (vision.vision_recv_data.centre_lock != 0U)
+    {
+        if (vision.rt.lock_enter_count < vision.delta_param.lock_enter_threshold)
+        {
+            vision.rt.lock_enter_count++;
+        }
+        vision.rt.lock_exit_count = 0U;
+
+        if (vision.rt.lock_enter_count >= vision.delta_param.lock_enter_threshold)
+        {
+            vision.rt.state = VISION_TRACK_LOCKED;
+            vision.rt.fire_qualified = 1U;
+        }
+        else
+        {
+            vision.rt.state = VISION_TRACK_UNLOCKED;
+            vision.rt.fire_qualified = 0U;
+        }
+    }
+    else
+    {
+        vision.rt.lock_enter_count = 0U;
+        if (vision.rt.lock_exit_count < vision.delta_param.lock_exit_threshold)
+        {
+            vision.rt.lock_exit_count++;
+        }
+        vision.rt.fire_qualified = 0U;
+        if (vision.rt.lock_exit_count >= vision.delta_param.lock_exit_threshold)
+        {
+            vision.rt.state = VISION_TRACK_UNLOCKED;
+        }
+    }
+}
+
+static void vision_delta_process_frame(void)
+{
+    if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
+    {
+        return;
+    }
+
+    if (vision.vision_recv_data.identify_target == 0U)
+    {
+        if (vision.rt.state == VISION_ACQUIRE)
+        {
+            vision.clear_lock_qualification();
+            vision.rt.fresh = 0U;
+            vision.rt.consumed = 1U;
+            return;
+        }
+
+        if (vision.rt.target_lost_count < vision.delta_param.target_lost_threshold)
+        {
+            vision.rt.target_lost_count++;
+        }
+
+        vision.clear_lock_qualification();
+
+        if (vision.rt.target_lost_count >= vision.delta_param.target_lost_threshold)
+        {
+            vision_delta_enter_lost_hold();
+        }
+
+        vision.rt.fresh = 0U;
+        vision.rt.consumed = 1U;
+        return;
+    }
+
+    vision.rt.target_lost_count = 0U;
+    vision.rt.timeout = 0U;
+
+    if (vision.rt.state == VISION_ACQUIRE)
+    {
+        vision.rt.state = VISION_TRACK_UNLOCKED;
+    }
+
+    gimbal.gimbal_yaw_motor.gyro_angle_set = rad_format(
+        gimbal.gimbal_yaw_motor.gyro_angle_set +
+        constrain_symmetric(vision.vision_recv_data.yaw_angle * vision.delta_param.k_yaw,
+                            vision.delta_param.yaw_step_max));
+
+    gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(
+        gimbal.gimbal_pitch_motor.encode_angle_set +
+        constrain_symmetric(vision.vision_recv_data.pitch_angle * vision.delta_param.k_pitch,
+                            vision.delta_param.pitch_step_max),
+        PITCH_MIN_ANGLE,
+        PITCH_MAX_ANGLE);
+
+    vision_delta_update_lock_qualification();
+
+    vision.rt.fresh = 0U;
+    vision.rt.consumed = 1U;
+}
+
+static void vision_delta_update_runtime(void)
+{
+    const uint32_t now = HAL_GetTick();
+
+    if (vision_delta_mode_allowed() == 0U)
+    {
+        vision_delta_disable();
+        return;
+    }
+
+    if (vision.rt.state == VISION_DISABLED)
+    {
+        vision_delta_enter_acquire();
+        return;
+    }
+
+    if (vision.rt.last_rx_tick != 0U &&
+        (now - vision.rt.last_rx_tick) > vision.delta_param.vision_timeout_ms)
+    {
+        if (vision.rt.state == VISION_TRACK_UNLOCKED || vision.rt.state == VISION_TRACK_LOCKED)
+        {
+            vision_delta_enter_lost_hold();
+            return;
+        }
+
+        vision.rt.timeout = 1U;
+        vision.clear_lock_qualification();
+        vision.rt.fresh = 0U;
+        vision.rt.consumed = 1U;
+        return;
+    }
+
+    vision.rt.timeout = 0U;
+
+    if (vision.rt.state == VISION_LOST_HOLD)
+    {
+        vision_delta_enter_acquire();
+        return;
+    }
+
+    vision_delta_process_frame();
+}
 
 // Yaw0 Pitch1
 //弧度制需要控制精度在0.01rad以内，角度制需要控制精度在0.5度以内
@@ -593,10 +783,12 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
         return;
     }
 
-   // 当在自瞄模式下且识别到目标,云台控制权交给mini pc
-   if ( vision.vision_if_find_target() == TRUE && auto_switch==true)
+#if VISION_CTRL_MODE == VISION_CTRL_MODE_DELTA
+    vision_delta_update_runtime();
+
+   if ((vision.rt.state == VISION_TRACK_UNLOCKED || vision.rt.state == VISION_TRACK_LOCKED) &&
+       vision_delta_mode_allowed() != 0U)
    {
-       vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set); //获取yaw 和 pitch的绝对角度
        *pitch = 0;
        *yaw = 0;
        BSP_Buzzer_Off();
@@ -612,7 +804,27 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
     
         BSP_Buzzer_On();
+    }
+#else
+   if ( vision.vision_if_find_target() == TRUE && auto_switch==true)
+   {
+       vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set);
+       *pitch = 0;
+       *yaw = 0;
+       BSP_Buzzer_Off();
    }
+   else
+   {
+        fp32 yaw_channel = 0, pitch_channel = 0;
+        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
+        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+  
+        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
+        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+    
+        BSP_Buzzer_On();
+   }
+#endif
 }
 
 int Gimbal::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
@@ -635,4 +847,3 @@ fp32 Gimbal::angle_to_rad(fp32 angle)
 {
     return angle * PI / 180.0f;
 }
-

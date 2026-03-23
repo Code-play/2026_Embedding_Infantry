@@ -18,12 +18,25 @@
 #define VISION_SEND_LEN_PACKED 19 //发送数据包长度
 #define VISION_READ_LEN_PACKED 18 //接受数据包长度
 
+#define VISION_CTRL_MODE_ABS 0
+#define VISION_CTRL_MODE_DELTA 1
+#define VISION_CTRL_MODE VISION_CTRL_MODE_DELTA // 切回原目标值模式时改成 VISION_CTRL_MODE_ABS
+
 typedef enum
 {
 	VISION_MANU = 0,
 	VISION_BUFF = 1,
 	VISION_AUTO = 2,
 } VisionActData_t; //视觉模式选择
+
+typedef enum
+{
+	VISION_DISABLED = 0,
+	VISION_ACQUIRE,
+	VISION_TRACK_UNLOCKED,
+	VISION_TRACK_LOCKED,
+	VISION_LOST_HOLD,
+} vision_ctrl_state_e;
 
 // STM32接收,直接将串口接收到的数据拷贝进结构体 18帧
 typedef __packed struct // 18 Byte
@@ -33,8 +46,8 @@ typedef __packed struct // 18 Byte
 	uint8_t CmdID; //指令
 
 	/* 数据 */
-	float pitch_angle;
-	float yaw_angle;
+	float pitch_angle;      // ABS: pitch目标值; DELTA: pitch偏差值
+	float yaw_angle;        // ABS: yaw目标值;   DELTA: yaw偏差值
 	float distance;			 //距离
 	uint8_t centre_lock;	 //是否瞄准到了中间  0没有  1瞄准到了
 	uint8_t identify_target; //视野内是否有目标/是否识别到了目标   0否  1是
@@ -62,11 +75,38 @@ typedef __packed struct
 
 } VisionSendData_t;
 
+typedef struct
+{
+	volatile uint32_t last_rx_tick;
+	volatile uint8_t fresh;
+	volatile uint8_t consumed;
+	volatile uint8_t timeout;
+	uint8_t lock_enter_count;
+	uint8_t lock_exit_count;
+	uint8_t target_lost_count;
+	volatile uint8_t fire_qualified;
+	vision_ctrl_state_e state;
+} VisionRuntimeState;
+
+typedef struct
+{
+	uint16_t vision_timeout_ms;
+	uint8_t lock_enter_threshold;
+	uint8_t lock_exit_threshold;
+	uint8_t target_lost_threshold;
+	fp32 k_yaw;
+	fp32 k_pitch;
+	fp32 yaw_step_max;
+	fp32 pitch_step_max;
+} VisionDeltaParam;
+
 class Vision
 {
 public:
     VisionRecvData_t vision_recv_data;
     VisionSendData_t vision_send_data;
+    VisionRuntimeState rt;
+    VisionDeltaParam delta_param;
 
     //数据接收
     uint8_t Rx_Buffer[ VISION_READ_LEN_PACKED];
@@ -76,6 +116,8 @@ public:
     void send();
     void unpack();
 	void vision_get_angle(fp32 *yaw, fp32 *pitch);
+    void reset_runtime_state(uint8_t clear_last_rx_tick);
+    void clear_lock_qualification();
    
 	bool_t vision_if_find_target();
 

@@ -177,12 +177,21 @@ void fdcan3_rx_callback(void)
 
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
-	
+	HAL_UART_RxEventTypeTypeDef rx_event_type = HAL_UARTEx_GetRxEventType(huart);
 
 	 if (huart->Instance == UART_VISION)
 	 {
-	 	vision.unpack();
+	 	if (rx_event_type == HAL_UART_RXEVENT_TC &&
+	 		 Size == vision.Rx_Buffer_Size)
+	 	{
+	 		vision.unpack();
+	 	}
+
 	 	HAL_UARTEx_ReceiveToIdle_DMA(huart, vision.Rx_Buffer , vision.Rx_Buffer_Size);
+	 	if (huart->hdmarx != NULL)
+	 	{
+	 		__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);
+	 	}
 		
 	 }
 

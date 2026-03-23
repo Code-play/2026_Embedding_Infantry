@@ -1,11 +1,49 @@
 #include "Vision.h"
 
+#include <cstring>
+
 extern IMU imu;
+
+void Vision::clear_lock_qualification()
+{
+    rt.lock_enter_count = 0U;
+    rt.lock_exit_count = 0U;
+    rt.fire_qualified = 0U;
+}
+
+void Vision::reset_runtime_state(uint8_t clear_last_rx_tick)
+{
+    if (clear_last_rx_tick != 0U)
+    {
+        rt.last_rx_tick = 0U;
+    }
+
+    rt.fresh = 0U;
+    rt.consumed = 1U;
+    rt.timeout = 0U;
+    rt.target_lost_count = 0U;
+    clear_lock_qualification();
+    rt.state = VISION_DISABLED;
+}
 
 void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size)
 {
     this->Rx_Buffer_Size = Rx_buf_size;
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
+
+    memset(&vision_recv_data, 0, sizeof(vision_recv_data));
+    memset(&vision_send_data, 0, sizeof(vision_send_data));
+
+    reset_runtime_state(1U);
+
+    delta_param.vision_timeout_ms = 40U;
+    delta_param.lock_enter_threshold = 2U;
+    delta_param.lock_exit_threshold = 1U;
+    delta_param.target_lost_threshold = 1U;
+    delta_param.k_yaw = 0.012f;
+    delta_param.k_pitch = 0.04f;
+    delta_param.yaw_step_max = 0.03f;
+    delta_param.pitch_step_max = 0.008f;
 }
 
 uint8_t vision_send_pack[50] = {0};
@@ -51,6 +89,11 @@ if (Rx_Buffer[0] == VISION_BEGIN)
     //接收数据拷贝
     memcpy(&(this->vision_recv_data), Rx_Buffer, VISION_READ_LEN_PACKED);
 
+    rt.last_rx_tick = HAL_GetTick();
+    rt.fresh = 1U;
+    rt.consumed = 0U;
+    rt.timeout = 0U;
+
 
     // //帧计算
     // Vision_Time_Test[NOW] = xTaskGetTickCount();
@@ -62,7 +105,6 @@ if (Rx_Buffer[0] == VISION_BEGIN)
 
 void Vision::vision_get_angle(fp32 *yaw, fp32 *pitch)
 {
-    //计算绝对角度
     *yaw = this->vision_recv_data.yaw_angle;
     *pitch = this->vision_recv_data.pitch_angle;
 }

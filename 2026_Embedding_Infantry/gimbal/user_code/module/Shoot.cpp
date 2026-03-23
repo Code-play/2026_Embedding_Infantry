@@ -179,7 +179,11 @@ void Shoot::set_mode()
         }
     }
     else if(switch_is_up(shoot_rc->rc.mode_sw)) {
+#if VISION_CTRL_MODE == VISION_CTRL_MODE_DELTA
+        if ((vision.rt.fire_qualified != 0U) || IF_MOUSE_PRESSED_LEFT_VT13){
+#else
         if ((vision.vision_recv_data.centre_lock) || IF_MOUSE_PRESSED_LEFT_VT13){
+#endif
             
             shoot_mode = SHOOT_CONTINUE_BULLET;
         }
@@ -361,7 +365,7 @@ void Shoot::solve()
 void Shoot::output()
 {
         // 发送电流  yyh暂停摩擦轮太耗电
-         can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+        // can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
         // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }

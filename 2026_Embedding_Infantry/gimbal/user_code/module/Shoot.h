@@ -65,7 +65,7 @@
 
 //摩擦轮电机rmp 变化成 旋转速度的比例
 #define FRIC_RPM_TO_SPEED 0.000415809748903494517209f
-#define FRIC_STD_SPEED_RATIO 0.43f //摩擦轮规范速度倍率
+#define FRIC_STD_SPEED_RATIO 0.44f //摩擦轮规范速度倍率
 
 #define FRIC_REQUIRE_SPEED_RMP 500.0f
 #define FRIC_MAX_SPEED_RMP 4000.0f

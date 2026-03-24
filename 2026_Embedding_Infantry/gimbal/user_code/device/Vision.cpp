@@ -36,14 +36,14 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
 
     reset_runtime_state(1U);
 
-    delta_param.vision_timeout_ms = 40U;
+    delta_param.vision_timeout_ms = 60U;
     delta_param.lock_enter_threshold = 2U;
     delta_param.lock_exit_threshold = 1U;
     delta_param.target_lost_threshold = 1U;
-    delta_param.k_yaw = 0.012f;
-    delta_param.k_pitch = 0.04f;
-    delta_param.yaw_step_max = 0.03f;
-    delta_param.pitch_step_max = 0.008f;
+    delta_param.k_yaw = 0.1299998f;
+    delta_param.k_pitch = 0.103000f;
+    delta_param.yaw_step_max = 0.299989f;
+    delta_param.pitch_step_max = 0.132998f;
 }
 
 uint8_t vision_send_pack[50] = {0};

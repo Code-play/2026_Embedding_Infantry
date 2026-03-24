@@ -69,7 +69,20 @@ void Can_receive::can_cmd_dji_motor(int16_t current1, int16_t current2, int16_t 
     fdcanx_send_data(&CHASSIS_CAN, ID, can_send_data, sizeof(can_send_data));
 }
 
+void Can_receive::send_ui_board_com(uint8_t _right_button,uint8_t _top_switch,float _distance,uint16_t ID){
+	// 将 float 的内存数据强制转换为 32 位无符号整数以便进行移位操作
+	uint32_t distance_bits = *(uint32_t*)&_distance;
 
+	can_send_data[0] = _right_button;
+	can_send_data[1] = _top_switch;
+	can_send_data[2] = (uint8_t)(distance_bits >> 24);
+	can_send_data[3] = (uint8_t)(distance_bits >> 16);
+	can_send_data[4] = (uint8_t)(distance_bits >> 8);
+	can_send_data[5] = (uint8_t)distance_bits;
+	can_send_data[6] = 0;
+	can_send_data[7] = 0;
+	fdcanx_send_data(&CHASSIS_CAN, ID, can_send_data, sizeof(can_send_data));
+}
 
 /**
  * @brief          DM电机电流接收(云台上为yaw轴和pitch轴电机)
@@ -108,7 +121,6 @@ void Can_receive::get_shoot_motor_measure(uint8_t num, uint8_t data[8])
     shoot_motor[num].given_current = (int16_t)(data[4] << 8 | data[5]);
     shoot_motor[num].temperate = data[6];
 }
-
 
 
 //---------------------------达妙电机控制相关函数 start----------------------//
@@ -221,4 +233,3 @@ const dji_motor_measure_t *Can_receive::get_motor_chassis_measure_point(uint8_t 
 {
     return &chassis_motive_motor[i];
 }
-

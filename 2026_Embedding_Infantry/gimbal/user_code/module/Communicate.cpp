@@ -30,8 +30,10 @@ void Communicate::init()
 
 void Communicate::run()
 {
-  	//板间通讯已化作时代炮灰
-	
+  	//板间通讯回来了！
+	uint8_t top_judge = (vt13.vt13_rc_ctrl.rc.mode_sw == 2);
+
+	can_receive.send_ui_board_com(vt13.vt13_rc_ctrl.rc.right_button,top_judge,vision.vision_recv_data.distance,0x801);
 	//视觉通讯
 	vision.send();
 }

@@ -40,10 +40,16 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
     delta_param.lock_enter_threshold = 2U;
     delta_param.lock_exit_threshold = 1U;
     delta_param.target_lost_threshold = 1U;
+//平移无预测
     delta_param.k_yaw = 0.1299998f;
     delta_param.k_pitch = 0.103000f;
     delta_param.yaw_step_max = 0.299989f;
     delta_param.pitch_step_max = 0.132998f;
+//仅仅旋转无预测
+    // delta_param.k_yaw = 0.090000f;
+    // delta_param.k_pitch = 0.06000f;
+    // delta_param.yaw_step_max = 0.061333f;
+    // delta_param.pitch_step_max = 0.0532f;
 }
 
 uint8_t vision_send_pack[50] = {0};

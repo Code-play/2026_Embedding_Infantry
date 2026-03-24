@@ -700,24 +700,24 @@ void Gimbal::output()
     final_tor = test_tor * cos(deviation_angle);
      gimbal_yaw_motor.current_give = fuck*gimbal_yaw_motor.current_give;
 
-#if YAW_SYSID_ENABLE
-    if (serialplot.is_yaw_sysid_mode_active() != 0U)
-    {
-        yaw_bias_fade_enable = 0U;
-    }
-#else
-    if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
-    {
-        if (gimbal_mode == GIMBAL_TOP)
-        {
-            yaw_control_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
-        }
-        else
-        {
-            yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.encode_angle);
-        }
-    }
-#endif
+// #if YAW_SYSID_ENABLE
+//     if (serialplot.is_yaw_sysid_mode_active() != 0U)
+//     {
+//         yaw_bias_fade_enable = 0U;
+//     }
+// #else
+//     if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
+//     {
+//         if (gimbal_mode == GIMBAL_TOP)
+//         {
+//             yaw_control_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
+//         }
+//         else
+//         {
+//             yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.encode_angle);
+//         }
+//     }
+// #endif
     gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give, yaw_control_error, gimbal_yaw_motor.speed, yaw_bias_fade_enable);
  	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了

@@ -143,6 +143,9 @@ fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
 void ENABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
 void DISABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
 
+//UI数据板间通讯
+void send_ui_board_com(uint8_t _right_button,uint8_t _top_switch,float _distance,uint16_t ID);
+
 };
 
 #endif

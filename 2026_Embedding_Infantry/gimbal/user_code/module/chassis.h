@@ -111,9 +111,9 @@
 #define NORMAL_MAX_CHASSIS_SPEED_Z 14.0f
 
 //原地旋转小陀螺下Z轴常态转速
-#define TOP_WZ_ANGLE_STAND 4.0f
+#define TOP_WZ_ANGLE_STAND 8.0f
 //小陀螺开关 0关 1开
-#define TOP_SWITCH_DEFAULT 1
+#define TOP_SWITCH_DEFAULT 0
 
 //受击后阶梯变速小陀螺参数
 #define TOP_WZ_ANGLE_VAR_STAGE1 16.0f

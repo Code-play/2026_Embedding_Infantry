@@ -36,7 +36,7 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
 
     reset_runtime_state(1U);
 
-    delta_param.vision_timeout_ms = 60U;
+    delta_param.vision_timeout_ms = 40U;
     delta_param.lock_enter_threshold = 2U;
     delta_param.lock_exit_threshold = 1U;
     delta_param.target_lost_threshold = 1U;

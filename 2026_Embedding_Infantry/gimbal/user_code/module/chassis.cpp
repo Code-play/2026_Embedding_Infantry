@@ -748,6 +748,12 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
 
     //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
     chassis_rc_to_control_vector(vx_set, vy_set);
+    
+    if (IF_MOUSE_PRESSED_MID_VT13_LAST && !IF_MOUSE_PRESSED_MID_VT13)
+    {
+        // 鼠标中键点击事件，切换小陀螺开关状态
+        top_switch = !top_switch;
+    }
 
     if (top_switch == FALSE)
     {

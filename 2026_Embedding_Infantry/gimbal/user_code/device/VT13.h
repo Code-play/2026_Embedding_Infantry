@@ -73,6 +73,11 @@
 #define IF_MOUSE_PRESSED_RIGH_VT13    (vt13.vt13_rc_ctrl.mouse.press_r == 1)
 #define IF_MOUSE_PRESSED_MID_VT13     (vt13.vt13_rc_ctrl.mouse.middle == 1)
 
+/*上一帧鼠标按键状态检测*/
+#define IF_MOUSE_PRESSED_LEFT_VT13_LAST    (vt13.last_vt13_rc_ctrl.mouse.press_l == 1)
+#define IF_MOUSE_PRESSED_RIGH_VT13_LAST    (vt13.last_vt13_rc_ctrl.mouse.press_r == 1)
+#define IF_MOUSE_PRESSED_MID_VT13_LAST     (vt13.last_vt13_rc_ctrl.mouse.middle == 1)
+
 /* 获取鼠标移动速度 */
 #define MOUSE_X_MOVE_SPEED_VT13    (vt13.vt13_rc_ctrl.mouse.x)
 #define MOUSE_Y_MOVE_SPEED_VT13    (vt13.vt13_rc_ctrl.mouse.y)

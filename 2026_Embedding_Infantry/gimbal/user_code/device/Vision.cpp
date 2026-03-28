@@ -41,15 +41,15 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
     delta_param.lock_exit_threshold = 1U;
     delta_param.target_lost_threshold = 1U;
 //平移无预测
-    delta_param.k_yaw = 0.1299998f;
-    delta_param.k_pitch = 0.103000f;
-    delta_param.yaw_step_max = 0.299989f;
-    delta_param.pitch_step_max = 0.132998f;
-//仅仅旋转无预测
-    // delta_param.k_yaw = 0.090000f;
-    // delta_param.k_pitch = 0.06000f;
-    // delta_param.yaw_step_max = 0.061333f;
-    // delta_param.pitch_step_max = 0.0532f;
+    // delta_param.k_yaw = 0.1299998f;
+    // delta_param.k_pitch = 0.103000f;
+    // delta_param.yaw_step_max = 0.299989f;
+    // delta_param.pitch_step_max = 0.132998f;
+//仅仅旋转无预测 且自身不小陀螺
+    delta_param.k_yaw = 0.02120000f;
+    delta_param.k_pitch = 0.0439999f;
+    delta_param.yaw_step_max = 0.04813299f;
+    delta_param.pitch_step_max = 0.0432999f;
 }
 
 uint8_t vision_send_pack[50] = {0};
@@ -89,7 +89,7 @@ void Vision::unpack()
 if (Rx_Buffer[0] == VISION_BEGIN)
 {
   //判断帧尾数据是否为0xff
-  if (Rx_Buffer[17] == VISION_END)
+  if (Rx_Buffer[VISION_READ_LEN_PACKED - 1] == VISION_END)
   {
 
     //接收数据拷贝

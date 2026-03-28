@@ -2,6 +2,53 @@
 
 Referee referee;
 
+Referee::Referee()
+{
+    color = 0U;
+    game_progress = 0U;
+    current_HP = 0U;
+    shooter_17mm_heat = 0U;
+    chassis_power_limit = 0U;
+    chassis_power_buffer = 0U;
+    launching_frequency = 0U;
+    initial_speed = 0.0f;
+    armor_id = 0U;
+    HP_deduction_reason = 0U;
+    init_runtime();
+}
+
+void Referee::init_runtime()
+{
+    reset_runtime();
+}
+
+void Referee::reset_runtime()
+{
+    // 统一回到“裁判链路不可信”的初态：不保留历史 pulse，也不允许直接判命中。
+    link_state = REFEREE_STATE_OFFLINE;
+    last_frame_tick_ms = 0U;
+    warmup_start_tick_ms = 0U;
+    warmup_frame_count = 0U;
+    online = FALSE;
+    fresh = FALSE;
+    projectile_hit_pulse = FALSE;
+    event_last_hp = current_HP;
+}
+
+void Referee::update_runtime(uint32_t now_ms)
+{
+    // fresh 只表示“这一拍刚收到了完整新帧”，因此每拍开始先清零。
+    fresh = FALSE;
+
+    if (online == TRUE &&
+        last_frame_tick_ms != 0U &&
+        (now_ms - last_frame_tick_ms) > REFEREE_OFFLINE_TIMEOUT_MS)
+    {
+        // 超过离线阈值后，重新回到 OFFLINE，要求后续重新热身再解锁受击事件。
+        reset_runtime();
+    }
+}
+
 void Referee::unpack_from_can(const uint8_t data[13])
 {
     if (data == 0)
@@ -33,4 +80,75 @@ void Referee::unpack_from_can(const uint8_t data[13])
     // 12: robot_hurt 扩展字节，低4位为armor_id，高4位为扣血原因
     this->armor_id = data[12] & 0x0F;
     this->HP_deduction_reason = (data[12] >> 4) & 0x0F;
+}
+
+void Referee::process_complete_frame(const uint8_t data[13], uint32_t now_ms)
+{
+    if (data == 0)
+    {
+        return;
+    }
+
+    unpack_from_can(data);
+
+    last_frame_tick_ms = now_ms;
+    online = TRUE;
+    fresh = TRUE;
+    projectile_hit_pulse = FALSE;
+
+    if (link_state == REFEREE_STATE_OFFLINE)
+    {
+        // 刚从 OFFLINE 收到第一帧时，只进入热身期并同步基线 HP，禁止首帧直接触发受击。
+        link_state = REFEREE_STATE_WARMUP;
+        warmup_start_tick_ms = now_ms;
+        warmup_frame_count = 1U;
+        event_last_hp = current_HP;
+        return;
+    }
+
+    if (link_state == REFEREE_STATE_WARMUP)
+    {
+        if (warmup_frame_count < 0xFFU)
+        {
+            warmup_frame_count++;
+        }
+
+        // 热身期内只更新基线 HP，不把任何掉血当成有效命中事件。
+        event_last_hp = current_HP;
+
+        if (warmup_frame_count >= REFEREE_WARMUP_FRAME_COUNT &&
+            (now_ms - warmup_start_tick_ms) >= REFEREE_WARMUP_TIME_MS)
+        {
+            // 同时满足“累计帧数 + 累计时间”后才正式解锁受击事件。
+            link_state = REFEREE_STATE_ARMED;
+        }
+
+        return;
+    }
+
+    if (current_HP < event_last_hp &&
+        HP_deduction_reason == 0U)
+    {
+        // 这里只负责产生一次性 pulse；是否允许进入变速小陀螺，仍由底盘原状态机决定。
+        projectile_hit_pulse = TRUE;
+    }
+
+    event_last_hp = current_HP;
+}
+
+bool_t Referee::consume_projectile_hit_event()
+{
+    if (projectile_hit_pulse == FALSE)
+    {
+        return FALSE;
+    }
+
+    // pulse 只可消费一次，避免同一次掉血在底盘侧被重复理解为多次命中。
+    projectile_hit_pulse = FALSE;
+    return TRUE;
+}
+
+void Referee::discard_projectile_hit_event()
+{
+    projectile_hit_pulse = FALSE;
 }

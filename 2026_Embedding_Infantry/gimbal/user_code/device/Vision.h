@@ -10,7 +10,7 @@
 
 #define UART_VISION USART1
 #define VISION_UART (&huart1)
-#define VISION_RX_BUFFER_SIZE 18
+#define VISION_RX_BUFFER_SIZE VISION_READ_LEN_PACKED
 
 #define VISION_BEGIN (0xA5) //可更改
 #define VISION_END (0xFF)	//帧尾
@@ -38,8 +38,7 @@ typedef enum
 	VISION_LOST_HOLD,
 } vision_ctrl_state_e;
 
-// STM32接收,直接将串口接收到的数据拷贝进结构体 18帧
-typedef __packed struct // 18 Byte
+typedef __packed struct
 {
 	/* 头 */
 	uint8_t BEGIN; //帧头起始位,暂定0xA5

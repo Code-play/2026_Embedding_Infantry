@@ -14,11 +14,18 @@ Communicate communicate;
 Can_receive can_receive;
 Serialplot serialplot;
 
+static void referee_can_assembly_reset(void);
+static uint8_t referee_rx_data[13] = {0};
+static uint8_t referee_frame0_ready = 0U;   // 已收到 0x103，正在等待 0x104 补齐后半帧
+static uint32_t referee_frame0_tick_ms = 0U; // 记录 0x103 到达时刻，用于拼帧超时保护
+
 //uint32_t  bus_off_recovery_count = 0;
 void Communicate::init()
 {
 	BSP_Buzzer_Init();
     can_receive.init();
+    referee.init_runtime();
+    referee_can_assembly_reset();
 #if YAW_SYSID_ENABLE == 0
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
 #endif
@@ -30,6 +37,16 @@ void Communicate::init()
 
 void Communicate::run()
 {
+	const uint32_t now_ms = HAL_GetTick();
+	referee.update_runtime(now_ms);
+	if (referee_frame0_ready != 0U &&
+		(now_ms - referee_frame0_tick_ms) > REFEREE_FRAME_PAIR_TIMEOUT_MS)
+	{
+		// 只保留短时间内的前半帧，超时后直接丢弃，禁止旧 0x103 与新 0x104 混帧。
+		referee_frame0_ready = 0U;
+		referee_frame0_tick_ms = 0U;
+	}
+
   	//板间通讯回来了！
 	uint8_t top_judge = (vt13.vt13_rc_ctrl.rc.mode_sw == 2);
 
@@ -69,11 +86,14 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
         // 执行重启逻辑
         if (hfdcan == &hfdcan1)
         {
-             FDCAN_Reactivate(&hfdcan1); // 调用之前封装好的重启函数
+			 // 裁判数据走 FDCAN1。BusOff 恢复前先清缓存和运行时状态，避免异常恢复后误判一次新命中。
+			 referee_can_assembly_reset();
+			 referee.reset_runtime();
+			 FDCAN_Reactivate(&hfdcan1); // 调用之前封装好的重启函数
         }
         else if (hfdcan == &hfdcan2)
         {
-             FDCAN_Reactivate(&hfdcan2);
+			 FDCAN_Reactivate(&hfdcan2);
         }
 		else if (hfdcan == &hfdcan3)
 		{
@@ -85,17 +105,24 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
 	}
 }
 uint8_t rx_data1[8] = {0};
-uint8_t referee_rx_data[13] = {0};
-uint8_t referee_frame0_ready = 0U;
 uint16_t id1;
+
+static void referee_can_assembly_reset(void)
+{
+	// 统一清空裁判拼帧现场，供上电初始化、BusOff 恢复、异常超时等场景复用。
+	std::memset(referee_rx_data, 0, sizeof(referee_rx_data));
+	referee_frame0_ready = 0U;
+	referee_frame0_tick_ms = 0U;
+}
+
 void fdcan1_rx_callback(void)
 {
+	const uint32_t now_ms = HAL_GetTick();
 	std::memset(rx_data1, 0, sizeof(rx_data1));
 	id1=fdcanx_receive(&hfdcan1, rx_data1);
 	switch (id1)
 	{
 		case CAN_MOTIVE_FR_MOTOR_ID:
-		// referee.unpack_from_can(rx_data1);
 		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
 		break;
 	case CAN_MOTIVE_FL_MOTOR_ID:
@@ -121,15 +148,20 @@ void fdcan1_rx_callback(void)
 		std::memcpy(referee_rx_data, rx_data1, sizeof(rx_data1));
 		std::memset(referee_rx_data + 8, 0, 5);
 		referee_frame0_ready = 1U;
+		referee_frame0_tick_ms = now_ms;
 		break;
 	case CAN_REFEREE_DATA_EXT_ID:
 		if (referee_frame0_ready != 0U)
 		{
-			// 扩展帧按 5 字节预留，第 5 字节用于 robot_hurt 的 armor_id/reason
-			std::memcpy(referee_rx_data + 8, rx_data1, 5);
-			referee.unpack_from_can(referee_rx_data);
-			simple_ref_test_on_referee(referee_rx_data);
+			if ((now_ms - referee_frame0_tick_ms) <= REFEREE_FRAME_PAIR_TIMEOUT_MS)
+			{
+				std::memcpy(referee_rx_data + 8, rx_data1, 5);
+				referee.process_complete_frame(referee_rx_data, now_ms);
+				simple_ref_test_on_referee(referee_rx_data);
+			}
+
 			referee_frame0_ready = 0U;
+			referee_frame0_tick_ms = 0U;
 		}
 		break;
 
@@ -140,25 +172,25 @@ void fdcan1_rx_callback(void)
 		break;
 	}
 	
-}
-uint8_t rx_data2[8] = {0};
-uint16_t id2;
-void fdcan2_rx_callback(void)
-{
-	id2=fdcanx_receive(&hfdcan2, rx_data2);
-	switch (id2)
-	{
-	case MASTER_PITCH_MOTOR_ID:
- 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
-		break;
-	case MASTER_YAW_MOTOR_ID:
-		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
-		break;
-	default:
-		break;
 	}
-	
-  }
+	uint8_t rx_data2[8] = {0};
+	uint16_t id2;
+	void fdcan2_rx_callback(void)
+	{
+		id2=fdcanx_receive(&hfdcan2, rx_data2);
+		switch (id2)
+		{
+		case MASTER_PITCH_MOTOR_ID:
+	 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
+			break;
+		case MASTER_YAW_MOTOR_ID:
+			can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
+			break;
+		default:
+			break;
+		}
+		
+	  }
 uint8_t rx_data3[8] = {0};
 uint16_t id3;
 void fdcan3_rx_callback(void)
@@ -183,8 +215,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 	 if (huart->Instance == UART_VISION)
 	 {
-	 	if (rx_event_type == HAL_UART_RXEVENT_TC &&
-	 		 Size == vision.Rx_Buffer_Size)
+	 	if (Size == vision.Rx_Buffer_Size &&
+	 		 (rx_event_type == HAL_UART_RXEVENT_TC || rx_event_type == HAL_UART_RXEVENT_IDLE))
 	 	{
 	 		vision.unpack();
 	 	}

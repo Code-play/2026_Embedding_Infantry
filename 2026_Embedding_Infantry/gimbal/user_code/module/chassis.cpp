@@ -213,19 +213,27 @@ void Chassis::feedback_update()
      //底盘功率控制
      can_receive.can_cmd_super_cap(super_cap_switch,0,referee.chassis_power_limit,referee.chassis_power_buffer,0x061);
 
+     if (chassis_behaviour_mode != CHASSIS_TOP)
+     {
+         // 只有 TOP 模式才有资格消费“受击后变速”事件；离开 TOP 后立即丢弃历史 pulse。
+         referee.discard_projectile_hit_event();
+     }
+
      if (last_chassis_behaviour_mode != CHASSIS_TOP && chassis_behaviour_mode == CHASSIS_TOP)
      {
-         // 状态机切换：刚进入 CHASSIS_TOP 时重置受击变速小陀螺，避免把历史掉血误判为新受击
-         reset_top_spin_state_machine();
-         last_referee_hp = referee.current_HP;
-         referee_hp_initialized = TRUE;
+          // 状态机切换：刚进入 CHASSIS_TOP 时重置受击变速小陀螺，避免把历史掉血误判为新受击
+          reset_top_spin_state_machine();
+          referee.discard_projectile_hit_event();
+          last_referee_hp = referee.current_HP;
+          referee_hp_initialized = TRUE;
      }
      else if (last_chassis_behaviour_mode == CHASSIS_TOP && chassis_behaviour_mode != CHASSIS_TOP)
      {
-         // 状态机切换：离开 CHASSIS_TOP 时清空变速序列，禁止把旧状态带到其它模式
-         reset_top_spin_state_machine();
-         last_referee_hp = referee.current_HP;
-         referee_hp_initialized = TRUE;
+          // 状态机切换：离开 CHASSIS_TOP 时清空变速序列，禁止把旧状态带到其它模式
+          reset_top_spin_state_machine();
+          referee.discard_projectile_hit_event();
+          last_referee_hp = referee.current_HP;
+          referee_hp_initialized = TRUE;
      }
 
 }
@@ -295,30 +303,8 @@ void Chassis::update_top_no_move_confirm(uint32_t now_ms)
 
 bool_t Chassis::consume_valid_hit_event()
 {
-    const uint16_t current_hp = referee.current_HP;
-    const uint8_t hp_deduction_reason = referee.HP_deduction_reason;
-
-    if (referee_hp_initialized == FALSE)
-    {
-        last_referee_hp = current_hp;
-        referee_hp_initialized = TRUE;
-        return FALSE;
-    }
-
-    if (current_hp == last_referee_hp)
-    {
-        return FALSE;
-    }
-
-    const uint16_t last_hp = last_referee_hp;
-    last_referee_hp = current_hp;
-
-    if (last_hp <= current_hp)
-    {
-        return FALSE;
-    }
-
-    return (hp_deduction_reason == 0U) ? TRUE : FALSE;
+    // 底盘侧不再自己解释 referee 裸快照，只消费通信层已经严格筛过的一次性命中事件。
+    return referee.consume_projectile_hit_event();
 }
 
 void Chassis::start_top_var_spin(uint32_t now_ms)
@@ -766,6 +752,7 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     if (top_switch == FALSE)
     {
         reset_top_spin_state_machine();
+        referee.discard_projectile_hit_event();
         last_referee_hp = referee.current_HP;
         referee_hp_initialized = TRUE;
         *angle_set = 0.0f;
@@ -877,4 +864,3 @@ void Chassis::chassis_vector_to_mecanum_wheel_speed(fp32 wheel_speed[4])
     wheel_speed[2] =  ((x.speed_set - y.speed_set)*1.414f - MOTOR_DISTANCE_TO_CENTER * z.speed_set)/MOTOR_WHEEL_RADIUS;
     wheel_speed[3] =  ((- x.speed_set - y.speed_set)*1.414f - MOTOR_DISTANCE_TO_CENTER * z.speed_set)/MOTOR_WHEEL_RADIUS;
 }
-

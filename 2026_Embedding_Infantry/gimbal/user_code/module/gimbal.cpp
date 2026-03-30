@@ -5,7 +5,6 @@
 extern Serialplot serialplot;
 
 //调试参数
-uint16_t aa=0 ;
 float fuck = 0.001f;
 float negative_fuck = -0.46105f;
 float positive_fuck = 0.4690f;
@@ -20,7 +19,7 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
-const fp32 top_yaw_ff_anchor_omega_radps = 14.0f;
+const fp32 top_yaw_ff_anchor_omega_radps = 10.0f;
 const fp32 top_yaw_ff_anchor_torque_nm = 0.65f;
 const fp32 top_yaw_ff_omega_gain = 0.0125f;
 const fp32 top_yaw_ff_enable_omega_radps = 1.0f;

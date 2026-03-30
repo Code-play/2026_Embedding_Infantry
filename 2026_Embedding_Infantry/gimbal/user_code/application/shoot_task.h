@@ -5,7 +5,7 @@
 
 //任务初始化 空闲一段时间
 #define SHOOT_TASK_INIT_TIME 201
-#define SHOOT_CONTROL_TIME 1
+#define SHOOT_TASK_CONTROL_DELAY_TICK 1 // 任务循环延时 tick
 
 #ifdef __cplusplus
 extern "C" {

@@ -43,7 +43,7 @@
 //开启摩擦轮的斜坡
 #define SHOOT_FRIC_ADD_VALUE 0.1f
 
-#define SHOOT_CONTROL_TIME 0.002f
+#define SHOOT_CONTROL_DT_S 0.002f // 控制算法使用的秒级周期, 用于滤波和热量积分
 
 
 //射击完成后 子弹弹出去后，判断时间，以防误触发
@@ -97,6 +97,35 @@
 #define TRIGGER_JAM_RETRY_MAX 3//最大重试次数
 #define TRIGGER_JAM_CMD_MIN_SPEED 0.1f//如果前拨目标值接近0 就不判断卡弹了 避免误判
 #define TRIGGER_JAM_REVERSE_SPEED 30.0f//反转拨弹速度
+
+#define SHOOT_HEAT_MODE_BURST 0
+#define SHOOT_HEAT_MODE_COOLING 1
+//射击模式选择 爆发优先（默认）  冷却优先
+//以及冷却系数等参数
+#ifndef SHOOT_HEAT_MODE
+#define SHOOT_HEAT_MODE SHOOT_HEAT_MODE_BURST
+#endif
+
+#if SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_BURST
+#define SHOOT_HEAT_LIMIT 230.0f
+#define SHOOT_HEAT_COOLDOWN_PER_S 14.0f
+#elif SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_COOLING
+#define SHOOT_HEAT_LIMIT 88.0f
+#define SHOOT_HEAT_COOLDOWN_PER_S 24.0f
+#else
+#error "Invalid SHOOT_HEAT_MODE"
+#endif
+
+#define SHOOT_HEAT_GUARD 30.0f
+#define SHOOT_HEAT_REARM_GUARD 80.0f
+#define SHOOT_HEAT_DETECTION_LEAD 40.0f
+#define SHOOT_HEAT_LOCAL_COOLDOWN_SCALE 300.0f
+#define SHOOT_HEAT_PER_BULLET 10.0f
+#define SHOOT_HEAT_SHOT_ECD_THRESHOLD 200000.0f
+#define SHOOT_HEAT_SHOT_DELAY_S 0.02f
+#define SHOOT_HEAT_START_SYNC_TAIL_S 0.03f
+#define SHOOT_HEAT_DELAY_QUEUE_SIZE 32U
+#define SHOOT_HEAT_SHOT_DELAY_STEPS ((uint8_t)(SHOOT_HEAT_SHOT_DELAY_S / SHOOT_CONTROL_DT_S + 0.5f))
 
 /*---------------------------pid----------------------*/
 //左摩擦轮电机PID
@@ -203,6 +232,19 @@ public:
   trigger_anti_jam_state_e trigger_anti_jam_state;
   fp32 trigger_forward_speed_set;
 
+  fp32 local_heat;
+  fp32 heat_limit;
+  fp32 heat_guard;
+  fp32 heat_start_sync_tail_s;
+  fp32 heat_trigger_ecd_pending;
+  bool_t heat_allow_fire;
+  bool_t heat_block_latched;
+  bool_t heat_encoder_tracking_active;
+  bool_t heat_fire_window;
+  bool_t heat_last_valid_window;
+  uint8_t heat_shot_delay_queue[SHOOT_HEAT_DELAY_QUEUE_SIZE];
+  uint8_t heat_shot_delay_index;
+
   //TODO 暂时未安装微动开关
   //微动开关
   bool_t key;
@@ -220,6 +262,8 @@ public:
   void trigger_motor_turn_back();
   void reset_trigger_anti_jam();
   bool_t trigger_motor_blocked();
+  bool_t heat_valid_fire_window();
+  fp32 heat_get_forward_trigger_ecd_delta();
   
 
 };

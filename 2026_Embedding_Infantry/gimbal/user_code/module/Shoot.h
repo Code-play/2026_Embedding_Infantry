@@ -108,7 +108,7 @@
 
 #if SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_BURST
 #define SHOOT_HEAT_LIMIT 230.0f
-#define SHOOT_HEAT_COOLDOWN_PER_S 14.0f
+#define SHOOT_HEAT_COOLDOWN_PER_S 20.0f//实际上爆发优先的冷却是14 但是下位机偏慢一丢丢 此处是我二分法暴力测出来的
 #elif SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_COOLING
 #define SHOOT_HEAT_LIMIT 88.0f
 #define SHOOT_HEAT_COOLDOWN_PER_S 24.0f
@@ -116,16 +116,21 @@
 #error "Invalid SHOOT_HEAT_MODE"
 #endif
 
-#define SHOOT_HEAT_GUARD 30.0f
-#define SHOOT_HEAT_REARM_GUARD 80.0f
-#define SHOOT_HEAT_DETECTION_LEAD 40.0f
-#define SHOOT_HEAT_LOCAL_COOLDOWN_SCALE 300.0f
-#define SHOOT_HEAT_PER_BULLET 10.0f
-#define SHOOT_HEAT_SHOT_ECD_THRESHOLD 200000.0f
-#define SHOOT_HEAT_SHOT_DELAY_S 0.02f
-#define SHOOT_HEAT_START_SYNC_TAIL_S 0.03f
-#define SHOOT_HEAT_DELAY_QUEUE_SIZE 32U
-#define SHOOT_HEAT_SHOT_DELAY_STEPS ((uint8_t)(SHOOT_HEAT_SHOT_DELAY_S / SHOOT_CONTROL_DT_S + 0.5f))
+#define SHOOT_HEAT_GUARD 20.0f
+#define SHOOT_HEAT_REARM_GUARD 50.0f
+#define SHOOT_HEAT_DETECTION_LEAD 30.0f
+#define SHOOT_HEAT_PER_BULLET 10.0f//每颗小弹的热量10 
+
+#define SHOOT_FRIC_DETECT_CURRENT_SCALE 100.0f
+#define SHOOT_FRIC_READY_SPEED_RATIO 0.85f
+#define SHOOT_FRIC_READY_DWELL_TICKS 30U
+#define SHOOT_FRIC_DETECT_FAST_ALPHA 0.35f
+#define SHOOT_FRIC_DETECT_SLOW_ALPHA 0.05f
+#define SHOOT_FRIC_DETECT_CONTRAST_MIN 30000.0f
+#define SHOOT_FRIC_DETECT_CONTRAST_RATIO 0.35f
+#define SHOOT_FRIC_DETECT_RELEASE_RATIO 0.45f
+#define SHOOT_FRIC_DETECT_CONFIRM_TICKS 2U
+#define SHOOT_FRIC_DETECT_REFRACTORY_TICKS 10U
 
 /*---------------------------pid----------------------*/
 //左摩擦轮电机PID
@@ -186,6 +191,14 @@ typedef enum
   TRIGGER_ANTI_JAM_LOCKED,//锁死状态机
 } trigger_anti_jam_state_e;
 
+typedef enum
+{
+  FRIC_SHOT_STOPPED = 0,
+  FRIC_SHOT_READY,
+  FRIC_SHOT_SUSPECT,
+  FRIC_SHOT_REFRACTORY,
+} fric_shot_detect_state_e;
+
 class Shoot
 {
 public:
@@ -235,15 +248,17 @@ public:
   fp32 local_heat;
   fp32 heat_limit;
   fp32 heat_guard;
-  fp32 heat_start_sync_tail_s;
-  fp32 heat_trigger_ecd_pending;
   bool_t heat_allow_fire;
   bool_t heat_block_latched;
-  bool_t heat_encoder_tracking_active;
   bool_t heat_fire_window;
-  bool_t heat_last_valid_window;
-  uint8_t heat_shot_delay_queue[SHOOT_HEAT_DELAY_QUEUE_SIZE];
-  uint8_t heat_shot_delay_index;
+  fric_shot_detect_state_e fric_shot_state;
+  fp32 fric_shot_current_raw;
+  fp32 fric_shot_current_fast;
+  fp32 fric_shot_current_slow;
+  fp32 fric_shot_current_contrast;
+  uint16_t fric_ready_ticks;
+  uint16_t fric_suspect_ticks;
+  uint16_t fric_refractory_ticks;
 
   //TODO 暂时未安装微动开关
   //微动开关
@@ -262,8 +277,10 @@ public:
   void trigger_motor_turn_back();
   void reset_trigger_anti_jam();
   bool_t trigger_motor_blocked();
-  bool_t heat_valid_fire_window();
-  fp32 heat_get_forward_trigger_ecd_delta();
+  void reset_fric_shot_detector();
+  bool_t shot_detector_feed_window();
+  bool_t shot_detector_friction_ready();
+  bool_t detect_fric_shot();
   
 
 };

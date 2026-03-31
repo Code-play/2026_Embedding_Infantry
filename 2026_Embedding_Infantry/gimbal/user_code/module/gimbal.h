@@ -78,9 +78,9 @@
 
 //云台 鼠标速度
 #define YAW_MOUSE_SEN   -0.0005f
-#define PITCH_MOUSE_SEN -0.00005f
+#define PITCH_MOUSE_SEN -0.0003f
 
-//鼠标长按
+//鼠标长按-
 #define PRESS_L_LONG_TIME 400
 #define PRESS_R_LONG_TIME 5
 

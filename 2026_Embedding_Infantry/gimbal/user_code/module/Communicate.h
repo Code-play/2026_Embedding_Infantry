@@ -12,6 +12,7 @@
 #include "WS2812.h"
 #include "Referee.h"
 
+#define TOP_SWITCH_DEFAULT 1
 
 //extern uint32_t  bus_off_recovery_count = 0;
 
@@ -33,6 +34,8 @@ extern Communicate communicate;
 extern Can_receive can_receive;
 extern Referee referee;
 extern Serialplot serialplot;
+extern bool_t top_switch;
+extern bool_t is_sweeping_360
 
 #endif
 

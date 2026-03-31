@@ -10,7 +10,7 @@ uint8_t key_pressed_num_ctrl = 0;
 
 //小陀螺控制数据
 fp32 top_angle = 0.0f;
-bool_t top_switch = TOP_SWITCH_DEFAULT;
+//bool_t top_switch = TOP_SWITCH_DEFAULT;
 
 //超电控制数据
 bool_t super_cap_switch = 1; //超级电容使能开关
@@ -762,11 +762,11 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //遥控器的通道值以及键盘按键 得出 一般情况下的速度设定值
     chassis_rc_to_control_vector(vx_set, vy_set);
     
-    if (IF_MOUSE_PRESSED_MID_VT13_LAST && !IF_MOUSE_PRESSED_MID_VT13)
-    {
-        // 鼠标中键点击事件，切换小陀螺开关状态
-        top_switch = !top_switch;
-    }
+    // if (IF_MOUSE_PRESSED_MID_VT13_LAST && !IF_MOUSE_PRESSED_MID_VT13)
+    // {
+    //     // 鼠标中键点击事件，切换小陀螺开关状态
+    //     top_switch = !top_switch;
+    // }
     if (top_switch == TRUE)
     { 
         WS2812_SetRGB(&ws2812, 0, 0,255, 0); // 小陀螺模式开启，头灯绿

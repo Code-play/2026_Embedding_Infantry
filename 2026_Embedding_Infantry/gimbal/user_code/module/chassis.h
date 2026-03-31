@@ -113,7 +113,7 @@
 //原地旋转小陀螺下Z轴常态转速
 #define TOP_WZ_ANGLE_STAND 10.0f
 //小陀螺开关 0关 1开
-#define TOP_SWITCH_DEFAULT 1
+//小陀螺开关 0关 1开已整合入Communicate.h
 //变速小陀螺开关 0关 1开
 #define TOP_VAR_SPIN_ENABLE 0
 

@@ -54,6 +54,8 @@ public:
 
     void Clear();
 
+    void align_state_to_current();
+
     fp32 cycleTime[3];
 
 

@@ -131,3 +131,37 @@ void Pid::Clear()
     data.out = 0;
     data.Fout = 0;
 }
+
+void Pid::align_state_to_current()
+{
+    fp32 current_set = 0.0f;
+    fp32 current_ref = 0.0f;
+    fp32 current_error = 0.0f;
+
+    if (data.set)
+    {
+        current_set = *data.set;
+    }
+
+    if (data.ref)
+    {
+        current_ref = *data.ref;
+    }
+
+    current_error = current_set - current_ref;
+    if (mode == PID_ANGLE)
+    {
+        current_error = rad_format(current_error);
+    }
+
+    data.set_last = current_set;
+    data.ref_last = current_ref;
+    data.error = current_error;
+    data.last_error = current_error;
+    data.error_delta = 0.0f;
+    data.out = 0.0f;
+    data.Pout = 0.0f;
+    data.Iout = 0.0f;
+    data.Dout = 0.0f;
+    data.Fout = 0.0f;
+}

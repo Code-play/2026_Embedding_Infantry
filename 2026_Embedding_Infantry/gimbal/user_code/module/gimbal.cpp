@@ -223,20 +223,21 @@ static void vision_delta_sync_setpoint_to_feedback(void)
 {
     gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
     gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
+    gimbal.gimbal_yaw_motor.speed_set = 0.0f;
     gimbal.gimbal_pitch_motor.encode_angle_set = gimbal.gimbal_pitch_motor.encode_angle;
+    gimbal.gimbal_pitch_motor.speed_set = 0.0f;
 
-    gimbal.gimbal_yaw_motor.speed_pid.Clear();
-    gimbal.gimbal_yaw_motor.encode_angle_pid.Clear();
-    gimbal.gimbal_yaw_motor.gyro_angle_pid.Clear();
-    gimbal.gimbal_pitch_motor.speed_pid.Clear();
-    gimbal.gimbal_pitch_motor.encode_angle_pid.Clear();
+    gimbal.gimbal_yaw_motor.speed_pid.align_state_to_current();
+    gimbal.gimbal_yaw_motor.encode_angle_pid.align_state_to_current();
+    gimbal.gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
+    gimbal.gimbal_pitch_motor.speed_pid.align_state_to_current();
+    gimbal.gimbal_pitch_motor.encode_angle_pid.align_state_to_current();
 }
 
 static void vision_delta_enter_acquire(void)
 {
     vision_delta_sync_setpoint_to_feedback();
     vision.clear_lock_qualification();
-    vision.rt.last_rx_tick = 0U;
     vision.rt.fresh = 0U;
     vision.rt.consumed = 1U;
     vision.rt.timeout = 0U;
@@ -246,6 +247,7 @@ static void vision_delta_enter_acquire(void)
 
 static void vision_delta_enter_lost_hold(void)
 {
+    vision_delta_sync_setpoint_to_feedback();
     vision.clear_lock_qualification();
     vision.rt.fresh = 0U;
     vision.rt.consumed = 1U;
@@ -332,7 +334,6 @@ static void vision_delta_process_frame(void)
 
     vision.rt.target_lost_count = 0U;
     vision.rt.timeout = 0U;
-
     if (vision.rt.state == VISION_ACQUIRE)
     {
         vision.rt.state = VISION_TRACK_UNLOCKED;

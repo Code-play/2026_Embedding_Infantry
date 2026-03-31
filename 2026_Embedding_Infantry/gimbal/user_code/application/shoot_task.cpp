@@ -22,6 +22,6 @@ void shoot_task(void *pvParameters)
        //输出电流
        shoot.output();
         //系统延时
-        vTaskDelay(SHOOT_CONTROL_TIME);
+        vTaskDelay(SHOOT_TASK_CONTROL_DELAY_TICK);
     }
 }

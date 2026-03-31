@@ -92,11 +92,11 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
 			 // 裁判数据走 FDCAN1。BusOff 恢复前先清缓存和运行时状态，避免异常恢复后误判一次新命中。
 			 referee_can_assembly_reset();
 			 referee.reset_runtime();
-             FDCAN_Reactivate(&hfdcan1); // 调用之前封装好的重启函数
+			 FDCAN_Reactivate(&hfdcan1); // 调用之前封装好的重启函数
         }
         else if (hfdcan == &hfdcan2)
         {
-             FDCAN_Reactivate(&hfdcan2);
+			 FDCAN_Reactivate(&hfdcan2);
         }
 		else if (hfdcan == &hfdcan3)
 		{
@@ -126,7 +126,6 @@ void fdcan1_rx_callback(void)
 	switch (id1)
 	{
 		case CAN_MOTIVE_FR_MOTOR_ID:
-		// referee.unpack_from_can(rx_data1);
 		can_receive.get_dji_motor_measure(&can_receive.chassis_motive_motor[0],rx_data1);
 		break;
 	case CAN_MOTIVE_FL_MOTOR_ID:
@@ -149,7 +148,6 @@ void fdcan1_rx_callback(void)
 		can_receive.get_shoot_motor_measure(2, rx_data1);
 		break;
 	case CAN_REFEREE_DATA_ID:
-		// 0x103 是前半帧：只缓存并记时，不直接更新全局 referee。
 		std::memcpy(referee_rx_data, rx_data1, sizeof(rx_data1));
 		std::memset(referee_rx_data + 8, 0, 5);
 		referee_frame0_ready = 1U;
@@ -160,13 +158,11 @@ void fdcan1_rx_callback(void)
 		{
 			if ((now_ms - referee_frame0_tick_ms) <= REFEREE_FRAME_PAIR_TIMEOUT_MS)
 			{
-				// 只有在拼帧窗口内补齐 0x104，才认作一帧新的完整裁判帧并交给 Referee 状态机处理。
 				std::memcpy(referee_rx_data + 8, rx_data1, 5);
 				referee.process_complete_frame(referee_rx_data, now_ms);
 				simple_ref_test_on_referee(referee_rx_data);
 			}
 
-			// 无论本次是否成功拼成完整帧，都清掉等待态，防止旧前半帧被重复使用。
 			referee_frame0_ready = 0U;
 			referee_frame0_tick_ms = 0U;
 		}
@@ -179,25 +175,25 @@ void fdcan1_rx_callback(void)
 		break;
 	}
 	
-}
-uint8_t rx_data2[8] = {0};
-uint16_t id2;
-void fdcan2_rx_callback(void)
-{
-	id2=fdcanx_receive(&hfdcan2, rx_data2);
-	switch (id2)
-	{
-	case MASTER_PITCH_MOTOR_ID:
- 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
-		break;
-	case MASTER_YAW_MOTOR_ID:
-		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
-		break;
-	default:
-		break;
 	}
-	
-  }
+	uint8_t rx_data2[8] = {0};
+	uint16_t id2;
+	void fdcan2_rx_callback(void)
+	{
+		id2=fdcanx_receive(&hfdcan2, rx_data2);
+		switch (id2)
+		{
+		case MASTER_PITCH_MOTOR_ID:
+	 		can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[1],rx_data2);
+			break;
+		case MASTER_YAW_MOTOR_ID:
+			can_receive.get_dm_motor_measure( &can_receive.gimbal_dm_motor[0],rx_data2);
+			break;
+		default:
+			break;
+		}
+		
+	  }
 uint8_t rx_data3[8] = {0};
 uint16_t id3;
 void fdcan3_rx_callback(void)
@@ -222,8 +218,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 	 if (huart->Instance == UART_VISION)
 	 {
-	 	if (rx_event_type == HAL_UART_RXEVENT_TC &&
-	 		 Size == vision.Rx_Buffer_Size)
+	 	if (Size == vision.Rx_Buffer_Size &&
+	 		 (rx_event_type == HAL_UART_RXEVENT_TC || rx_event_type == HAL_UART_RXEVENT_IDLE))
 	 	{
 	 		vision.unpack();
 	 	}

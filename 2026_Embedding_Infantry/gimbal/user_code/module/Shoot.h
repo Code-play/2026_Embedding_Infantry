@@ -43,7 +43,7 @@
 //开启摩擦轮的斜坡
 #define SHOOT_FRIC_ADD_VALUE 0.1f
 
-#define SHOOT_CONTROL_TIME 0.002f
+#define SHOOT_CONTROL_DT_S 0.002f // 控制算法使用的秒级周期, 用于滤波和热量积分
 
 
 //射击完成后 子弹弹出去后，判断时间，以防误触发
@@ -65,7 +65,7 @@
 
 //摩擦轮电机rmp 变化成 旋转速度的比例
 #define FRIC_RPM_TO_SPEED 0.000415809748903494517209f
-#define FRIC_STD_SPEED_RATIO 0.44f //摩擦轮规范速度倍率
+#define FRIC_STD_SPEED_RATIO 0.433f //摩擦轮规范速度倍率
 
 #define FRIC_REQUIRE_SPEED_RMP 500.0f
 #define FRIC_MAX_SPEED_RMP 4000.0f
@@ -97,6 +97,40 @@
 #define TRIGGER_JAM_RETRY_MAX 3//最大重试次数
 #define TRIGGER_JAM_CMD_MIN_SPEED 0.1f//如果前拨目标值接近0 就不判断卡弹了 避免误判
 #define TRIGGER_JAM_REVERSE_SPEED 30.0f//反转拨弹速度
+
+#define SHOOT_HEAT_MODE_BURST 0
+#define SHOOT_HEAT_MODE_COOLING 1
+//射击模式选择 爆发优先（默认）  冷却优先
+//以及冷却系数等参数
+#ifndef SHOOT_HEAT_MODE
+#define SHOOT_HEAT_MODE SHOOT_HEAT_MODE_BURST
+#endif
+
+#if SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_BURST
+#define SHOOT_HEAT_LIMIT 230.0f
+#define SHOOT_HEAT_COOLDOWN_PER_S 20.0f//实际上爆发优先的冷却是14 但是下位机偏慢一丢丢 此处是我二分法暴力测出来的
+#elif SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_COOLING
+#define SHOOT_HEAT_LIMIT 88.0f
+#define SHOOT_HEAT_COOLDOWN_PER_S 24.0f
+#else
+#error "Invalid SHOOT_HEAT_MODE"
+#endif
+
+#define SHOOT_HEAT_GUARD 20.0f
+#define SHOOT_HEAT_REARM_GUARD 50.0f
+#define SHOOT_HEAT_DETECTION_LEAD 30.0f
+#define SHOOT_HEAT_PER_BULLET 10.0f//每颗小弹的热量10 
+
+#define SHOOT_FRIC_DETECT_CURRENT_SCALE 100.0f
+#define SHOOT_FRIC_READY_SPEED_RATIO 0.85f
+#define SHOOT_FRIC_READY_DWELL_TICKS 30U
+#define SHOOT_FRIC_DETECT_FAST_ALPHA 0.35f
+#define SHOOT_FRIC_DETECT_SLOW_ALPHA 0.05f
+#define SHOOT_FRIC_DETECT_CONTRAST_MIN 30000.0f
+#define SHOOT_FRIC_DETECT_CONTRAST_RATIO 0.35f
+#define SHOOT_FRIC_DETECT_RELEASE_RATIO 0.45f
+#define SHOOT_FRIC_DETECT_CONFIRM_TICKS 2U
+#define SHOOT_FRIC_DETECT_REFRACTORY_TICKS 10U
 
 /*---------------------------pid----------------------*/
 //左摩擦轮电机PID
@@ -157,6 +191,14 @@ typedef enum
   TRIGGER_ANTI_JAM_LOCKED,//锁死状态机
 } trigger_anti_jam_state_e;
 
+typedef enum
+{
+  FRIC_SHOT_STOPPED = 0,
+  FRIC_SHOT_READY,
+  FRIC_SHOT_SUSPECT,
+  FRIC_SHOT_REFRACTORY,
+} fric_shot_detect_state_e;
+
 class Shoot
 {
 public:
@@ -203,6 +245,21 @@ public:
   trigger_anti_jam_state_e trigger_anti_jam_state;
   fp32 trigger_forward_speed_set;
 
+  fp32 local_heat;
+  fp32 heat_limit;
+  fp32 heat_guard;
+  bool_t heat_allow_fire;
+  bool_t heat_block_latched;
+  bool_t heat_fire_window;
+  fric_shot_detect_state_e fric_shot_state;
+  fp32 fric_shot_current_raw;
+  fp32 fric_shot_current_fast;
+  fp32 fric_shot_current_slow;
+  fp32 fric_shot_current_contrast;
+  uint16_t fric_ready_ticks;
+  uint16_t fric_suspect_ticks;
+  uint16_t fric_refractory_ticks;
+
   //TODO 暂时未安装微动开关
   //微动开关
   bool_t key;
@@ -220,6 +277,10 @@ public:
   void trigger_motor_turn_back();
   void reset_trigger_anti_jam();
   bool_t trigger_motor_blocked();
+  void reset_fric_shot_detector();
+  bool_t shot_detector_feed_window();
+  bool_t shot_detector_friction_ready();
+  bool_t detect_fric_shot();
   
 
 };

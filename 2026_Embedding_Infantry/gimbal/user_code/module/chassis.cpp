@@ -321,7 +321,9 @@ fp32 Chassis::update_top_spin_command(uint32_t now_ms)
 {
     update_top_no_move_confirm(now_ms);
 
+#if TOP_VAR_SPIN_ENABLE
     const bool_t valid_hit_event = consume_valid_hit_event();
+#endif
 
     if (top_move_intent == TRUE)
     {
@@ -333,6 +335,13 @@ fp32 Chassis::update_top_spin_command(uint32_t now_ms)
         return TOP_WZ_ANGLE_STAND;
     }
 
+#if !TOP_VAR_SPIN_ENABLE
+    if (top_spin_state != TOP_SPIN_STEADY || top_var_stage != TOP_VAR_STAGE_NONE || top_hit_event_pending == TRUE)
+    {
+        reset_top_spin_state_machine();
+    }
+    return TOP_WZ_ANGLE_STAND;
+#else
     if (valid_hit_event == TRUE)
     {
         if (top_no_move_confirmed == TRUE)
@@ -392,6 +401,7 @@ fp32 Chassis::update_top_spin_command(uint32_t now_ms)
     }
 
     return TOP_WZ_ANGLE_STAND;
+#endif
 }
 
 fp32 Chassis::calc_top_feedforward_delay(fp32 relative_omega_abs)

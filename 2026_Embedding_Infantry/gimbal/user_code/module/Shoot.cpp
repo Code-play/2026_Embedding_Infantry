@@ -132,8 +132,8 @@ void Shoot::init()
     const static fp32 chassis_x_order_filter[1] = {SHOOT_ACCEL_FRIC_LEFT_NUM};
     const static fp32 chassis_y_order_filter[1] = {SHOOT_ACCEL_FRIC_RIGHT_NUM};
 
-    shoot_cmd_slow_fric_left.init(SHOOT_CONTROL_TIME, chassis_x_order_filter);
-    shoot_cmd_slow_fric_right.init(SHOOT_CONTROL_TIME, chassis_y_order_filter);
+    shoot_cmd_slow_fric_left.init(SHOOT_CONTROL_DT_S, chassis_x_order_filter);
+    shoot_cmd_slow_fric_right.init(SHOOT_CONTROL_DT_S, chassis_y_order_filter);
 
     // 更新数据
     feedback_update();
@@ -141,6 +141,13 @@ void Shoot::init()
     move_flag = 0;
     cover_move_flag = 0;
     key_time = 0;
+    local_heat = 0.0f;
+    heat_limit = SHOOT_HEAT_LIMIT;
+    heat_guard = SHOOT_HEAT_GUARD;
+    heat_allow_fire = TRUE;
+    heat_block_latched = FALSE;
+    heat_fire_window = FALSE;
+    reset_fric_shot_detector();
     reset_trigger_anti_jam();
 
     // 未防止卡弹, 上电后自动开启摩擦轮,可以手动关闭
@@ -294,16 +301,21 @@ void Shoot::set_control()
 
             fric_motor_right.speed_set = 0;
 
+            trigger_forward_speed_set = 0.0f;
             trigger_motor.speed_set = 0.0f;
+            cooling_ctrl();
         }
         else if (shoot_mode == SHOOT_READY)
         {
             reset_trigger_anti_jam();
+            trigger_forward_speed_set = 0.0f;
             trigger_motor.speed_set = 0.0f;
+            cooling_ctrl();
         }
         else if (shoot_mode == SHOOT_CONTINUE_BULLET)
         {
             trigger_motor.speed_set = shoot_trigger_speed;
+            trigger_forward_speed_set = trigger_motor.speed_set;
             cooling_ctrl();
             trigger_forward_speed_set = trigger_motor.speed_set;
             trigger_motor_turn_back();
@@ -311,7 +323,9 @@ void Shoot::set_control()
         else
         {
             reset_trigger_anti_jam();
+            trigger_forward_speed_set = 0.0f;
             trigger_motor.speed_set = 0.0f;
+            cooling_ctrl();
         }
 }
 
@@ -322,15 +336,71 @@ void Shoot::set_control()
  */
 void Shoot::cooling_ctrl()
 {
-        // shoot枪口热量上限, shoot枪口实时热量
-        uint16_t shoot_cooling_limit;
-        uint16_t shoot_cooling_heat;
-        // 使用通过 CAN 收到的自定义裁判系统数据
-        shoot_cooling_limit = 200; // 根据比赛规则固定或获取，此处先假设为200
-        shoot_cooling_heat = referee.shooter_17mm_heat;
-        if (shoot_cooling_limit - shoot_cooling_heat <= 30)
+        bool_t shot_detected = FALSE;
+        fp32 effective_rearm_guard = SHOOT_HEAT_REARM_GUARD;
+        fp32 min_required_rearm_guard = 0.0f;
+        fp32 heat_block_threshold = 0.0f;
+        fp32 heat_rearm_threshold = 0.0f;
+
+        heat_fire_window = shot_detector_feed_window();
+        shot_detected = detect_fric_shot();
+
+        local_heat -= SHOOT_HEAT_COOLDOWN_PER_S * SHOOT_CONTROL_DT_S;
+        if (local_heat < 0.0f)
         {
-            trigger_motor.speed_set = 0;
+            local_heat = 0.0f;
+        }
+
+        if (shot_detected == TRUE)
+        {
+            local_heat += SHOOT_HEAT_PER_BULLET;
+        }
+
+        if (referee.online == TRUE && referee.fresh == TRUE)
+        {
+            if ((fp32)referee.shooter_17mm_heat > local_heat)
+            {
+                local_heat = (fp32)referee.shooter_17mm_heat;
+            }
+        }
+
+        min_required_rearm_guard = heat_guard + SHOOT_HEAT_DETECTION_LEAD + SHOOT_HEAT_PER_BULLET;
+        if (effective_rearm_guard < min_required_rearm_guard)
+        {
+            effective_rearm_guard = min_required_rearm_guard;
+        }
+
+        heat_block_threshold = heat_limit - heat_guard - SHOOT_HEAT_DETECTION_LEAD;
+        heat_rearm_threshold = heat_limit - effective_rearm_guard;
+        if (heat_block_threshold < 0.0f)
+        {
+            heat_block_threshold = 0.0f;
+        }
+        if (heat_rearm_threshold < 0.0f)
+        {
+            heat_rearm_threshold = 0.0f;
+        }
+
+        // 使用停火/恢复双阈值, 避免在热量上限附近反复开火。
+        if (heat_block_latched == FALSE)
+        {
+            if (local_heat >= heat_block_threshold)
+            {
+                heat_block_latched = TRUE;
+            }
+        }
+        else if (local_heat <= heat_rearm_threshold)
+        {
+            heat_block_latched = FALSE;
+        }
+
+        heat_allow_fire = (heat_block_latched == FALSE) ? TRUE : FALSE;
+
+        if (shoot_mode == SHOOT_CONTINUE_BULLET &&
+            trigger_anti_jam_state == TRIGGER_ANTI_JAM_IDLE &&
+            heat_allow_fire == FALSE)
+        {
+            trigger_motor.speed_set = 0.0f;
         }
 }
 
@@ -365,7 +435,7 @@ void Shoot::solve()
 void Shoot::output()
 {
         // 发送电流  yyh暂停摩擦轮太耗电
-         can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
+        can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_motor.current_give, CAN_SHOOT_ALL_ID);
         // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }
@@ -420,40 +490,204 @@ bool_t Shoot::trigger_motor_blocked()
                (abs_int16(trigger_motor.motor_measure->given_current) > TRIGGER_JAM_CURRENT_THRESHOLD);
 }
 
-// int16_t abs_int16(int16_t x)
-// {
-//     return (x < 0) ? -x : x;
-// }
+void Shoot::reset_fric_shot_detector()
+{
+        fric_shot_state = FRIC_SHOT_STOPPED;
+        fric_shot_current_raw = 0.0f;
+        fric_shot_current_fast = 0.0f;
+        fric_shot_current_slow = 0.0f;
+        fric_shot_current_contrast = 0.0f;
+        fric_ready_ticks = 0U;
+        fric_suspect_ticks = 0U;
+        fric_refractory_ticks = 0U;
+}
 
-// fp32 abs_fp32(fp32 x){
-//     return (x < 0) ? -x : x;
-// }
+bool_t Shoot::shot_detector_feed_window()
+{
+        if (shoot_mode != SHOOT_CONTINUE_BULLET)
+        {
+            return FALSE;
+        }
 
-// fp32 loop_fp32_constrain(fp32 Input, fp32 minValue, fp32 maxValue)
-// {
-//     if (maxValue < minValue)
-//     {
-//         return Input;
-//     }
+        if (heat_allow_fire == FALSE || heat_block_latched == TRUE)
+        {
+            return FALSE;
+        }
 
-//     if (Input > maxValue)
-//     {
-//         fp32 len = maxValue - minValue;
-//         while (Input > maxValue)
-//         {
-//             Input -= len;
-//         }
-//     }
-//     else if (Input < minValue)
-//     {
-//         fp32 len = maxValue - minValue;
-//         while (Input < minValue)
-//         {
-//             Input += len;
-//         }
-//     }
-//     return Input;
-// }
+        if (trigger_anti_jam_state != TRIGGER_ANTI_JAM_IDLE)
+        {
+            return FALSE;
+        }
+
+        if (fabss(trigger_forward_speed_set) < TRIGGER_JAM_CMD_MIN_SPEED)
+        {
+            return FALSE;
+        }
+
+        if (startup_ignore_time < TRIGGER_JAM_STARTUP_IGNORE_TIME)
+        {
+            return FALSE;
+        }
+
+        if (trigger_motor.motor_measure == NULL)
+        {
+            return FALSE;
+        }
+
+        if (trigger_motor_blocked())
+        {
+            return FALSE;
+        }
+
+        return TRUE;
+}
+
+bool_t Shoot::shot_detector_friction_ready()
+{
+        bool_t left_ready = FALSE;
+        bool_t right_ready = FALSE;
+
+        if (fric_motor_left.motor_measure == NULL || fric_motor_right.motor_measure == NULL)
+        {
+            fric_ready_ticks = 0U;
+            return FALSE;
+        }
+
+        if (fabss(fric_motor_left.speed_set) < 0.1f || fabss(fric_motor_right.speed_set) < 0.1f)
+        {
+            fric_ready_ticks = 0U;
+            return FALSE;
+        }
+
+        left_ready = (fabss(fric_motor_left.speed) >= fabss(fric_motor_left.speed_set) * SHOOT_FRIC_READY_SPEED_RATIO) ? TRUE : FALSE;
+        right_ready = (fabss(fric_motor_right.speed) >= fabss(fric_motor_right.speed_set) * SHOOT_FRIC_READY_SPEED_RATIO) ? TRUE : FALSE;
+
+        if (left_ready == TRUE && right_ready == TRUE)
+        {
+            if (fric_ready_ticks < 65535U)
+            {
+                fric_ready_ticks++;
+            }
+        }
+        else
+        {
+            fric_ready_ticks = 0U;
+        }
+
+        return (fric_ready_ticks >= SHOOT_FRIC_READY_DWELL_TICKS) ? TRUE : FALSE;
+}
+
+bool_t Shoot::detect_fric_shot()
+{
+        fp32 left_current = 0.0f;
+        fp32 right_current = 0.0f;
+        fp32 contrast_enter_threshold = 0.0f;
+        fp32 contrast_release_threshold = 0.0f;
+        bool_t feed_window = FALSE;
+
+        if (fric_motor_left.motor_measure == NULL || fric_motor_right.motor_measure == NULL)
+        {
+            reset_fric_shot_detector();
+            return FALSE;
+        }
+
+        left_current = (fp32)abs_int16(fric_motor_left.motor_measure->given_current) * SHOOT_FRIC_DETECT_CURRENT_SCALE;
+        right_current = (fp32)abs_int16(fric_motor_right.motor_measure->given_current) * SHOOT_FRIC_DETECT_CURRENT_SCALE;
+        fric_shot_current_raw = (left_current > right_current) ? left_current : right_current;
+
+        fric_shot_current_fast += (fric_shot_current_raw - fric_shot_current_fast) * SHOOT_FRIC_DETECT_FAST_ALPHA;
+        fric_shot_current_slow += (fric_shot_current_raw - fric_shot_current_slow) * SHOOT_FRIC_DETECT_SLOW_ALPHA;
+        fric_shot_current_contrast = fric_shot_current_fast - fric_shot_current_slow;
+        if (fric_shot_current_contrast < 0.0f)
+        {
+            fric_shot_current_contrast = 0.0f;
+        }
+
+        if (shot_detector_friction_ready() == FALSE)
+        {
+            fric_shot_state = FRIC_SHOT_STOPPED;
+            fric_suspect_ticks = 0U;
+            fric_refractory_ticks = 0U;
+            return FALSE;
+        }
+
+        if (fric_shot_state == FRIC_SHOT_STOPPED)
+        {
+            fric_shot_state = FRIC_SHOT_READY;
+        }
+
+        feed_window = shot_detector_feed_window();
+        if (feed_window == FALSE)
+        {
+            fric_shot_state = FRIC_SHOT_READY;
+            fric_shot_current_fast = fric_shot_current_raw;
+            fric_shot_current_slow = fric_shot_current_raw;
+            fric_shot_current_contrast = 0.0f;
+            fric_suspect_ticks = 0U;
+            fric_refractory_ticks = 0U;
+            return FALSE;
+        }
+
+        contrast_enter_threshold = fric_shot_current_slow * SHOOT_FRIC_DETECT_CONTRAST_RATIO;
+        if (contrast_enter_threshold < SHOOT_FRIC_DETECT_CONTRAST_MIN)
+        {
+            contrast_enter_threshold = SHOOT_FRIC_DETECT_CONTRAST_MIN;
+        }
+        contrast_release_threshold = contrast_enter_threshold * SHOOT_FRIC_DETECT_RELEASE_RATIO;
+
+        switch (fric_shot_state)
+        {
+        case FRIC_SHOT_READY:
+            if (fric_shot_current_contrast >= contrast_enter_threshold)
+            {
+                fric_shot_state = FRIC_SHOT_SUSPECT;
+                fric_suspect_ticks = 1U;
+            }
+            break;
+
+        case FRIC_SHOT_SUSPECT:
+            if (fric_shot_current_contrast < contrast_release_threshold)
+            {
+                fric_shot_state = FRIC_SHOT_READY;
+                fric_suspect_ticks = 0U;
+            }
+            else
+            {
+                if (fric_suspect_ticks < 65535U)
+                {
+                    fric_suspect_ticks++;
+                }
+
+                if (fric_suspect_ticks >= SHOOT_FRIC_DETECT_CONFIRM_TICKS)
+                {
+                    fric_shot_state = FRIC_SHOT_REFRACTORY;
+                    fric_suspect_ticks = 0U;
+                    fric_refractory_ticks = 0U;
+                    return TRUE;
+                }
+            }
+            break;
+
+        case FRIC_SHOT_REFRACTORY:
+            if (fric_refractory_ticks < SHOOT_FRIC_DETECT_REFRACTORY_TICKS)
+            {
+                fric_refractory_ticks++;
+            }
+            else if (fric_shot_current_contrast < contrast_release_threshold)
+            {
+                fric_refractory_ticks = 0U;
+                fric_shot_state = FRIC_SHOT_READY;
+            }
+            break;
+
+        case FRIC_SHOT_STOPPED:
+        default:
+            fric_shot_state = FRIC_SHOT_READY;
+            break;
+        }
+
+        return FALSE;
+}
 
 //拨弹轮反转控制
 //当前用状态机控制防卡弹逻辑：

@@ -5,7 +5,6 @@
 extern Serialplot serialplot;
 
 //调试参数
-uint16_t aa=0 ;
 float fuck = 0.001f;
 float negative_fuck = -0.46105f;
 float positive_fuck = 0.4690f;
@@ -20,8 +19,8 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
-const fp32 top_yaw_ff_anchor_omega_radps = 8.0f;
-const fp32 top_yaw_ff_anchor_torque_nm = 0.55f;
+const fp32 top_yaw_ff_anchor_omega_radps = 10.0f;
+const fp32 top_yaw_ff_anchor_torque_nm = 0.65f;
 const fp32 top_yaw_ff_omega_gain = 0.0125f;
 const fp32 top_yaw_ff_enable_omega_radps = 1.0f;
 const fp32 top_yaw_ff_max_torque_nm = 1.0f;
@@ -72,9 +71,14 @@ static void reset_top_yaw_ff_filter_state(void)
     top_yaw_ff_filter_initialized = 0U;
 }
 
-static fp32 get_top_yaw_ff_error_scale(fp32 gyro_error_rad)
+static fp32 get_top_yaw_ff_error_scale(fp32 relative_omega_radps, fp32 gyro_error_rad)
 {
     const fp32 error_abs = abs_fp32(gyro_error_rad);
+
+    if (relative_omega_radps * gyro_error_rad >= 0.0f)
+    {
+        return 1.0f;
+    }
 
     if (error_abs <= top_yaw_ff_error_hold_rad)
     {
@@ -95,10 +99,17 @@ static fp32 get_top_yaw_ff_error_scale(fp32 gyro_error_rad)
 static fp32 get_top_yaw_ff_torque(fp32 relative_omega_radps, fp32 gyro_error_rad)
 {
     fp32 omega_ff = relative_omega_radps;
+    fp32 top_command_omega = chassis.z.speed_set;
+    fp32 ff_reference_omega = 0.0f;
 
     if (omega_ff < 0.0f)
     {
         omega_ff = 0.0f;
+    }
+
+    if (top_command_omega < 0.0f)
+    {
+        top_command_omega = 0.0f;
     }
 
     if (top_yaw_ff_filter_initialized == 0U)
@@ -113,18 +124,24 @@ static fp32 get_top_yaw_ff_torque(fp32 relative_omega_radps, fp32 gyro_error_rad
             filter_alpha * (omega_ff - top_yaw_ff_filtered_relative_omega);
     }
 
-    if (top_yaw_ff_filtered_relative_omega < top_yaw_ff_enable_omega_radps)
+    ff_reference_omega = top_yaw_ff_filtered_relative_omega;
+    if (ff_reference_omega < top_command_omega)
+    {
+        ff_reference_omega = top_command_omega;
+    }
+
+    if (ff_reference_omega < top_yaw_ff_enable_omega_radps)
     {
         return 0.0f;
     }
 
     fp32 top_yaw_ff_torque = top_yaw_ff_anchor_torque_nm +
                              top_yaw_ff_omega_gain *
-                                 (top_yaw_ff_filtered_relative_omega - top_yaw_ff_anchor_omega_radps);
+                                 (ff_reference_omega - top_yaw_ff_anchor_omega_radps);
 
     top_yaw_ff_torque = fp32_constrain(top_yaw_ff_torque, 0.0f, top_yaw_ff_max_torque_nm);
 
-    return top_yaw_ff_torque * get_top_yaw_ff_error_scale(gyro_error_rad);
+    return top_yaw_ff_torque * get_top_yaw_ff_error_scale(relative_omega_radps, gyro_error_rad);
 }
 
 static uint8_t get_yaw_bias_hold_disable(fp32 control_error_rad, fp32 actual_speed_radps, uint8_t bias_fade_enable)
@@ -393,7 +410,7 @@ float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.
 
 float Gimbal_ENCODE_PID[2][6] = {{6.0f,0.0f,2.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float Gimbal_GYRO_PID[6] ={0.5f,0.001f,0.0f,0.0f,3.0f,100.0f};
+float Gimbal_GYRO_PID[6] ={0.02f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
 //原有speed PID参数 {1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f}
 //原有encode PID参数 {10.0f,0.0f,25.0f,0.0f,1.0f,50.0f}

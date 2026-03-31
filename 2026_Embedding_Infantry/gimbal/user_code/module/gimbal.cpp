@@ -256,6 +256,7 @@ static void vision_delta_update_lock_qualification(void)
         {
             vision.rt.state = VISION_TRACK_LOCKED;
             vision.rt.fire_qualified = 1U;
+            WS2812_SetRGB(&ws2812,7,0,255,0);   // 锁定目标，视觉接管，尾灯绿
         }
         else
         {

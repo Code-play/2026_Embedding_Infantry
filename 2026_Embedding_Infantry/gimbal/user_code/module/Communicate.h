@@ -9,6 +9,7 @@
 #include "cmsis_os.h"
 #include "Can_receive.h"
 #include "bsp_buzzer.h"
+#include "WS2812.h"
 #include "Referee.h"
 
 

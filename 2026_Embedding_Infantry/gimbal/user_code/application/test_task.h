@@ -4,7 +4,6 @@
 
 #include "cmsis_os.h"
 #include "main.h"
-#include "ws2812.h"
 #include "bsp_buzzer.h"
 //任务开始空闲一段时间
 #define TEST_TASK_INIT_TIME 30

@@ -3,7 +3,6 @@
 
 #include "main.h"
 #include "fdcan.h"
-#include "ws2812.h"
 #include "cmsis_os.h"
 #include "bsp_fdcan.h"
 

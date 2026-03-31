@@ -23,6 +23,7 @@ static uint32_t referee_frame0_tick_ms = 0U; // 记录 0x103 到达时刻，用�
 void Communicate::init()
 {
 	BSP_Buzzer_Init();
+	WS2812_Init(&ws2812, &htim2, TIM_CHANNEL_3);
     can_receive.init();
     referee.init_runtime();
     referee_can_assembly_reset();
@@ -53,6 +54,8 @@ void Communicate::run()
 	can_receive.send_ui_board_com(vt13.vt13_rc_ctrl.rc.right_button,top_judge,vision.vision_recv_data.distance,0x801);
 	//视觉通讯
 	vision.send();
+	//物理"UI"
+	WS2812_Show(&ws2812);
 }
 
 

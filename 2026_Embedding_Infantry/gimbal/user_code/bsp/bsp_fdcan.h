@@ -2,7 +2,6 @@
 #define BSP_FDCAN_H
 #include "main.h"
 #include "fdcan.h"
-#include "ws2812.h"
 
 // 添加调试变量声明
 extern volatile uint32_t send_failure_count;

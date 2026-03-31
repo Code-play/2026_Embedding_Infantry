@@ -6,7 +6,6 @@
 Chassis chassis;
 volatile top_tune_debug_t top_tune_debug = {0};
 
-
 uint8_t key_pressed_num_ctrl = 0;
 
 //小陀螺控制数据
@@ -15,6 +14,8 @@ bool_t top_switch = TOP_SWITCH_DEFAULT;
 
 //超电控制数据
 bool_t super_cap_switch = 1; //超级电容使能开关
+
+volatile uint16_t zh;
 
 
 //底盘电机速度环PID       p     i    D    f    IOUT     OUT
@@ -99,7 +100,7 @@ static fp32 get_top_var_stage_speed(top_var_stage_e stage)
 
 
 void Chassis::init()
-{
+{    
     chassis_RC = vt13.get_vt13_remote_control_point();
     last_chassis_RC = vt13.get_last_vt13_remote_control_point();
 
@@ -235,6 +236,8 @@ void Chassis::feedback_update()
           last_referee_hp = referee.current_HP;
           referee_hp_initialized = TRUE;
      }
+
+     //UI彩灯更新
 
 }
 
@@ -754,9 +757,14 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
         // 鼠标中键点击事件，切换小陀螺开关状态
         top_switch = !top_switch;
     }
-
+    if (top_switch == TRUE)
+    { 
+        WS2812_SetRGB(&ws2812, 0, 0,255, 0); // 小陀螺模式开启，头灯绿
+    }
     if (top_switch == FALSE)
     {
+        WS2812_SetRGB(&ws2812, 0, 255,0, 0);// 小陀螺模式关闭，头灯红
+        zh++;
         reset_top_spin_state_machine();
         referee.discard_projectile_hit_event();
         last_referee_hp = referee.current_HP;

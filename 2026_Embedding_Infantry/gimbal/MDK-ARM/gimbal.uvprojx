@@ -690,9 +690,9 @@
               <FilePath>..\user_code\bsp\bsp_uart.cpp</FilePath>
             </File>
             <File>
-              <FileName>ws2812.cpp</FileName>
+              <FileName>WS2812.cpp</FileName>
               <FileType>8</FileType>
-              <FilePath>..\user_code\bsp\ws2812.cpp</FilePath>
+              <FilePath>..\user_code\bsp\WS2812.cpp</FilePath>
             </File>
           </Files>
         </Group>

@@ -22,6 +22,7 @@ void Vision::reset_runtime_state(uint8_t clear_last_rx_tick)
     rt.consumed = 1U;
     rt.timeout = 0U;
     rt.target_lost_count = 0U;
+    memset(&yaw_release_rt, 0, sizeof(yaw_release_rt));
     clear_lock_qualification();
     rt.state = VISION_DISABLED;
 }

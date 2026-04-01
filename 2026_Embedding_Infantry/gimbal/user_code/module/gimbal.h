@@ -59,6 +59,9 @@
 //云台摩擦力补偿参数 (单位与电流/扭矩环输出一致)
 #define YAW_FRICTION_COMP_MAX 0.3f // 初始给0，由用户逐步增加测试 (例如 200, 500)
 #define YAW_FRICTION_SPEED_DEADBAND 0.1f // 速度死区，防止静止时高频抖动
+#define TOP_YAW_FF_TEST_ENABLE 1U
+#define TOP_GYRO_ERROR_MAP_RATIO 0.4f
+#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.2f
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0

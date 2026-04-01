@@ -628,11 +628,16 @@ void Gimbal::set_control()
 #endif
     if (gimbal_mode == GIMBAL_TOP)
     {
-        //auto_switch=true;
+        if(auto_switch == true){
+            WS2812_SetRGB(&ws2812,6,0,255,0);//自瞄开，尾2灯绿
+        }
+        else{
+            WS2812_SetRGB(&ws2812,6,255,0,0);//自瞄关，尾2灯红
+        }
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       
     }
-    else if (press_r_time != PRESS_R_LONG_TIME && gimbal_mode == GIMBAL_FREE)
+    else if (gimbal_mode == GIMBAL_FREE)
     {   
         auto_switch=false;//关闭自瞄
         gimbal_free_control(&add_yaw_angle, &add_pitch_angle);//遥控器决定云台怎么动

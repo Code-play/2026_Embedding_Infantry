@@ -32,6 +32,9 @@ static uint8_t yaw_bias_hold_latched = 0U;
 static fp32 top_yaw_ff_filtered_relative_omega = 0.0f;
 static uint8_t top_yaw_ff_filter_initialized = 0U;
 
+//扫敌模式角度积累
+static fp32 sweep_360_yaw_accumulated = 0.0f;
+
 static fp32 abs_fp32(fp32 value)
 {
     return (value >= 0.0f) ? value : -value;
@@ -203,8 +206,7 @@ double final_tor=0;
 fp32 final_yaw_tor = 0.0f;
 
 
-//自瞄相关数据
-bool_t auto_switch = false; //自瞄开关
+// bool_t auto_switch = false; //自瞄开关放在Communicate中声明了
 
 //云台模块 对象
 Gimbal gimbal;
@@ -279,6 +281,7 @@ static void vision_delta_update_lock_qualification(void)
         {
             vision.rt.state = VISION_TRACK_UNLOCKED;
             vision.rt.fire_qualified = 0U;
+            WS2812_SetRGB(&ws2812,7,0,0,255);   // 没有锁定目标，电控接管，尾灯蓝
         }
     }
     else
@@ -296,38 +299,45 @@ static void vision_delta_update_lock_qualification(void)
     }
 }
 
+//云台视觉增量处理函数
 static void vision_delta_process_frame(void)
-{
-    if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
-    {
+{   
+    if(vision.vision_recv_data.CmdID == 0x00){
+        WS2812_SetRGB(&ws2812,7,255,0,0);   // 无效帧，尾灯红
         return;
     }
-
-    if (vision.vision_recv_data.identify_target == 0U)
-    {
-        if (vision.rt.state == VISION_ACQUIRE)
+    else{
+        if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
         {
-            vision.clear_lock_qualification();
+         return;
+        }
+
+        if (vision.vision_recv_data.identify_target == 0U)
+        {
+            WS2812_SetRGB(&ws2812,7,255,255,0);   // 没有识别到目标，尾灯黄
+            if (vision.rt.state == VISION_ACQUIRE)
+            {
+                vision.clear_lock_qualification();
+                vision.rt.fresh = 0U;
+                vision.rt.consumed = 1U;
+                return;
+            }
+
+            if (vision.rt.target_lost_count < vision.delta_param.target_lost_threshold)
+            {
+                vision.rt.target_lost_count++;
+            }
+
+                vision.clear_lock_qualification();
+
+            if (vision.rt.target_lost_count >= vision.delta_param.target_lost_threshold)
+            {
+            vision_delta_enter_lost_hold();
+            }
+
             vision.rt.fresh = 0U;
             vision.rt.consumed = 1U;
             return;
-        }
-
-        if (vision.rt.target_lost_count < vision.delta_param.target_lost_threshold)
-        {
-            vision.rt.target_lost_count++;
-        }
-
-        vision.clear_lock_qualification();
-
-        if (vision.rt.target_lost_count >= vision.delta_param.target_lost_threshold)
-        {
-            vision_delta_enter_lost_hold();
-        }
-
-        vision.rt.fresh = 0U;
-        vision.rt.consumed = 1U;
-        return;
     }
 
     vision.rt.target_lost_count = 0U;
@@ -355,11 +365,13 @@ static void vision_delta_process_frame(void)
     vision.rt.fresh = 0U;
     vision.rt.consumed = 1U;
 }
+}
 
+//云台控制系统的状态更新函数
 static void vision_delta_update_runtime(void)
-{
+{   
     const uint32_t now = HAL_GetTick();
-
+    
     if (vision_delta_mode_allowed() == 0U)
     {
         vision_delta_disable();
@@ -461,7 +473,7 @@ void Gimbal::init()
 void Gimbal::feedback_update()
 {
     //按键数据更新
-    key_state_update();
+    //key_state_update();
     //模式切换数据保存
     mode_change_save();
     last_gimbal_mode = gimbal_mode;
@@ -510,93 +522,6 @@ void Gimbal::gimbal_data_update()
     gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
     vision.vision_send_data.pitch = gimbal_pitch_motor.encode_angle;
 }
-
-
-void Gimbal::key_state_update()
-{
-    /*--------------------------按键状态更新------------------------------*/
-    //获取上一次的按键状态
-    gimbal_last_key_v = gimbal_RC->key.v;
-    last_press_r = press_r;
-    press_r = gimbal_RC->mouse.press_r;
-    press_l = gimbal_RC->mouse.press_l;
-    is_shoot=false;
-    //鼠标右键长按计时
-    if (press_r)
-    {
-        if (press_r_time < PRESS_R_LONG_TIME)
-        {
-            press_r_time++;
-        }
-
-        if (press_r_time == PRESS_R_LONG_TIME )
-        {
-            //长按达到自瞄开启时间
-            auto_switch = true;
-        }
-    }
-    else
-    {
-        press_r_time = 0;
-    }
-
-    //鼠标左键长按计时
-    // if (press_l)
-    // {
-    //     if (press_l_time < PRESS_L_LONG_TIME)
-    //     {
-    //         press_l_time++;
-    //     }
-
-    //     if (press_l_time == PRESS_L_LONG_TIME )
-    //     {
-    //         //长按达到自瞄开启时间
-    //         is_shoot = true;
-    //     }
-    // }
-    // else
-    // {
-    //     press_r_time = 0;
-    // }
-
-    // press_stop = if_key_pessed(gimbal_RC->key.v, KEY_PRESSED_STOP_GIMBAL);
-
-    // //长按自锁按键长按计时
-    // if (press_stop)
-    // {
-    //     if (press_stop_time < PRESS_STOP_LONG_TIME)
-    //     {
-    //         press_stop_time++;
-    //     }
-    // }
-    // else
-    // {
-    //     press_stop_time = 0;
-    // }
-
-    // if (press_stop && gimbal_stop_flag == true) //单击自锁按键并且开启完毕
-    // {
-    //     gimbal_stop_flag = false;
-    // }
-    // if (press_stop_time == PRESS_STOP_LONG_TIME && gimbal_stop_flag == false) //长按自锁按键并且关闭完毕
-    // {
-    //     gimbal_stop_flag = true;
-    // }
-
-    // if (gimbal_RC->rc.ch[4] > 500)
-    // {
-    //     gimbal_stop_flag = true;
-    // }
-    // else
-    // {
-    //     gimbal_stop_flag = false;
-    // }
-    //更新按键状态
-    last_gimbal_RC->key.v = gimbal_RC->key.v;
-}
-
-
-
 
 
 void Gimbal::set_mode()
@@ -658,7 +583,7 @@ void Gimbal::set_control()
 #endif
     if (gimbal_mode == GIMBAL_TOP)
     {
-        auto_switch=true;//开启自瞄
+        //auto_switch=true;
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       
     }
@@ -688,6 +613,21 @@ void Gimbal::set_control()
 
 void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 {
+    //sweep_360_yaw_accumulated = 0.0f;
+    if(is_sweeping_360){
+        fp32 sweeping_speed = 30.0f;
+        fp32 sweep_step = sweeping_speed * GIMBAL_CONTROL_TIME;
+
+        if (sweep_360_yaw_accumulated < 2.0f * PI)
+        {
+            *yaw += sweep_step;
+            sweep_360_yaw_accumulated += sweep_step;
+        }
+        else
+        {
+            is_sweeping_360 = false;
+        }
+    }
     gimbal_rc_to_control_angle(yaw, pitch);
 
     gimbal_yaw_motor.gyro_angle_set = rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw);
@@ -911,7 +851,7 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
    {
         fp32 yaw_channel = 0, pitch_channel = 0;
         rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
-        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+        rc_deadband_limit(gimbal_RC->rc.ch[PssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssITCH_CHANNEL], pitch_channel, RC_DEADBAND);
   
         *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;

@@ -18,7 +18,10 @@ static void referee_can_assembly_reset(void);
 static uint8_t referee_rx_data[13] = {0};
 static uint8_t referee_frame0_ready = 0U;   // 已收到 0x103，正在等待 0x104 补齐后半帧
 static uint32_t referee_frame0_tick_ms = 0U; // 记录 0x103 到达时刻，用于拼帧超时保护
-bool_t top_switch = TOP_SWITCH_DEFAULT;
+
+bool_t top_switch = TOP_SWITCH_DEFAULT;//小陀螺模式开关定义
+bool_t is_sweeping_360 = false;//扫敌模式开关定义
+bool_t auto_switch = false;//自瞄模式开关定义
 
 //uint32_t  bus_off_recovery_count = 0;
 void Communicate::init()
@@ -238,10 +241,21 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		
 		vt13.unpack();
+		//小陀螺开关控制
 		if (IF_MOUSE_PRESSED_MID_VT13_LAST && !IF_MOUSE_PRESSED_MID_VT13)
 		{
 			// 鼠标中键点击事件，切换小陀螺开关状态
 			top_switch = !top_switch;
+		}
+		if(IF_KEY_PRESSED_E_VT13_LAST && !IF_KEY_PRESSED_E_VT13)
+		{
+			//鼠标E键单击事件，切换扫敌开关状态
+			is_sweeping_360 = !is_sweeping_360;
+		}
+		if(IF_MOUSE_PRESSED_RIGH_VT13_LAST && !IF_MOUSE_PRESSED_RIGH_VT13)
+		{
+			//鼠标R键单击事件，切换自瞄模式状态
+			auto_switch = !auto_switch;
 		}
 		HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	}

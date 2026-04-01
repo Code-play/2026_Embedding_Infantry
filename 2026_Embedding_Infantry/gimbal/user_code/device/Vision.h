@@ -85,6 +85,14 @@ typedef struct
 	vision_ctrl_state_e state;
 } VisionRuntimeState;
 
+#define VISION_YAW_RELEASE_SLOTS 4U
+
+typedef struct
+{
+	fp32 slots[VISION_YAW_RELEASE_SLOTS];
+	uint8_t index;
+} VisionYawReleaseRuntime;
+
 typedef struct
 {
 	uint16_t vision_timeout_ms;
@@ -103,6 +111,7 @@ public:
     VisionRecvData_t vision_recv_data;
     VisionSendData_t vision_send_data;
     VisionRuntimeState rt;
+    VisionYawReleaseRuntime yaw_release_rt;
     VisionDeltaParam delta_param;
 
     //数据接收

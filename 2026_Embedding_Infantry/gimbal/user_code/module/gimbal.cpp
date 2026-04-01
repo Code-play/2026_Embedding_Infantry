@@ -31,6 +31,8 @@ const fp32 top_yaw_ff_min_scale = 0.25f;
 static uint8_t yaw_bias_hold_latched = 0U;
 static fp32 top_yaw_ff_filtered_relative_omega = 0.0f;
 static uint8_t top_yaw_ff_filter_initialized = 0U;
+static const fp32 vision_yaw_release_weights[VISION_YAW_RELEASE_SLOTS] = {0.25f, 0.25f, 0.25f, 0.25f};
+static uint8_t vision_takeover_window_cycles = 0U;
 
 static fp32 abs_fp32(fp32 value)
 {
@@ -219,8 +221,37 @@ static uint8_t vision_delta_mode_allowed(void)
     return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
 }
 
+static void vision_delta_clear_yaw_release(void)
+{
+    memset(&vision.yaw_release_rt, 0, sizeof(vision.yaw_release_rt));
+}
+
+static void vision_takeover_clear_window(void)
+{
+    vision_takeover_window_cycles = 0U;
+}
+
+static void vision_delta_release_yaw_step(void)
+{
+    const fp32 release_delta = vision.yaw_release_rt.slots[vision.yaw_release_rt.index];
+
+    if (release_delta != 0.0f)
+    {
+        gimbal.gimbal_yaw_motor.gyro_angle_set = rad_format(gimbal.gimbal_yaw_motor.gyro_angle_set + release_delta);
+        vision.yaw_release_rt.slots[vision.yaw_release_rt.index] = 0.0f;
+    }
+
+    vision.yaw_release_rt.index++;
+    if (vision.yaw_release_rt.index >= VISION_YAW_RELEASE_SLOTS)
+    {
+        vision.yaw_release_rt.index = 0U;
+    }
+}
+
 static void vision_delta_sync_setpoint_to_feedback(void)
 {
+    vision_delta_clear_yaw_release();
+    vision_takeover_clear_window();
     gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
     gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
     gimbal.gimbal_yaw_motor.speed_set = 0.0f;
@@ -302,6 +333,7 @@ static void vision_delta_process_frame(void)
 {
     if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
     {
+        vision_delta_release_yaw_step();
         return;
     }
 
@@ -332,17 +364,29 @@ static void vision_delta_process_frame(void)
         return;
     }
 
+    vision_delta_release_yaw_step();
+
     vision.rt.target_lost_count = 0U;
     vision.rt.timeout = 0U;
     if (vision.rt.state == VISION_ACQUIRE)
     {
         vision.rt.state = VISION_TRACK_UNLOCKED;
+        vision_takeover_window_cycles = VISION_YAW_RELEASE_SLOTS;
     }
 
-    gimbal.gimbal_yaw_motor.gyro_angle_set = rad_format(
-        gimbal.gimbal_yaw_motor.gyro_angle_set +
-        constrain_symmetric(vision.vision_recv_data.yaw_angle * vision.delta_param.k_yaw,
-                            vision.delta_param.yaw_step_max));
+    const fp32 frame_yaw_delta = constrain_symmetric(vision.vision_recv_data.yaw_angle * vision.delta_param.k_yaw,
+                                                     vision.delta_param.yaw_step_max);
+    uint8_t slot = vision.yaw_release_rt.index;
+
+    for (uint8_t i = 0U; i < VISION_YAW_RELEASE_SLOTS; i++)
+    {
+        vision.yaw_release_rt.slots[slot] += frame_yaw_delta * vision_yaw_release_weights[i];
+        slot++;
+        if (slot >= VISION_YAW_RELEASE_SLOTS)
+        {
+            slot = 0U;
+        }
+    }
 
     gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(
         gimbal.gimbal_pitch_motor.encode_angle_set +
@@ -750,9 +794,18 @@ void Gimbal::solve()
         // 双环位置直接映射（彻底消除积分拖沓）
         // 算出目标绝对角与当前绝对角的真实偏差
         fp32 gyro_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
+        fp32 active_gyro_error_map_ratio = TOP_GYRO_ERROR_MAP_RATIO;
+
+        if (vision_takeover_window_cycles > 0U)
+        {
+            active_gyro_error_map_ratio = TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO;
+            vision_takeover_window_cycles--;
+        }
         
         // encode_angle_set = 当前实时编码器位置 + 刚刚算出的绝对偏差 + PID微调量
-        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle + gyro_error + gimbal_yaw_motor.gyro_angle_pid.pid_calc();
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle +
+                                            active_gyro_error_map_ratio * gyro_error +
+                                            gimbal_yaw_motor.gyro_angle_pid.pid_calc();
         
         // 将新的编码器目标交给极刚硬的编码器 PID，算出速度
         gimbal_yaw_motor.speed_set = gimbal_yaw_motor.encode_angle_pid.pid_calc();
@@ -765,10 +818,15 @@ void Gimbal::solve()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
+         vision_takeover_clear_window();
          gimbal_yaw_motor.solve(ENCODE_ANGLE);
 
 
         gimbal_pitch_motor.solve(ENCODE_ANGLE);
+    }
+    else
+    {
+        vision_takeover_clear_window();
     }
 
 }
@@ -803,7 +861,11 @@ void Gimbal::output()
     final_yaw_tor = 0.0f;
     if (gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP)
     {
+#if TOP_YAW_FF_TEST_ENABLE
         final_yaw_tor = get_top_yaw_ff_torque(top_tune_debug.relative_omega, yaw_control_error);
+#else
+        reset_top_yaw_ff_filter_state();
+#endif
     }
     else
     {

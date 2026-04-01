@@ -228,6 +228,11 @@
           <WinNumber>1</WinNumber>
           <ItemText>\\gimbal\../user_code/module/Communicate.cpp\imu</ItemText>
         </Ww>
+        <Ww>
+          <count>15</count>
+          <WinNumber>1</WinNumber>
+          <ItemText>top_switch</ItemText>
+        </Ww>
       </WatchWindow1>
       <WatchWindow2>
         <Ww>

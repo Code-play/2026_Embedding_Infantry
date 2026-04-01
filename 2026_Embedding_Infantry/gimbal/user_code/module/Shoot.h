@@ -24,6 +24,7 @@
 #include "Communicate.h"
 #include "struct_typedef.h"
 #include "First_order_filter.h"
+#include "ShootHeatConfig.h"
 
 #define TRIGGER_CCW 1 //拨盘顺时针
 #define TRIGGER_CW -1 //拨盘逆时针
@@ -97,24 +98,6 @@
 #define TRIGGER_JAM_RETRY_MAX 3//最大重试次数
 #define TRIGGER_JAM_CMD_MIN_SPEED 0.1f//如果前拨目标值接近0 就不判断卡弹了 避免误判
 #define TRIGGER_JAM_REVERSE_SPEED 30.0f//反转拨弹速度
-
-#define SHOOT_HEAT_MODE_BURST 0
-#define SHOOT_HEAT_MODE_COOLING 1
-//射击模式选择 爆发优先（默认）  冷却优先
-//以及冷却系数等参数
-#ifndef SHOOT_HEAT_MODE
-#define SHOOT_HEAT_MODE SHOOT_HEAT_MODE_BURST
-#endif
-
-#if SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_BURST
-#define SHOOT_HEAT_LIMIT 230.0f
-#define SHOOT_HEAT_COOLDOWN_PER_S 20.0f//实际上爆发优先的冷却是14 但是下位机偏慢一丢丢 此处是我二分法暴力测出来的
-#elif SHOOT_HEAT_MODE == SHOOT_HEAT_MODE_COOLING
-#define SHOOT_HEAT_LIMIT 88.0f
-#define SHOOT_HEAT_COOLDOWN_PER_S 24.0f
-#else
-#error "Invalid SHOOT_HEAT_MODE"
-#endif
 
 #define SHOOT_HEAT_GUARD 20.0f
 #define SHOOT_HEAT_REARM_GUARD 50.0f

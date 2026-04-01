@@ -39,6 +39,20 @@ static fp32 abs_fp32(fp32 value)
     return (value >= 0.0f) ? value : -value;
 }
 
+static fp32 limit_top_manual_mouse_yaw_step(fp32 mouse_yaw_step)
+{
+    if (gimbal.gimbal_mode == GIMBAL_TOP &&
+        chassis.chassis_behaviour_mode == CHASSIS_TOP &&
+        top_switch == TRUE)
+    {
+        return fp32_constrain(mouse_yaw_step,
+                              -TOP_MANUAL_MOUSE_YAW_STEP_LIMIT,
+                              TOP_MANUAL_MOUSE_YAW_STEP_LIMIT);
+    }
+
+    return mouse_yaw_step;
+}
+
 static fp32 get_yaw_bias_fade_scale(fp32 control_error_rad)
 {
     const fp32 error_abs = abs_fp32(control_error_rad);
@@ -455,7 +469,7 @@ float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.
 
 float Gimbal_ENCODE_PID[2][6] = {{6.0f,0.0f,2.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
 
-float Gimbal_GYRO_PID[6] ={0.02f,0.001f,0.0f,0.0f,3.0f,100.0f};
+float Gimbal_GYRO_PID[6] ={0.08f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
 //原有speed PID参数 {1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f}
 //原有encode PID参数 {10.0f,0.0f,25.0f,0.0f,1.0f,50.0f}
@@ -794,7 +808,7 @@ void Gimbal::solve()
         // 双环位置直接映射（彻底消除积分拖沓）
         // 算出目标绝对角与当前绝对角的真实偏差
         fp32 gyro_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
-        fp32 active_gyro_error_map_ratio = TOP_GYRO_ERROR_MAP_RATIO;
+        fp32 active_gyro_error_map_ratio = 1.0f;
 
         if (vision_takeover_window_cycles > 0U)
         {
@@ -951,17 +965,20 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
        BSP_Buzzer_Off();
    }
    else
-   {
-        fp32 yaw_channel = 0, pitch_channel = 0;
-        //死区限制
-        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
-        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+    {
+         fp32 yaw_channel = 0, pitch_channel = 0;
+         fp32 mouse_yaw = 0;
+         //死区限制
+         rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
+         rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+
+         mouse_yaw = limit_top_manual_mouse_yaw_step(gimbal_RC->mouse.x * YAW_MOUSE_SEN);
   
-        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
-        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+         *yaw = yaw_channel * YAW_RC_SEN + mouse_yaw;
+         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
     
-        BSP_Buzzer_On();
-    }
+         BSP_Buzzer_On();
+     }
 #else
    if ( vision.vision_if_find_target() == TRUE && auto_switch==true)
    {
@@ -971,16 +988,19 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
        BSP_Buzzer_Off();
    }
    else
-   {
-        fp32 yaw_channel = 0, pitch_channel = 0;
-        rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
-        rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+    {
+         fp32 yaw_channel = 0, pitch_channel = 0;
+         fp32 mouse_yaw = 0;
+         rc_deadband_limit(gimbal_RC->rc.ch[YAW_CHANNEL], yaw_channel, RC_DEADBAND);
+         rc_deadband_limit(gimbal_RC->rc.ch[PITCH_CHANNEL], pitch_channel, RC_DEADBAND);
+
+         mouse_yaw = limit_top_manual_mouse_yaw_step(gimbal_RC->mouse.x * YAW_MOUSE_SEN);
   
-        *yaw = yaw_channel * YAW_RC_SEN + gimbal_RC->mouse.x * YAW_MOUSE_SEN;
-        *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
+         *yaw = yaw_channel * YAW_RC_SEN + mouse_yaw;
+         *pitch = pitch_channel * PITCH_RC_SEN + gimbal_RC->mouse.y * PITCH_MOUSE_SEN;
     
-        BSP_Buzzer_On();
-   }
+         BSP_Buzzer_On();
+    }
 #endif
 }
 

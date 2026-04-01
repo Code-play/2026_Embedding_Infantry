@@ -643,10 +643,10 @@ void Gimbal::set_control()
     if (gimbal_mode == GIMBAL_TOP)
     {
         if(auto_switch == true){
-            WS2812_SetRGB(&ws2812,6,0,255,0);//自瞄开，尾2灯绿
+            WS2812_SetRGB(&ws2812,5,0,255,0);//自瞄开，尾2灯绿
         }
         else{
-            WS2812_SetRGB(&ws2812,6,255,0,0);//自瞄关，尾2灯红
+            WS2812_SetRGB(&ws2812,5,255,0,0);//自瞄关，尾2灯红
         }
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       

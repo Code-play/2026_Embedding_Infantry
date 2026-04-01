@@ -449,7 +449,7 @@ void Shoot::output()
         }
 
         // 发送电流  yyh暂停摩擦轮太耗电
-        can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_current_cmd, CAN_SHOOT_ALL_ID);
+         can_receive.can_cmd_shoot_motor(fric_motor_left.current_give, fric_motor_right.current_give, trigger_current_cmd, CAN_SHOOT_ALL_ID);
         // can_receive.can_cmd_shoot_motor(1000, 1000, 0,CAN_SHOOT_ALL_ID);
 
 }

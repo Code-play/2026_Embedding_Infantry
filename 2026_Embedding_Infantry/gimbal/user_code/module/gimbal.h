@@ -61,6 +61,7 @@
 #define YAW_FRICTION_SPEED_DEADBAND 0.1f // 速度死区，防止静止时高频抖动
 #define TOP_YAW_FF_TEST_ENABLE 1U
 #define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.2f
+#define TOP_GYRO_ERROR_MAP_RATIO 0.4f
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0
@@ -81,7 +82,6 @@
 //云台 鼠标速度
 #define YAW_MOUSE_SEN   -0.0005f
 #define PITCH_MOUSE_SEN -0.0003f
-#define TOP_MANUAL_MOUSE_YAW_STEP_LIMIT 0.03f
 
 //鼠标长按-
 #define PRESS_L_LONG_TIME 400

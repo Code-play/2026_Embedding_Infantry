@@ -223,6 +223,16 @@ static uint8_t vision_delta_mode_allowed(void)
     return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
 }
 
+static uint8_t top_mode_under_vision_takeover(void)
+{
+    if (vision_delta_mode_allowed() == 0U)
+    {
+        return 0U;
+    }
+
+    return (vision.rt.state == VISION_TRACK_UNLOCKED || vision.rt.state == VISION_TRACK_LOCKED) ? 1U : 0U;
+}
+
 static void vision_delta_clear_yaw_release(void)
 {
     memset(&vision.yaw_release_rt, 0, sizeof(vision.yaw_release_rt));
@@ -737,11 +747,23 @@ void Gimbal::solve()
     if (gimbal_mode == GIMBAL_TOP)
     {
         fp32 gyro_error = rad_format(gimbal_yaw_motor.gyro_angle_set - gimbal_yaw_motor.gyro_angle);
-        fp32 active_gyro_error_map_ratio = TOP_GYRO_ERROR_MAP_RATIO;
+        fp32 active_gyro_error_map_ratio = TOP_MANUAL_GYRO_ERROR_MAP_RATIO;
+
+        if (top_mode_under_vision_takeover() != 0U)
+        {
+            active_gyro_error_map_ratio = TOP_GYRO_ERROR_MAP_RATIO;
+        }
 
         if (vision_takeover_window_cycles > 0U)
         {
-            active_gyro_error_map_ratio = TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO;
+            if (top_mode_under_vision_takeover() != 0U)
+            {
+                active_gyro_error_map_ratio = TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO;
+            }
+            else
+            {
+                active_gyro_error_map_ratio = TOP_MANUAL_TAKEOVER_GYRO_ERROR_MAP_RATIO;
+            }
             vision_takeover_window_cycles--;
         }
         

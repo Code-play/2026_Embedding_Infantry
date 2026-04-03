@@ -21,6 +21,7 @@ void Vision::reset_runtime_state(uint8_t clear_last_rx_tick)
     rt.fresh = 0U;
     rt.consumed = 1U;
     rt.timeout = 0U;
+    rt.invalid_frame = 0U;
     rt.target_lost_count = 0U;
     memset(&yaw_release_rt, 0, sizeof(yaw_release_rt));
     clear_lock_qualification();
@@ -100,6 +101,7 @@ if (Rx_Buffer[0] == VISION_BEGIN)
     rt.fresh = 1U;
     rt.consumed = 0U;
     rt.timeout = 0U;
+    rt.invalid_frame = 0U;
 
 
     // //帧计算
@@ -114,6 +116,31 @@ void Vision::vision_get_angle(fp32 *yaw, fp32 *pitch)
 {
     *yaw = this->vision_recv_data.yaw_angle;
     *pitch = this->vision_recv_data.pitch_angle;
+}
+
+vision_led_state_e Vision::get_led_state() const
+{
+    if (rt.invalid_frame != 0U || rt.timeout != 0U || rt.state == VISION_LOST_HOLD)
+    {
+        return VISION_LED_ERROR;
+    }
+
+    if (rt.state == VISION_TRACK_LOCKED)
+    {
+        return VISION_LED_LOCKED;
+    }
+
+    if (rt.state == VISION_TRACK_UNLOCKED)
+    {
+        return VISION_LED_TRACKING;
+    }
+
+    if (rt.state == VISION_ACQUIRE)
+    {
+        return VISION_LED_SEARCHING;
+    }
+
+    return VISION_LED_OFF;
 }
 
 bool_t Vision::vision_if_find_target()

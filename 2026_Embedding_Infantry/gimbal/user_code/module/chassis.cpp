@@ -767,13 +767,8 @@ void Chassis::chassis_top_control(fp32 *vx_set, fp32 *vy_set, fp32 *angle_set)
     //     // 鼠标中键点击事件，切换小陀螺开关状态
     //     top_switch = !top_switch;
     // }
-    if (top_switch == TRUE)
-    { 
-        WS2812_SetRGB(&ws2812, 0, 0,255, 0); // 小陀螺模式开启，头灯绿
-    }
     if (top_switch == FALSE)
     {
-        WS2812_SetRGB(&ws2812, 0, 255,0, 0);// 小陀螺模式关闭，头灯红
         zh++;
         reset_top_spin_state_machine();
         referee.discard_projectile_hit_event();

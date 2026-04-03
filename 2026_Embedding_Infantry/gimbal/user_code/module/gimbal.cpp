@@ -318,13 +318,11 @@ static void vision_delta_update_lock_qualification(void)
         {
             vision.rt.state = VISION_TRACK_LOCKED;
             vision.rt.fire_qualified = 1U;
-            WS2812_SetRGB(&ws2812,7,0,255,0);   // 锁定目标，视觉接管，尾灯绿
         }
         else
         {
             vision.rt.state = VISION_TRACK_UNLOCKED;
             vision.rt.fire_qualified = 0U;
-            WS2812_SetRGB(&ws2812,7,0,0,255);   // 没有锁定目标，电控接管，尾灯蓝
         }
     }
     else
@@ -346,10 +344,11 @@ static void vision_delta_update_lock_qualification(void)
 static void vision_delta_process_frame(void)
 {   
     if(vision.vision_recv_data.CmdID == 0x00){
-        WS2812_SetRGB(&ws2812,7,255,0,0);   // 无效帧，尾灯红
+        vision.rt.invalid_frame = 1U;
         return;
     }
     else{
+        vision.rt.invalid_frame = 0U;
         if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
         {
          vision_delta_release_yaw_step();
@@ -358,7 +357,6 @@ static void vision_delta_process_frame(void)
 
         if (vision.vision_recv_data.identify_target == 0U)
         {
-            WS2812_SetRGB(&ws2812,7,255,255,0);   // 没有识别到目标，尾灯黄
             if (vision.rt.state == VISION_ACQUIRE)
             {
                 vision.clear_lock_qualification();
@@ -638,12 +636,6 @@ void Gimbal::set_control()
 #endif
     if (gimbal_mode == GIMBAL_TOP)
     {
-        if(auto_switch == true){
-            WS2812_SetRGB(&ws2812,5,0,255,0);//自瞄开，尾2灯绿
-        }
-        else{
-            WS2812_SetRGB(&ws2812,5,255,0,0);//自瞄关，尾2灯红
-        }
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
       
     }

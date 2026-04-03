@@ -1,5 +1,6 @@
 #include "Communicate.h"
 #include "Referee.h"
+#include "chassis.h"
 
 #include "simple_ref_test.h"
 
@@ -14,6 +15,22 @@ Communicate communicate;
 Can_receive can_receive;
 Serialplot serialplot;
 
+enum
+{
+	WS2812_LED_TOP = 0U,
+	WS2812_LED_AUTO = 5U,
+	WS2812_LED_VISION = 7U,
+};
+
+static uint8_t ws2812_last_frame[WS2812_NUM_LEDS * 3] = {0};
+static uint8_t ws2812_last_frame_valid = 0U;
+
+static void referee_can_assembly_reset(void);
+static void ws2812_frame_set_rgb(uint8_t frame[WS2812_NUM_LEDS * 3], uint16_t index, uint8_t r, uint8_t g, uint8_t b);
+static uint8_t ws2812_vision_led_allowed(gimbal_mode_e gimbal_mode, chassis_behaviour_e chassis_mode, bool_t auto_state);
+static void ws2812_render_status_frame(uint8_t frame[WS2812_NUM_LEDS * 3]);
+static void ws2812_apply_status_frame(const uint8_t frame[WS2812_NUM_LEDS * 3]);
+
 static void referee_can_assembly_reset(void);
 static uint8_t referee_rx_data[13] = {0};
 static uint8_t referee_frame0_ready = 0U;   // 已收到 0x103，正在等待 0x104 补齐后半帧
@@ -23,11 +40,104 @@ bool_t top_switch = TOP_SWITCH_DEFAULT;//小陀螺模式开关定义
 bool_t is_sweeping_360 = false;//扫敌模式开关定义
 bool_t auto_switch = false;//自瞄模式开关定义
 
+static void ws2812_frame_set_rgb(uint8_t frame[WS2812_NUM_LEDS * 3], uint16_t index, uint8_t r, uint8_t g, uint8_t b)
+{
+	if (index >= WS2812_NUM_LEDS)
+	{
+		return;
+	}
+
+	frame[index * 3 + 0] = g;
+	frame[index * 3 + 1] = r;
+	frame[index * 3 + 2] = b;
+}
+
+static uint8_t ws2812_vision_led_allowed(gimbal_mode_e gimbal_mode, chassis_behaviour_e chassis_mode, bool_t auto_state)
+{
+	return (auto_state == TRUE && gimbal_mode == GIMBAL_TOP && chassis_mode == CHASSIS_TOP) ? 1U : 0U;
+}
+
+static void ws2812_render_status_frame(uint8_t frame[WS2812_NUM_LEDS * 3])
+{
+	const chassis_behaviour_e chassis_mode = chassis.chassis_behaviour_mode;
+	const gimbal_mode_e gimbal_mode = (gimbal_mode_e)gimbal.gimbal_mode;
+	const bool_t top_switch_state = top_switch;
+	const bool_t auto_switch_state = auto_switch;
+	const vision_led_state_e vision_led_state = vision.get_led_state();
+
+	std::memset(frame, 0, WS2812_NUM_LEDS * 3);
+
+	if (chassis_mode == CHASSIS_TOP)
+	{
+		if (top_switch_state == TRUE)
+		{
+			ws2812_frame_set_rgb(frame, WS2812_LED_TOP, 0U, 255U, 0U);
+		}
+		else
+		{
+			ws2812_frame_set_rgb(frame, WS2812_LED_TOP, 255U, 0U, 0U);
+		}
+	}
+
+	if (gimbal_mode == GIMBAL_TOP)
+	{
+		if (auto_switch_state == TRUE)
+		{
+			ws2812_frame_set_rgb(frame, WS2812_LED_AUTO, 0U, 255U, 0U);
+		}
+		else
+		{
+			ws2812_frame_set_rgb(frame, WS2812_LED_AUTO, 255U, 0U, 0U);
+		}
+	}
+
+	if (ws2812_vision_led_allowed(gimbal_mode, chassis_mode, auto_switch_state) == 0U)
+	{
+		return;
+	}
+
+	switch (vision_led_state)
+	{
+	case VISION_LED_ERROR:
+		ws2812_frame_set_rgb(frame, WS2812_LED_VISION, 255U, 0U, 0U);
+		break;
+	case VISION_LED_SEARCHING:
+		ws2812_frame_set_rgb(frame, WS2812_LED_VISION, 255U, 255U, 0U);
+		break;
+	case VISION_LED_TRACKING:
+		ws2812_frame_set_rgb(frame, WS2812_LED_VISION, 0U, 0U, 255U);
+		break;
+	case VISION_LED_LOCKED:
+		ws2812_frame_set_rgb(frame, WS2812_LED_VISION, 0U, 255U, 0U);
+		break;
+	case VISION_LED_OFF:
+	default:
+		break;
+	}
+}
+
+static void ws2812_apply_status_frame(const uint8_t frame[WS2812_NUM_LEDS * 3])
+{
+	if (ws2812_last_frame_valid != 0U &&
+		std::memcmp(frame, ws2812_last_frame, sizeof(ws2812_last_frame)) == 0)
+	{
+		return;
+	}
+
+	std::memcpy(ws2812.buffer, frame, sizeof(ws2812.buffer));
+	WS2812_Show(&ws2812);
+	std::memcpy(ws2812_last_frame, frame, sizeof(ws2812_last_frame));
+	ws2812_last_frame_valid = 1U;
+}
+
 //uint32_t  bus_off_recovery_count = 0;
 void Communicate::init()
 {
 	BSP_Buzzer_Init();
 	WS2812_Init(&ws2812, &htim2, TIM_CHANNEL_3);
+	WS2812_Show(&ws2812);
+	std::memcpy(ws2812_last_frame, ws2812.buffer, sizeof(ws2812_last_frame));
+	ws2812_last_frame_valid = 1U;
     can_receive.init();
     referee.init_runtime();
     referee_can_assembly_reset();
@@ -43,6 +153,7 @@ void Communicate::init()
 void Communicate::run()
 {
 	const uint32_t now_ms = HAL_GetTick();
+	uint8_t ws2812_frame[WS2812_NUM_LEDS * 3] = {0};
 	referee.update_runtime(now_ms);
 	if (referee_frame0_ready != 0U &&
 		(now_ms - referee_frame0_tick_ms) > REFEREE_FRAME_PAIR_TIMEOUT_MS)
@@ -59,7 +170,8 @@ void Communicate::run()
 	//视觉通讯
 	vision.send();
 	//物理"UI"
-	WS2812_Show(&ws2812);
+	ws2812_render_status_frame(ws2812_frame);
+	ws2812_apply_status_frame(ws2812_frame);
 }
 
 

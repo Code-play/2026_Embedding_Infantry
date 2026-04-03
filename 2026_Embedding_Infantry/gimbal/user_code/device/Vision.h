@@ -36,6 +36,15 @@ typedef enum
 	VISION_LOST_HOLD,
 } vision_ctrl_state_e;
 
+typedef enum
+{
+	VISION_LED_OFF = 0,
+	VISION_LED_ERROR,
+	VISION_LED_SEARCHING,
+	VISION_LED_TRACKING,
+	VISION_LED_LOCKED,
+} vision_led_state_e;
+
 typedef __packed struct
 {
 	/* 头 */
@@ -78,6 +87,7 @@ typedef struct
 	volatile uint8_t fresh;
 	volatile uint8_t consumed;
 	volatile uint8_t timeout;
+	volatile uint8_t invalid_frame;
 	uint8_t lock_enter_count;
 	uint8_t lock_exit_count;
 	uint8_t target_lost_count;
@@ -124,6 +134,7 @@ public:
 	void vision_get_angle(fp32 *yaw, fp32 *pitch);
     void reset_runtime_state(uint8_t clear_last_rx_tick);
     void clear_lock_qualification();
+	vision_led_state_e get_led_state() const;
    
 	bool_t vision_if_find_target();
 

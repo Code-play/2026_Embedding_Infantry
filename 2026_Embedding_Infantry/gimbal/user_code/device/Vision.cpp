@@ -48,10 +48,10 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
     // delta_param.yaw_step_max = 0.299989f;
     // delta_param.pitch_step_max = 0.132998f;
 //仅仅旋转无预测 且自身不小陀螺
-    delta_param.k_yaw = 0.02120000f;
-    delta_param.k_pitch = 0.0439999f;
-    delta_param.yaw_step_max = 0.04813299f;
-    delta_param.pitch_step_max = 0.0432999f;
+    delta_param.k_yaw = 0.5120000f;
+    delta_param.k_pitch = 0.4439999f;
+    delta_param.yaw_step_max = 1.4813299f;
+    delta_param.pitch_step_max = 1.432999f;
 }
 
 uint8_t vision_send_pack[50] = {0};
@@ -68,7 +68,11 @@ void Vision::send()
     this->vision_send_data.CmdID = 0x01; //颜色
     this->vision_send_data.speed = referee.initial_speed;  
     this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
+    this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
     this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
+    this->vision_send_data.angle_x = imu.g_output_info.angle_x;
+    this->vision_send_data.angle_y = imu.g_output_info.angle_y;
+    this->vision_send_data.angle_z = imu.g_output_info.angle_z;
     this->vision_send_data.END = 0xFF;
   
     memcpy(vision_send_pack, &vision_send_data, VISION_SEND_LEN_PACKED);

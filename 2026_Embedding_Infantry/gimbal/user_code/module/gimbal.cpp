@@ -218,9 +218,23 @@ static fp32 constrain_symmetric(fp32 value, fp32 limit)
     return fp32_constrain(value, -limit, limit);
 }
 
+static fp32 safe_pitch_set_from_feedback(void)
+{
+    const fp32 pitch_feedback = gimbal.gimbal_pitch_motor.encode_angle;
+
+    if (pitch_feedback >= PITCH_MIN_ANGLE && pitch_feedback <= PITCH_MAX_ANGLE)
+    {
+        return pitch_feedback;
+    }
+
+    return fp32_constrain(gimbal.gimbal_pitch_motor.encode_angle_set, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE);
+}
+
 static uint8_t vision_delta_mode_allowed(void)
 {
-    return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+    // return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+    //为了测试而暂时的改成进入top就自瞄
+     return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
 }
 
 static uint8_t top_mode_under_vision_takeover(void)
@@ -522,15 +536,14 @@ void Gimbal::init()
     feedback_update();
 }
 
-
 void Gimbal::feedback_update()
 {
     //按键数据更新
     //key_state_update();
+    gimbal_data_update();
     //模式切换数据保存
     mode_change_save();
     last_gimbal_mode = gimbal_mode;
-    gimbal_data_update();
 }
 
 void Gimbal::mode_change_save()
@@ -540,7 +553,7 @@ void Gimbal::mode_change_save()
     {   
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
-        gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
+        gimbal_pitch_motor.encode_angle_set = safe_pitch_set_from_feedback();
     }
     //切入自由控制模式
     else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
@@ -556,7 +569,7 @@ void Gimbal::mode_change_save()
         //这里不用归中！！！！！
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
 #endif
-        gimbal_pitch_motor.encode_angle_set = gimbal_pitch_motor.encode_angle;
+        gimbal_pitch_motor.encode_angle_set = safe_pitch_set_from_feedback();
     }
 
 }
@@ -573,9 +586,8 @@ void Gimbal::gimbal_data_update()
     gimbal_yaw_motor.gyro_angle = angle_to_rad(imu.get_imu_output_info_point()->yaw);
     gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
     gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
-    vision.vision_send_data.pitch = gimbal_pitch_motor.encode_angle;
+    // 视觉发送的pitch在Vision::send()中使用IMU，这里保持电机反馈独立。
 }
-
 
 void Gimbal::set_mode()
 {

@@ -13,7 +13,7 @@
 #define VISION_BEGIN (0xA5) //可更改
 #define VISION_END (0xFF)	//帧尾
 
-#define VISION_SEND_LEN_PACKED 19 //发送数据包长度
+#define VISION_SEND_LEN_PACKED 31 //发送数据包长度
 #define VISION_READ_LEN_PACKED 18 //接受数据包长度
 
 #define VISION_CTRL_MODE_ABS 0
@@ -76,6 +76,12 @@ typedef __packed struct
 	fp32 pitch;
 
 	fp32 roll;
+
+	fp32 angle_x;
+
+	fp32 angle_y;
+
+	fp32 angle_z;
 
 	uint8_t END;
 

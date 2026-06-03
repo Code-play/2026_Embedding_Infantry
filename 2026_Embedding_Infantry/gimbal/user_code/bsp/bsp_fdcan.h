@@ -10,6 +10,7 @@ extern volatile uint32_t success_send_count;
 void can_bsp_init(void);
 void can_filter_init(void);
 uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data, uint32_t len);
+uint8_t fdcanx_send_ext_data(FDCAN_HandleTypeDef *hfdcan, uint32_t id, uint8_t *data, uint32_t len);
 uint32_t fdcanx_receive(FDCAN_HandleTypeDef *hfdcan, uint8_t *buf);
 void FDCAN_Reactivate(FDCAN_HandleTypeDef *hfdcan);
 

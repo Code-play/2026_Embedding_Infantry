@@ -94,7 +94,7 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
-  MX_GPIO_Init();
+  MX_GPIO_Init();  
   MX_DMA_Init();
   MX_ADC1_Init();
   MX_TIM12_Init();
@@ -114,7 +114,8 @@ int main(void)
   MX_USB_OTG_HS_PCD_Init();
   MX_UART5_Init();
   /* USER CODE BEGIN 2 */
-
+	extern uint16_t p_min;
+	extern uint16_t p_max;
   /* USER CODE END 2 */
 
   /* Call init function for freertos objects (in cmsis_os2.c) */

@@ -23,6 +23,21 @@
 #define DJI_RPM_TO_RAD 0.0066446545f //2*PI/60/15.76
 #define DM_DEG_TO_RAD 0.0174532925f //IMU角度转弧度
 
+#define AK10_9_KV50_P_MAX 12.56f
+#define AK10_9_KV50_V_MAX 28.0f
+#define AK10_9_KV50_T_MAX 54.0f
+#define AK10_9_KV50_TORQUE_RATIO 1.3137f
+#define AK10_9_KP_MAX 500.0f
+#define AK10_9_KD_MAX 5.0f
+
+//以下数据来自厦门大学嘉庚学院的测试
+// #define AK10_9_KV50_P_MAX 12.56f
+// #define AK10_9_KV50_V_MAX 60.0f
+// #define AK10_9_KV50_T_MAX 12.0f
+// #define AK10_9_KV50_TORQUE_RATIO 1.3137f
+// #define AK10_9_KP_MAX 500.0f
+// #define AK10_9_KD_MAX 5.0f
+
 
 /*
 电机父类
@@ -129,6 +144,33 @@ public:
    
 };
 
+class AK_Motor:public Motor
+{
+public:
+    uint16_t _id;        //控制帧id
+    uint16_t _mst_id;    //反馈帧id
+    const ak_motor_measure_t *_motor_measure;//前置const，指向不能改，数据能改
+    esc_inf_t _tmp;      //映射表
+    motor_ctrl_t _ctrl;  //控制参数  这个复用应该没问题吧？
+    AK_Motor(){}
+    AK_Motor(const ak_motor_measure_t* motor_measure,uint16_t id=0x68,uint16_t mst_id=0x00):_id(id),_mst_id(mst_id),_motor_measure(motor_measure)
+    {
+        _tmp.pmax=AK10_9_KV50_P_MAX;
+        _tmp.vmax=AK10_9_KV50_V_MAX;
+        _tmp.tmax=AK10_9_KV50_T_MAX;
+    }
+    fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits)
+    {
+        fp32 span = x_max - x_min;
+        fp32 offset = x_min;
+        return ((fp32)x_int)*span/((fp32)((1<<bits)-1)) + offset;
+    }
+    void update()
+    {
+        speed = uint_to_float(_motor_measure->v_int, -_tmp.vmax, _tmp.vmax, 12);
+        encode_angle = uint_to_float(_motor_measure->p_int, -_tmp.pmax, _tmp.pmax, 16);
+    }
+};
 
 extern Can_receive can_receive ;
 

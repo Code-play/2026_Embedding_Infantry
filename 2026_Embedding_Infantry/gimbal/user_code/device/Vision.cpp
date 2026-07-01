@@ -141,7 +141,12 @@ uint8_t Vision::vision_fire_requested() const
 
 fp32 Vision::vision_get_distance() const
 {
-    return 0.0f;
+    return vision_recv_data.distance;
+}
+
+uint8_t Vision::vision_get_identify_buff() const
+{
+    return vision_recv_data.identify_buff;
 }
 
 vision_led_state_e Vision::get_led_state() const

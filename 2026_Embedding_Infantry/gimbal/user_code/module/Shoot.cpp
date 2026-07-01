@@ -186,7 +186,7 @@ void Shoot::set_mode()
         }
     }
     else if(switch_is_up(shoot_rc->rc.mode_sw)) {
-        if ((vision.vision_fire_requested() != 0U) || IF_MOUSE_PRESSED_LEFT_VT13){
+        if ((vision.rt.fire_qualified != 0U) || IF_MOUSE_PRESSED_LEFT_VT13){
             
             shoot_mode = SHOOT_CONTINUE_BULLET;
         }

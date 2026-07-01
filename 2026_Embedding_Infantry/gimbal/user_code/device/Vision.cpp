@@ -43,12 +43,12 @@ void Vision::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_si
     delta_param.lock_enter_threshold = 2U;
     delta_param.lock_exit_threshold = 1U;
     delta_param.target_lost_threshold = 1U;
-//平移无预测
+    // 旧参数：平移场景
     // delta_param.k_yaw = 0.1299998f;
     // delta_param.k_pitch = 0.103000f;
     // delta_param.yaw_step_max = 0.299989f;
     // delta_param.pitch_step_max = 0.132998f;
-//仅仅旋转无预测 且自身不小陀螺
+    // 当前参数：旋转目标，非小陀螺
     delta_param.k_yaw = 0.5120000f;
     delta_param.k_pitch = 0.4439999f;
     delta_param.yaw_step_max = 1.4813299f;
@@ -59,19 +59,19 @@ uint8_t vision_send_pack[50] = {0};
 
 void Vision::send()
 {
-    int i; //循环发送次数
+    int i; // 逐字节发送计数
     uint16_t shoot_speed_limit;
     uint16_t bullet_speed;
     //get_shooter_shoot_speed_limit_and_bullet_speed(&shoot_speed_limit, &bullet_speed);
   
     this->vision_send_data.BEGIN = VISION_SEND_BEGIN;
   
-    this->vision_send_data.CmdID = 0x01; //颜色
+    this->vision_send_data.CmdID = 0x01; // 敌方颜色/模式占位
     this->vision_send_data.speed = referee.initial_speed;  
     this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
     this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
     this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
-    // IMU angle_x/y/z are deg/s in body x/y/z; protocol slots are yaw/pitch/roll rad/s.
+    // IMU 原始角速度是 deg/s，这里转成视觉协议需要的 rad/s。
     this->vision_send_data.yaw_rate = ANGLE_TO_RAD * imu.g_output_info.angle_z;
     this->vision_send_data.pitch_rate = ANGLE_TO_RAD * imu.g_output_info.angle_y;
     this->vision_send_data.roll_rate = ANGLE_TO_RAD * imu.g_output_info.angle_x;
@@ -79,10 +79,10 @@ void Vision::send()
   
     memcpy(vision_send_pack, &vision_send_data, VISION_SEND_LEN_PACKED);
 
-  //通过DMA发送数据，避免阻塞CPU
+  // TODO: 后续切回 DMA，避免阻塞控制任务。
    //HAL_UART_Transmit_DMA(VISION_UART, vision_send_pack, VISION_SEND_LEN_PACKED);
   
-    //将打包好的数据通过串口移位发送到上位机
+    // 当前先按字节阻塞发送，方便联调。
 				for (i = 0; i < VISION_SEND_LEN_PACKED; i++)
       {
            HAL_UART_Transmit(VISION_UART, &vision_send_pack[i], sizeof(vision_send_pack[0]), 0xFFF);
@@ -114,7 +114,7 @@ void Vision::unpack()
     rt.timeout = 0U;
     rt.invalid_frame = 0U;
 
-    // //帧计算
+    // 调试用：统计视觉帧间隔。
     // Vision_Time_Test[NOW] = xTaskGetTickCount();
     // Vision_Ping = Vision_Time_Test[NOW] - Vision_Time_Test[LAST];//计算时间间隔
     // Vision_Time_Test[LAST] = Vision_Time_Test[NOW];

@@ -14,13 +14,13 @@
 #define VISION_RECV_HEAD0 ('D')
 #define VISION_RECV_HEAD1 ('S')
 
-#define VISION_SEND_LEN_PACKED 31 // 发送数据包长度
-#define VISION_READ_LEN_PACKED 34 // 接收 34 字节 MPC 控制包长度(v34 协议)
+#define VISION_SEND_LEN_PACKED 31 // 电控发给视觉：姿态 + 弹速
+#define VISION_READ_LEN_PACKED 34 // 视觉发给电控：v34 delta 控制包
 
 #define VISION_CTRL_MODE_ABS 0
 #define VISION_CTRL_MODE_DELTA 1
 #define VISION_CTRL_MODE                                                       \
-  VISION_CTRL_MODE_DELTA // 切回原目标值模式时改成 VISION_CTRL_MODE_ABS
+  VISION_CTRL_MODE_DELTA // 当前主链路：视觉 yaw/pitch 按误差角 delta 使用
 
 typedef enum {
   VISION_MANU = 0,
@@ -44,21 +44,21 @@ typedef enum {
   VISION_LED_LOCKED,
 } vision_led_state_e;
 
-// 视觉 -> 电控 34 字节 MPC 控制包
+// 视觉 -> 电控 34 字节控制包。yaw/pitch 是误差角 delta，不是云台绝对角。
 typedef __packed struct {
   uint8_t head[2]; // 帧头，“D”“S”象征着”Deus“
 
   uint8_t
       mode; // 控制模式: 0=不接管云台, 1=接管云台但不开火, 2=接管云台并请求开火
 
-  float yaw; // 目标 yaw
+  float yaw; // yaw 误差角 delta，单位 rad
 
-  float yaw_vel; // yaw 速度前馈
-  float yaw_acc; // yaw 加速度前馈
+  float yaw_vel; // yaw 速度前馈，单位 rad/s
+  float yaw_acc; // yaw 加速度前馈，单位 rad/s^2
 
-  float pitch;     // 目标 pitch
-  float pitch_vel; // pitch 速度前馈
-  float pitch_acc; // pitch 加速度前馈
+  float pitch;     // pitch 误差角 delta，单位 rad
+  float pitch_vel; // pitch 速度前馈，单位 rad/s
+  float pitch_acc; // pitch 加速度前馈，单位 rad/s^2
 
   float distance;        // 目标水平距离
   uint8_t identify_buff; // 打符(能量机关)目标标记
@@ -68,7 +68,7 @@ typedef __packed struct {
 static_assert(sizeof(VisionRecvData_t) == VISION_READ_LEN_PACKED,
               "VisionRecvData_t must stay 34 bytes");
 
-// STM32发送,直接将打包好的数据一个字节一个字节地发送出去
+// 电控 -> 视觉 31 字节反馈包
 typedef __packed struct {
   uint8_t BEGIN; // 帧头起始位,暂定0xA5
   uint8_t CmdID; // 颜色
@@ -81,11 +81,11 @@ typedef __packed struct {
 
   fp32 roll;
 
-  fp32 yaw_rate; // rad/s, protocol slot: yaw angular velocity
+  fp32 yaw_rate; // yaw 角速度，rad/s
 
-  fp32 pitch_rate; // rad/s, protocol slot: pitch angular velocity
+  fp32 pitch_rate; // pitch 角速度，rad/s
 
-  fp32 roll_rate; // rad/s, protocol slot: roll angular velocity
+  fp32 roll_rate; // roll 角速度，rad/s
 
   uint8_t END;
 

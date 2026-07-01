@@ -240,7 +240,7 @@ static fp32 safe_pitch_set_from_feedback(void)
 static uint8_t vision_delta_mode_allowed(void)
 {
     // return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
-    //为了测试而暂时的改成进入top就自瞄
+    // 当前调试策略：进入 TOP 后允许视觉接管。
      return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
 }
 
@@ -402,7 +402,7 @@ static void vision_delta_update_lock_qualification(void)
     }
 }
 
-//云台视觉增量处理函数
+// 处理视觉 delta 控制帧
 static void vision_delta_process_frame(void)
 {   
     if (vision.vision_recv_data.mode > 2U)
@@ -456,10 +456,7 @@ static void vision_delta_process_frame(void)
         vision_takeover_window_cycles = VISION_YAW_RELEASE_SLOTS;
     }
 
-    // vision 下发的 yaw/pitch 是"相对当前云台指向的误差角"（delta），不是绝对目标角。
-    // 必须叠加当前反馈值才能得到真正的绝对 PID 目标；直接覆盖会让 gyro_angle_pid /
-    // encode_angle_set(DM 电机 MIT pos 目标) 拿到一个和当前反馈完全不在同一参考系下的
-    // 虚假目标，导致大幅度虚假误差。
+    // 视觉 yaw/pitch 是 delta 误差角。电控把它叠加到当前反馈，得到本周期 PID 目标。
     gimbal.gimbal_yaw_motor.gyro_angle_set = rad_format(
         gimbal.gimbal_yaw_motor.gyro_angle + vision.vision_recv_data.yaw);
     gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(
@@ -474,7 +471,7 @@ static void vision_delta_process_frame(void)
 }
 }
 
-//云台控制系统的状态更新函数
+// 更新视觉接管状态机
 static void vision_delta_update_runtime(void)
 {   
     const uint32_t now = HAL_GetTick();
@@ -519,11 +516,7 @@ static void vision_delta_update_runtime(void)
 }
 
 // Yaw0 Pitch1
-//弧度制需要控制精度在0.01rad以内，角度制需要控制精度在0.5度以内
-//因为编码器控制和陀螺仪控制的时候反馈对象不一样，一个是电机内部的编码器，
-//一个是带载的云台角度，所以二者在调整pid的时候，陀螺仪模式受到的由于摩擦力、负载受到的扰动更大
-//所以在两种模式下都请保证编码器角度的误差在0.01rad以内（即目标值和当前值在上位机上的偏差），
-//陀螺仪角度的误差在0.5度以内，这样才能保证接入自瞄模块后能够较好地进行自瞄控制
+// 调参目标：编码器误差约 0.01 rad 内，陀螺仪角度误差约 0.5 deg 内。
 
 float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 

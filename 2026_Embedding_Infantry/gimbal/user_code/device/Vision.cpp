@@ -1,4 +1,5 @@
 #include "Vision.h"
+#include "CRC8_CRC16.h"
 
 #include <cstring>
 
@@ -63,16 +64,17 @@ void Vision::send()
     uint16_t bullet_speed;
     //get_shooter_shoot_speed_limit_and_bullet_speed(&shoot_speed_limit, &bullet_speed);
   
-    this->vision_send_data.BEGIN = VISION_BEGIN;
+    this->vision_send_data.BEGIN = VISION_SEND_BEGIN;
   
     this->vision_send_data.CmdID = 0x01; //颜色
     this->vision_send_data.speed = referee.initial_speed;  
     this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
     this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
     this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
-    this->vision_send_data.angle_x = imu.g_output_info.angle_x;
-    this->vision_send_data.angle_y = imu.g_output_info.angle_y;
-    this->vision_send_data.angle_z = imu.g_output_info.angle_z;
+    // IMU angle_x/y/z are deg/s in body x/y/z; protocol slots are yaw/pitch/roll rad/s.
+    this->vision_send_data.yaw_rate = ANGLE_TO_RAD * imu.g_output_info.angle_z;
+    this->vision_send_data.pitch_rate = ANGLE_TO_RAD * imu.g_output_info.angle_y;
+    this->vision_send_data.roll_rate = ANGLE_TO_RAD * imu.g_output_info.angle_x;
     this->vision_send_data.END = 0xFF;
   
     memcpy(vision_send_pack, &vision_send_data, VISION_SEND_LEN_PACKED);
@@ -91,15 +93,20 @@ void Vision::send()
     }
 void Vision::unpack()
 { 
-//判断帧头数据是否为0xA5
-if (Rx_Buffer[0] == VISION_BEGIN)
-{
-  //判断帧尾数据是否为0xff
-  if (Rx_Buffer[VISION_READ_LEN_PACKED - 1] == VISION_END)
-  {
+    if (Rx_Buffer[0] != VISION_RECV_HEAD0 ||
+        Rx_Buffer[1] != VISION_RECV_HEAD1 ||
+        verify_CRC16_check_sum(Rx_Buffer, VISION_READ_LEN_PACKED) == 0U)
+    {
+        rt.invalid_frame = 1U;
+        return;
+    }
 
-    //接收数据拷贝
     memcpy(&(this->vision_recv_data), Rx_Buffer, VISION_READ_LEN_PACKED);
+    if (this->vision_recv_data.mode > 2U)
+    {
+        rt.invalid_frame = 1U;
+        return;
+    }
 
     rt.last_rx_tick = HAL_GetTick();
     rt.fresh = 1U;
@@ -107,19 +114,34 @@ if (Rx_Buffer[0] == VISION_BEGIN)
     rt.timeout = 0U;
     rt.invalid_frame = 0U;
 
-
     // //帧计算
     // Vision_Time_Test[NOW] = xTaskGetTickCount();
     // Vision_Ping = Vision_Time_Test[NOW] - Vision_Time_Test[LAST];//计算时间间隔
     // Vision_Time_Test[LAST] = Vision_Time_Test[NOW];
-  }
-}
 }
 
 void Vision::vision_get_angle(fp32 *yaw, fp32 *pitch)
 {
-    *yaw = this->vision_recv_data.yaw_angle;
-    *pitch = this->vision_recv_data.pitch_angle;
+    *yaw = this->vision_recv_data.yaw;
+    *pitch = this->vision_recv_data.pitch;
+}
+
+void Vision::vision_get_feedforward(fp32 *yaw_vel, fp32 *yaw_acc, fp32 *pitch_vel, fp32 *pitch_acc)
+{
+    *yaw_vel = this->vision_recv_data.yaw_vel;
+    *yaw_acc = this->vision_recv_data.yaw_acc;
+    *pitch_vel = this->vision_recv_data.pitch_vel;
+    *pitch_acc = this->vision_recv_data.pitch_acc;
+}
+
+uint8_t Vision::vision_fire_requested() const
+{
+    return (vision_recv_data.mode == 2U) ? 1U : 0U;
+}
+
+fp32 Vision::vision_get_distance() const
+{
+    return 0.0f;
 }
 
 vision_led_state_e Vision::get_led_state() const
@@ -149,5 +171,5 @@ vision_led_state_e Vision::get_led_state() const
 
 bool_t Vision::vision_if_find_target()
 {
-	return vision_recv_data.identify_target;
+	return (vision_recv_data.mode != 0U) ? TRUE : FALSE;
 }

@@ -10,11 +10,12 @@
 #define VISION_UART (&huart1)
 #define VISION_RX_BUFFER_SIZE VISION_READ_LEN_PACKED
 
-#define VISION_BEGIN (0xA5) //可更改
-#define VISION_END (0xFF)	//帧尾
+#define VISION_SEND_BEGIN (0xA5)
+#define VISION_RECV_HEAD0 ('D')
+#define VISION_RECV_HEAD1 ('S')
 
 #define VISION_SEND_LEN_PACKED 31 //发送数据包长度
-#define VISION_READ_LEN_PACKED 18 //接受数据包长度
+#define VISION_READ_LEN_PACKED 29 //接收 29 字节 MPC 控制包长度
 
 #define VISION_CTRL_MODE_ABS 0
 #define VISION_CTRL_MODE_DELTA 1
@@ -47,21 +48,19 @@ typedef enum
 
 typedef __packed struct
 {
-	/* 头 */
-	uint8_t BEGIN; //帧头起始位,暂定0xA5
-	uint8_t CmdID; //指令
-
-	/* 数据 */
-	float pitch_angle;      // ABS: pitch目标值; DELTA: pitch偏差值
-	float yaw_angle;        // ABS: yaw目标值;   DELTA: yaw偏差值
-	float distance;			 //距离
-	uint8_t centre_lock;	 //是否瞄准到了中间  0没有  1瞄准到了
-	uint8_t identify_target; //视野内是否有目标/是否识别到了目标   0否  1是
-	uint8_t identify_buff;	 //打符时是否识别到了目标，1是，2识别到切换了装甲，0没识别到
-
-	uint8_t END;
-
+	uint8_t head[2]; // 'D','S'
+	uint8_t mode;    // 0 no control, 1 control, 2 control + fire
+	float yaw;
+	float yaw_vel;
+	float yaw_acc;
+	float pitch;
+	float pitch_vel;
+	float pitch_acc;
+	uint16_t crc16;
 } VisionRecvData_t;
+
+static_assert(sizeof(VisionRecvData_t) == VISION_READ_LEN_PACKED,
+              "VisionRecvData_t must stay 29 bytes");
 
 // STM32发送,直接将打包好的数据一个字节一个字节地发送出去
 typedef __packed struct
@@ -77,15 +76,18 @@ typedef __packed struct
 
 	fp32 roll;
 
-	fp32 angle_x;
+	fp32 yaw_rate;   // rad/s, protocol slot: yaw angular velocity
 
-	fp32 angle_y;
+	fp32 pitch_rate; // rad/s, protocol slot: pitch angular velocity
 
-	fp32 angle_z;
+	fp32 roll_rate;  // rad/s, protocol slot: roll angular velocity
 
 	uint8_t END;
 
 } VisionSendData_t;
+
+static_assert(sizeof(VisionSendData_t) == VISION_SEND_LEN_PACKED,
+              "VisionSendData_t must stay 31 bytes");
 
 typedef struct
 {
@@ -138,6 +140,9 @@ public:
     void send();
     void unpack();
 	void vision_get_angle(fp32 *yaw, fp32 *pitch);
+	void vision_get_feedforward(fp32 *yaw_vel, fp32 *yaw_acc, fp32 *pitch_vel, fp32 *pitch_acc);
+	uint8_t vision_fire_requested() const;
+	fp32 vision_get_distance() const;
     void reset_runtime_state(uint8_t clear_last_rx_tick);
     void clear_lock_qualification();
 	vision_led_state_e get_led_state() const;

@@ -33,6 +33,13 @@ static fp32 top_yaw_ff_filtered_relative_omega = 0.0f;
 static uint8_t top_yaw_ff_filter_initialized = 0U;
 static const fp32 vision_yaw_release_weights[VISION_YAW_RELEASE_SLOTS] = {0.25f, 0.25f, 0.25f, 0.25f};
 static uint8_t vision_takeover_window_cycles = 0U;
+static const fp32 vision_yaw_vel_ff_torque_gain = 0.020f;
+static const fp32 vision_yaw_acc_ff_torque_gain = 0.003f;
+static const fp32 vision_yaw_ff_torque_max = 0.35f;
+static const fp32 vision_pitch_vel_ff_torque_gain = 0.010f;
+static const fp32 vision_pitch_acc_ff_torque_gain = 0.002f;
+static const fp32 vision_pitch_ff_torque_max = 0.18f;
+static const fp32 vision_pitch_vel_ff_max = 8.0f;
 
 //扫敌模式角度积累
 static fp32 sweep_360_yaw_accumulated = 0.0f;
@@ -247,6 +254,47 @@ static uint8_t top_mode_under_vision_takeover(void)
     return (vision.rt.state == VISION_TRACK_UNLOCKED || vision.rt.state == VISION_TRACK_LOCKED) ? 1U : 0U;
 }
 
+static uint8_t vision_mpc_feedforward_active(void)
+{
+    return (top_mode_under_vision_takeover() != 0U && vision.vision_if_find_target() == TRUE) ? 1U : 0U;
+}
+
+static fp32 vision_yaw_torque_ff(void)
+{
+    if (vision_mpc_feedforward_active() == 0U)
+    {
+        return 0.0f;
+    }
+
+    return constrain_symmetric(
+        vision.vision_recv_data.yaw_vel * vision_yaw_vel_ff_torque_gain +
+        vision.vision_recv_data.yaw_acc * vision_yaw_acc_ff_torque_gain,
+        vision_yaw_ff_torque_max);
+}
+
+static fp32 vision_pitch_velocity_ff(void)
+{
+    if (vision_mpc_feedforward_active() == 0U)
+    {
+        return 0.0f;
+    }
+
+    return constrain_symmetric(vision.vision_recv_data.pitch_vel, vision_pitch_vel_ff_max);
+}
+
+static fp32 vision_pitch_torque_ff(void)
+{
+    if (vision_mpc_feedforward_active() == 0U)
+    {
+        return 0.0f;
+    }
+
+    return constrain_symmetric(
+        vision.vision_recv_data.pitch_vel * vision_pitch_vel_ff_torque_gain +
+        vision.vision_recv_data.pitch_acc * vision_pitch_acc_ff_torque_gain,
+        vision_pitch_ff_torque_max);
+}
+
 static void vision_delta_clear_yaw_release(void)
 {
     memset(&vision.yaw_release_rt, 0, sizeof(vision.yaw_release_rt));
@@ -320,7 +368,7 @@ static void vision_delta_disable(void)
 
 static void vision_delta_update_lock_qualification(void)
 {
-    if (vision.vision_recv_data.centre_lock != 0U)
+    if (vision.vision_fire_requested() != 0U)
     {
         if (vision.rt.lock_enter_count < vision.delta_param.lock_enter_threshold)
         {
@@ -357,11 +405,13 @@ static void vision_delta_update_lock_qualification(void)
 //云台视觉增量处理函数
 static void vision_delta_process_frame(void)
 {   
-    if(vision.vision_recv_data.CmdID == 0x00){
+    if (vision.vision_recv_data.mode > 2U)
+    {
         vision.rt.invalid_frame = 1U;
         return;
     }
-    else{
+    else
+    {
         vision.rt.invalid_frame = 0U;
         if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
         {
@@ -369,7 +419,7 @@ static void vision_delta_process_frame(void)
         return;
         }
 
-        if (vision.vision_recv_data.identify_target == 0U)
+        if (vision.vision_recv_data.mode == 0U)
         {
             if (vision.rt.state == VISION_ACQUIRE)
             {
@@ -396,7 +446,7 @@ static void vision_delta_process_frame(void)
             return;
     }
 
-    vision_delta_release_yaw_step();
+    vision_delta_clear_yaw_release();
 
     vision.rt.target_lost_count = 0U;
     vision.rt.timeout = 0U;
@@ -406,24 +456,14 @@ static void vision_delta_process_frame(void)
         vision_takeover_window_cycles = VISION_YAW_RELEASE_SLOTS;
     }
 
-    const fp32 frame_yaw_delta = constrain_symmetric(vision.vision_recv_data.yaw_angle * vision.delta_param.k_yaw,
-                                                     vision.delta_param.yaw_step_max);
-    uint8_t slot = vision.yaw_release_rt.index;
-
-    for (uint8_t i = 0U; i < VISION_YAW_RELEASE_SLOTS; i++)
-    {
-        vision.yaw_release_rt.slots[slot] += frame_yaw_delta * vision_yaw_release_weights[i];
-        slot++;
-        if (slot >= VISION_YAW_RELEASE_SLOTS)
-        {
-            slot = 0U;
-        }
-    }
-
+    // vision 下发的 yaw/pitch 是"相对当前云台指向的误差角"（delta），不是绝对目标角。
+    // 必须叠加当前反馈值才能得到真正的绝对 PID 目标；直接覆盖会让 gyro_angle_pid /
+    // encode_angle_set(DM 电机 MIT pos 目标) 拿到一个和当前反馈完全不在同一参考系下的
+    // 虚假目标，导致大幅度虚假误差。
+    gimbal.gimbal_yaw_motor.gyro_angle_set = rad_format(
+        gimbal.gimbal_yaw_motor.gyro_angle + vision.vision_recv_data.yaw);
     gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(
-        gimbal.gimbal_pitch_motor.encode_angle_set +
-        constrain_symmetric(vision.vision_recv_data.pitch_angle * vision.delta_param.k_pitch,
-                            vision.delta_param.pitch_step_max),
+        gimbal.gimbal_pitch_motor.encode_angle + vision.vision_recv_data.pitch,
         PITCH_MIN_ANGLE,
         PITCH_MAX_ANGLE);
 
@@ -838,7 +878,7 @@ void Gimbal::output()
         reset_top_yaw_ff_filter_state();
     }
 
-    yaw_output_torque = gimbal_yaw_motor.current_give + final_yaw_tor;
+    yaw_output_torque = gimbal_yaw_motor.current_give + final_yaw_tor + vision_yaw_torque_ff();
 	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
     //力矩和电流的转化关系在mit模式里，达妙电机中是这样：
@@ -874,7 +914,15 @@ void Gimbal::output()
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     // can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-     can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,24.0,1.15,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+     can_receive.mit_ctrl(
+         gimbal_pitch_motor.encode_angle_set,
+         24.0,
+         1.15,
+         vision_pitch_velocity_ff(),
+         final_tor + vision_pitch_torque_ff(),
+         gimbal_pitch_motor.id,
+         gimbal_pitch_motor.ctrl.mode,
+         gimbal_pitch_motor.tmp);
     can_receive.mit_ctrl(0,0,0,0,yaw_output_torque,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     
    

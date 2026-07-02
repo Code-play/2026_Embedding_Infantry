@@ -283,9 +283,6 @@ void fdcan1_rx_callback(void)
 			referee_frame0_tick_ms = 0U;
 		}
 		break;
-	case CAN_AK_FEEDBACK_MOTOR_ID:
-		can_receive.get_ak_mit_motor_measure(&can_receive.ak_motor,rx_data1);
-		break;
 
 	//case CAN_SUPER_CAP_ID:
 		

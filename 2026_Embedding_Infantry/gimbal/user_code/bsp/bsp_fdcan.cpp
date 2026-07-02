@@ -43,20 +43,9 @@ void can_filter_init(void)
     fdcan_filter.FilterType = FDCAN_FILTER_RANGE;                  //允许接收双ID                 
     fdcan_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;           //过滤器0关联到FIFO0  
     fdcan_filter.FilterID1 = 0x000;
-    fdcan_filter.FilterID2 = 0x7FF;   
-    
-    FDCAN_FilterTypeDef fdcan_filter_ext;
-    
-    fdcan_filter_ext.IdType = FDCAN_EXTENDED_ID;
-    fdcan_filter_ext.FilterIndex = 1;
-    fdcan_filter_ext.FilterType = FDCAN_FILTER_RANGE;
-    fdcan_filter_ext.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-    fdcan_filter_ext.FilterID1 = 0x00000000;
-    fdcan_filter_ext.FilterID2 = 0x1FFFFFFF;
-
+    fdcan_filter.FilterID2 = 0x7FF;                                
     // 配置 FDCAN1
-    HAL_FDCAN_ConfigFilter(&hfdcan1,&fdcan_filter); 
-    HAL_FDCAN_ConfigFilter(&hfdcan1,&fdcan_filter_ext); 		 				 
+    HAL_FDCAN_ConfigFilter(&hfdcan1,&fdcan_filter); 		 				 
     HAL_FDCAN_ConfigGlobalFilter(&hfdcan1, FDCAN_REJECT, FDCAN_REJECT, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE);
     HAL_FDCAN_ConfigFifoWatermark(&hfdcan1, FDCAN_CFG_RX_FIFO0, 1);
 
@@ -102,30 +91,6 @@ uint8_t fdcanx_send_data(FDCAN_HandleTypeDef *hfdcan, uint16_t id, uint8_t *data
 success_send_count++;  // 统计成功发送次数
 return 0;	
 }
-
-uint8_t fdcanx_send_ext_data(FDCAN_HandleTypeDef *hfdcan, uint32_t id, uint8_t *data, uint32_t len)
-{
-	FDCAN_TxHeaderTypeDef TxHeader;
-
-
-  TxHeader.Identifier = id;
-  TxHeader.IdType = FDCAN_EXTENDED_ID;
-  TxHeader.TxFrameType = FDCAN_DATA_FRAME;
-  TxHeader.DataLength = (len > FDCAN_DLC_BYTES_8) ? FDCAN_DLC_BYTES_8 : len;
-  TxHeader.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
-  TxHeader.BitRateSwitch = FDCAN_BRS_OFF;
-  TxHeader.FDFormat = FDCAN_CLASSIC_CAN;
-  TxHeader.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
-  TxHeader.MessageMarker = 0x00;
-
-  if(HAL_FDCAN_AddMessageToTxFifoQ(hfdcan, &TxHeader, data)!=HAL_OK){
-    send_failure_count++;
-    return 1;
-  }
-  success_send_count++;
-  return 0;
-}
-
 /**
 ************************************************************************
 * @brief:      	fdcanx_receive(FDCAN_HandleTypeDef *hfdcan, uint8_t *buf)

@@ -136,8 +136,8 @@ void MX_FREERTOS_Init(void) {
   communicateTaskHandle = osThreadCreate(osThread(communicateTask), NULL);
 
   /* definition and creation of gimbalTask */
-  //osThreadDef(gimbalTask, gimbal_task, osPriorityHigh, 0, 512);
-  //gimbalTaskHandle = osThreadCreate(osThread(gimbalTask), NULL);
+  osThreadDef(gimbalTask, gimbal_task, osPriorityHigh, 0, 512);
+  gimbalTaskHandle = osThreadCreate(osThread(gimbalTask), NULL);
 
   /* definition and creation of testTask */
   osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);

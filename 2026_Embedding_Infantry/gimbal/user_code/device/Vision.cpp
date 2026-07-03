@@ -62,19 +62,20 @@ void Vision::send()
     int i; // 逐字节发送计数
     uint16_t shoot_speed_limit;
     uint16_t bullet_speed;
+    const protocol_info_t *imu_info = imu.get_imu_output_info_point();
     //get_shooter_shoot_speed_limit_and_bullet_speed(&shoot_speed_limit, &bullet_speed);
   
     this->vision_send_data.BEGIN = VISION_SEND_BEGIN;
   
     this->vision_send_data.CmdID = 0x01; // 敌方颜色/模式占位
     this->vision_send_data.speed = referee.initial_speed;  
-    this->vision_send_data.yaw = ANGLE_TO_RAD*imu.g_output_info.yaw;
-    this->vision_send_data.pitch = ANGLE_TO_RAD*imu.g_output_info.pitch;
-    this->vision_send_data.roll = ANGLE_TO_RAD*imu.g_output_info.roll;
+    this->vision_send_data.yaw = ANGLE_TO_RAD * imu_info->yaw;
+    this->vision_send_data.pitch = ANGLE_TO_RAD * imu_info->pitch;
+    this->vision_send_data.roll = ANGLE_TO_RAD * imu_info->roll;
     // IMU 原始角速度是 deg/s，这里转成视觉协议需要的 rad/s。
-    this->vision_send_data.yaw_rate = ANGLE_TO_RAD * imu.g_output_info.angle_z;
-    this->vision_send_data.pitch_rate = ANGLE_TO_RAD * imu.g_output_info.angle_y;
-    this->vision_send_data.roll_rate = ANGLE_TO_RAD * imu.g_output_info.angle_x;
+    this->vision_send_data.yaw_rate = ANGLE_TO_RAD * imu_info->angle_z;
+    this->vision_send_data.pitch_rate = ANGLE_TO_RAD * imu_info->angle_y;
+    this->vision_send_data.roll_rate = ANGLE_TO_RAD * imu_info->angle_x;
     this->vision_send_data.END = 0xFF;
   
     memcpy(vision_send_pack, &vision_send_data, VISION_SEND_LEN_PACKED);

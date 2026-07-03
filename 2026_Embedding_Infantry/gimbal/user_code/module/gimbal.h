@@ -38,8 +38,8 @@
 
 
 
-// /*------------------------------编码器PID------------------------*/
-//yaw编码器PID 由编码器角度控制
+// /*------------------------------姿态/位置PID------------------------*/
+// yaw 外环反馈由 IMU 姿态角提供；pitch IMU 目标会映射成编码器安全位置命令。
 #define YAW_ENCODE_PID_KP 8.0f
 #define YAW_ENCODE_PID_KI 0.0f
 #define YAW_ENCODE_PID_KD 15.0f
@@ -49,8 +49,20 @@
 
 
 
+// Pitch 机械保护窗口，单位 rad，按电机编码器零位标定。
 #define PITCH_MAX_ANGLE 0.22f
-#define PITCH_MIN_ANGLE -0.27f  
+#define PITCH_MIN_ANGLE -0.27f
+
+// Pitch IMU 目标窗口只用于姿态目标约束，不作为机械保护真值。
+#define PITCH_IMU_MAX_ANGLE 0.22f
+#define PITCH_IMU_MIN_ANGLE -0.27f
+
+// IMU 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
+#define GIMBAL_IMU_YAW_SIGN 1.0f
+#define GIMBAL_IMU_PITCH_SIGN 1.0f
+#define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
+#define GIMBAL_IMU_PITCH_OFFSET_RAD 0.0f
+
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
 #define GIMBAL_ACCEL_PITCH_NUM 0.3333333333f
@@ -136,6 +148,7 @@ public:
     void mode_change_save();             //模式切换数据保存
     void gimbal_data_update();           //云台数据计算更新
     void set_control();                  //设置云台控制量
+    void quintic_output_update();        //更新 quintic 轨迹状态并写入 setpoint 字段（必须在 solve()/output() 之前调用）
     void solve();                        //云台控制PID计算
     void output();                       //输出电流
 

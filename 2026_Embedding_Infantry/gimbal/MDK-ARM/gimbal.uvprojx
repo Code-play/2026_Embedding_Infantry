@@ -771,6 +771,11 @@
               <FilePath>..\user_code\module\gimbal.cpp</FilePath>
             </File>
             <File>
+              <FileName>trajectory_follower.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\user_code\module\trajectory_follower.cpp</FilePath>
+            </File>
+            <File>
               <FileName>Shoot.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>..\user_code\module\Shoot.cpp</FilePath>

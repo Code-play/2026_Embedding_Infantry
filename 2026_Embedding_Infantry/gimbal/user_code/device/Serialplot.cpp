@@ -67,8 +67,7 @@ void Serialplot::sync_yaw_hold_targets()
     gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
     gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
     gimbal.gimbal_yaw_motor.speed_set = 0.0f;
-    gimbal.gimbal_pitch_motor.gyro_angle_set = fp32_constrain(gimbal.gimbal_pitch_motor.gyro_angle, PITCH_IMU_MIN_ANGLE, PITCH_IMU_MAX_ANGLE);
-    gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(gimbal.gimbal_pitch_motor.encode_angle, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE);
+    gimbal.gimbal_pitch_motor.encode_angle_set = gimbal.gimbal_pitch_motor.encode_angle;
 }
 
 void Serialplot::start_yaw_sysid()

@@ -148,7 +148,8 @@ static void quintic_plan_axis(QuinticTrajectory *q,
             T = quintic_T_max;
         }
 
-        const fp32 decay = fmaxf(0.0f, 1.0f - T / quintic_acc_decay_T);
+        const fp32 raw_decay = 1.0f - T / quintic_acc_decay_T;
+        const fp32 decay = (raw_decay > 0.0f) ? raw_decay : 0.0f;
         aT = target_now_acc * decay;
         pT = target_now_pos + target_now_vel * T + 0.5f * aT * T * T;
         vT = target_now_vel + aT * T;
@@ -208,7 +209,7 @@ static void quintic_plan_axis(QuinticTrajectory *q,
             // 均对 dp 线性，反解即为下面两式（无需开方）。
             const fp32 dp_vel_limit = max_vel * T / 1.875f;
             const fp32 dp_acc_limit = max_acc * T * T / 5.7735f;
-            const fp32 dp_limit = fminf(dp_vel_limit, dp_acc_limit);
+            const fp32 dp_limit = (dp_vel_limit < dp_acc_limit) ? dp_vel_limit : dp_acc_limit;
 
             fp32 dp = fp32_constrain(target_now_pos - p0, -dp_limit, dp_limit);
             pT = p0 + dp;

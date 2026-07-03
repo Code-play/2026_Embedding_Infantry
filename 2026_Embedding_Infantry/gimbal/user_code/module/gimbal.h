@@ -39,7 +39,7 @@
 
 
 // /*------------------------------姿态/位置PID------------------------*/
-// yaw 内层反馈使用编码器角；pitch IMU 目标会映射成编码器安全位置命令。
+// yaw/pitch 内层反馈使用编码器角，pitch 目标和机械限位都在编码器域。
 #define YAW_ENCODE_PID_KP 8.0f
 #define YAW_ENCODE_PID_KI 0.0f
 #define YAW_ENCODE_PID_KD 15.0f
@@ -49,19 +49,12 @@
 
 
 
-// Pitch 机械保护窗口，单位 rad，按电机编码器零位标定。
 #define PITCH_MAX_ANGLE 0.22f
 #define PITCH_MIN_ANGLE -0.27f
 
-// Pitch IMU 目标窗口只用于姿态目标约束，不作为机械保护真值。
-#define PITCH_IMU_MAX_ANGLE 0.22f
-#define PITCH_IMU_MIN_ANGLE -0.27f
-
-// IMU 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
+// IMU yaw 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
 #define GIMBAL_IMU_YAW_SIGN 1.0f
-#define GIMBAL_IMU_PITCH_SIGN 1.0f
 #define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
-#define GIMBAL_IMU_PITCH_OFFSET_RAD 0.0f
 
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f

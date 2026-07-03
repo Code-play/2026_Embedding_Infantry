@@ -358,7 +358,7 @@ static void vision_delta_sync_setpoint_to_feedback(void)
     // 视觉接管中断/重新进入 acquire 或 lost_hold：不续接旧轨迹，直接清空重新起步。
     quintic_reset(&quintic_yaw);
     quintic_reset(&quintic_pitch);
-    gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
+    gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
     gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
     gimbal.gimbal_yaw_motor.speed_set = 0.0f;
     gimbal.gimbal_pitch_motor.gyro_angle_set = safe_pitch_imu_set_from_feedback();
@@ -367,6 +367,7 @@ static void vision_delta_sync_setpoint_to_feedback(void)
 
     gimbal.gimbal_yaw_motor.speed_pid.align_state_to_current();
     gimbal.gimbal_yaw_motor.encode_angle_pid.align_state_to_current();
+    gimbal.gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
     gimbal.gimbal_pitch_motor.speed_pid.align_state_to_current();
     gimbal.gimbal_pitch_motor.encode_angle_pid.align_state_to_current();
 }
@@ -597,11 +598,13 @@ static void vision_delta_update_runtime(void)
 }
 
 // Yaw0 Pitch1
-// 调参目标：yaw 外环以 IMU 姿态角为反馈；pitch IMU 目标映射到编码器安全位置命令。
+// 调参目标：yaw 内层回到编码器/电机速度反馈；pitch IMU 目标映射到编码器安全位置命令。
 
 float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
 float Gimbal_ENCODE_PID[2][6] = {{6.0f,0.0f,2.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+
+float Gimbal_GYRO_PID[6] ={0.02f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
 //原有speed PID参数 {1350.0f,0.0f,110.0f,0.0f,1.0f,3500.0f}
 //原有encode PID参数 {10.0f,0.0f,25.0f,0.0f,1.0f,50.0f}
@@ -625,7 +628,8 @@ void Gimbal::init()
     gimbal_yaw_motor=DM_Motor(CAN_YAW_MOTOR_ID,MASTER_YAW_MOTOR_ID, can_receive.get_dm_motor_measure_point(0));
     gimbal_yaw_motor.dm_mit_init();
     gimbal_yaw_motor.speed_pid.init(PID_SPEED, Gimbal_SPEED_PID[0], &gimbal_yaw_motor.speed, &gimbal_yaw_motor.speed_set, NULL);
-    gimbal_yaw_motor.encode_angle_pid.init(PID_ANGLE, Gimbal_ENCODE_PID[0], &gimbal_yaw_motor.gyro_angle, &gimbal_yaw_motor.encode_angle_set, NULL);
+    gimbal_yaw_motor.encode_angle_pid.init(PID_ANGLE, Gimbal_ENCODE_PID[0], &gimbal_yaw_motor.encode_angle, &gimbal_yaw_motor.encode_angle_set, NULL);
+    gimbal_yaw_motor.gyro_angle_pid.init(PID_ANGLE, Gimbal_GYRO_PID, &gimbal_yaw_motor.gyro_angle, &gimbal_yaw_motor.gyro_angle_set, NULL);
 
     gimbal_pitch_motor=DM_Motor(CAN_PITCH_MOTOR_ID,MASTER_PITCH_MOTOR_ID,can_receive.get_dm_motor_measure_point(1));
     gimbal_pitch_motor.dm_mit_init();
@@ -662,7 +666,7 @@ void Gimbal::mode_change_save()
     //切入底盘跟随云台模式
     if (last_gimbal_mode != GIMBAL_TOP && gimbal_mode == GIMBAL_TOP)
     {   
-        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.gyro_angle;
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
         gimbal_pitch_motor.gyro_angle_set = safe_pitch_imu_set_from_feedback();
         sync_pitch_encoder_set_from_imu_target();
@@ -670,11 +674,17 @@ void Gimbal::mode_change_save()
     //切入自由控制模式
     else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
     {   
-        
-        gimbal_yaw_motor.speed_pid.pid_clear();        
-        gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
-
-        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.gyro_angle;
+#if YAW_SYSID_ENABLE
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
+#else
+        //这里不用归中！！！！！
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
+#endif
+        gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
+        gimbal_yaw_motor.speed_set = 0.0f;
+        gimbal_yaw_motor.speed_pid.align_state_to_current();
+        gimbal_yaw_motor.encode_angle_pid.align_state_to_current();
+        gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
         gimbal_pitch_motor.gyro_angle_set = safe_pitch_imu_set_from_feedback();
         sync_pitch_encoder_set_from_imu_target();
     }
@@ -692,7 +702,7 @@ void Gimbal::gimbal_data_update()
     gimbal_yaw_motor.update();
     gimbal_yaw_motor.gyro_angle = get_imu_yaw_angle_rad();
     gimbal_pitch_motor.gyro_angle = get_imu_pitch_angle_rad();
-    gimbal_yaw_motor.speed = get_imu_yaw_rate_radps();
+    gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
     gimbal_pitch_motor.speed = get_imu_pitch_rate_radps();
     gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
     gimbal_pitch_motor.encode_angle = uint_to_float(gimbal_pitch_motor.motor_measure->p_int, -gimbal_pitch_motor.tmp.pmax, gimbal_pitch_motor.tmp.pmax, 16);
@@ -902,8 +912,9 @@ void Gimbal::solve()
             vision_takeover_window_cycles--;
         }
         
-        gimbal_yaw_motor.encode_angle_set = rad_format(gimbal_yaw_motor.gyro_angle +
-                                            active_gyro_error_map_ratio * gyro_error);
+        gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle +
+                                            active_gyro_error_map_ratio * gyro_error +
+                                            gimbal_yaw_motor.gyro_angle_pid.pid_calc();
         
         gimbal_yaw_motor.speed_set = gimbal_yaw_motor.encode_angle_pid.pid_calc();
         gimbal_yaw_motor.speed_set = fp32_constrain(gimbal_yaw_motor.speed_set, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax);
@@ -959,7 +970,7 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.gyro_angle);
+        yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.encode_angle);
     }
 
     if (gimbal_mode == GIMBAL_FREE)

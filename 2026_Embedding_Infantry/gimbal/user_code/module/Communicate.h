@@ -1,31 +1,27 @@
 #ifndef COMMUNICAT_H
 #define COMMUNICAT_H
 
+#include "Can_receive.h"
 #include "Imu.h"
-#include "main.h"
+#include "Referee.h"
+#include "Serialplot.h"
 #include "VT13.h"
 #include "Vision.h"
-#include "Serialplot.h"
-#include "cmsis_os.h"
-#include "Can_receive.h"
-#include "bsp_buzzer.h"
 #include "WS2812.h"
-#include "Referee.h"
+#include "bsp_buzzer.h"
+#include "cmsis_os.h"
+#include "main.h"
 
-#define TOP_SWITCH_DEFAULT 1
+#define TOP_SWITCH_DEFAULT 0
 
-//extern uint32_t  bus_off_recovery_count = 0;
+// extern uint32_t  bus_off_recovery_count = 0;
 
-class Communicate
-{
+class Communicate {
 public:
-    void init();
+  void init();
 
-    void run();
-
-    
+  void run();
 };
-
 
 extern IMU imu;
 extern VT13 vt13;
@@ -39,4 +35,3 @@ extern bool_t is_sweeping_360;
 extern bool_t auto_switch;
 
 #endif
-

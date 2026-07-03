@@ -39,7 +39,7 @@
 
 
 // /*------------------------------姿态/位置PID------------------------*/
-// yaw 外环反馈由 IMU 姿态角提供；pitch IMU 目标会映射成编码器安全位置命令。
+// yaw 内层反馈使用编码器角；pitch IMU 目标会映射成编码器安全位置命令。
 #define YAW_ENCODE_PID_KP 8.0f
 #define YAW_ENCODE_PID_KI 0.0f
 #define YAW_ENCODE_PID_KD 15.0f

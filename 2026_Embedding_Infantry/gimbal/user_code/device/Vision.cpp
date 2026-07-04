@@ -1,5 +1,6 @@
 #include "Vision.h"
 #include "CRC8_CRC16.h"
+#include "gimbal.h"
 
 #include <cstring>
 
@@ -70,11 +71,14 @@ void Vision::send()
     this->vision_send_data.CmdID = 0x01; // 敌方颜色/模式占位
     this->vision_send_data.speed = referee.initial_speed;  
     this->vision_send_data.yaw = ANGLE_TO_RAD * imu_info->yaw;
-    this->vision_send_data.pitch = ANGLE_TO_RAD * imu_info->pitch;
+    this->vision_send_data.pitch =
+        VISION_PITCH_TO_ENCODER_SIGN * gimbal.gimbal_pitch_motor.encode_angle +
+        VISION_PITCH_ENCODER_OFFSET_RAD;
     this->vision_send_data.roll = ANGLE_TO_RAD * imu_info->roll;
     // IMU 原始角速度是 deg/s，这里转成视觉协议需要的 rad/s。
     this->vision_send_data.yaw_rate = ANGLE_TO_RAD * imu_info->angle_z;
-    this->vision_send_data.pitch_rate = ANGLE_TO_RAD * imu_info->angle_y;
+    this->vision_send_data.pitch_rate =
+        VISION_PITCH_TO_ENCODER_SIGN * gimbal.gimbal_pitch_motor.speed;
     this->vision_send_data.roll_rate = ANGLE_TO_RAD * imu_info->angle_x;
     this->vision_send_data.END = 0xFF;
   

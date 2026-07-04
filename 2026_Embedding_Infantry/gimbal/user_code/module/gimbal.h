@@ -39,7 +39,7 @@
 
 
 // /*------------------------------姿态/位置PID------------------------*/
-// yaw/pitch 内层反馈使用编码器角，pitch 目标和机械限位都在编码器域。
+// yaw 内层反馈使用编码器角；pitch 只使用编码器角，目标与限位都在编码器域。
 #define YAW_ENCODE_PID_KP 8.0f
 #define YAW_ENCODE_PID_KI 0.0f
 #define YAW_ENCODE_PID_KD 15.0f
@@ -55,6 +55,10 @@
 // IMU yaw 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
 #define GIMBAL_IMU_YAW_SIGN 1.0f
 #define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
+// 视觉 pitch 误差映射到编码器增量。若 pitch 接管越追越偏，只翻这里。
+#define VISION_PITCH_TO_ENCODER_SIGN 1.0f
+// 编码器 pitch 上报视觉的零位修正。若视觉弹道需要俯仰零点，调这里。
+#define VISION_PITCH_ENCODER_OFFSET_RAD 0.0f
 
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
@@ -67,8 +71,8 @@
 #define TOP_YAW_FF_TEST_ENABLE 1U
 #define TOP_MANUAL_TAKEOVER_GYRO_ERROR_MAP_RATIO 1.0f
 #define TOP_MANUAL_GYRO_ERROR_MAP_RATIO 1.0f
-#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.2f
-#define TOP_GYRO_ERROR_MAP_RATIO 0.4f
+#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.8f
+#define TOP_GYRO_ERROR_MAP_RATIO 1.0f
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0

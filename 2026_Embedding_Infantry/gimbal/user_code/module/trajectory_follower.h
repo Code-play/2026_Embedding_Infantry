@@ -23,8 +23,10 @@ extern QuinticTrajectory quintic_yaw;
 extern QuinticTrajectory quintic_pitch;
 
 // --- 规划参数 ---
-extern fp32 quintic_T_min;          // 最小规划周期 (s)
-extern fp32 quintic_T_max;          // 最大规划周期 (s)
+extern fp32 quintic_yaw_T_min;      // yaw 最小规划周期 (s)
+extern fp32 quintic_yaw_T_max;      // yaw 最大规划周期 (s)
+extern fp32 quintic_pitch_T_min;    // pitch 最小规划周期 (s)
+extern fp32 quintic_pitch_T_max;    // pitch 最大规划周期 (s)
 extern fp32 quintic_max_yaw_rate;   // rad/s
 extern fp32 quintic_max_pitch_rate; // rad/s
 extern fp32 quintic_max_yaw_acc;    // rad/s^2

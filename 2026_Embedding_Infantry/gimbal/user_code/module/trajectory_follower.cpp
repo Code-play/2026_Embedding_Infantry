@@ -6,18 +6,20 @@
 QuinticTrajectory quintic_yaw;
 QuinticTrajectory quintic_pitch;
 
-fp32 quintic_T_min          = 0.040f;
-fp32 quintic_T_max          = 0.300f;
+fp32 quintic_yaw_T_min      = 0.015f;
+fp32 quintic_yaw_T_max      = 0.120f;
+fp32 quintic_pitch_T_min    = 0.040f;
+fp32 quintic_pitch_T_max    = 0.300f;
 fp32 quintic_max_yaw_rate   = 8.0f;
 fp32 quintic_max_pitch_rate = 6.0f;
 fp32 quintic_max_yaw_acc    = 50.0f;
 fp32 quintic_max_pitch_acc  = 100.0f;
 fp32 quintic_acc_decay_T    = 0.200f;
 
-fp32 quintic_yaw_vel_ff_gain   = 0.020f; // 与 gimbal.cpp 的 vision_yaw_vel_ff_torque_gain 保持一致
-fp32 quintic_yaw_acc_ff_gain   = 0.003f; // 与 gimbal.cpp 的 vision_yaw_acc_ff_torque_gain 保持一致
-fp32 quintic_pitch_vel_ff_gain = 1.0f;   // MIT vel 直通增益，1.0 保持与旧 vision_pitch_velocity_ff 相同语义
-fp32 quintic_pitch_acc_ff_gain = 0.002f; // 与 gimbal.cpp 的 vision_pitch_acc_ff_torque_gain 保持一致
+fp32 quintic_yaw_vel_ff_gain   = 0.020f; // yaw 速度前馈扭矩增益
+fp32 quintic_yaw_acc_ff_gain   = 0.003f; // yaw 加速度前馈扭矩增益
+fp32 quintic_pitch_vel_ff_gain = 1.0f;   // MIT vel 直通增益
+fp32 quintic_pitch_acc_ff_gain = 0.002f; // pitch 加速度前馈扭矩增益
 
 fp32 quintic_yaw_pos = 0.0f, quintic_yaw_vel = 0.0f, quintic_yaw_acc = 0.0f;
 fp32 quintic_pitch_pos = 0.0f, quintic_pitch_vel = 0.0f, quintic_pitch_acc = 0.0f;
@@ -123,6 +125,7 @@ void quintic_reset(QuinticTrajectory *q)
 static void quintic_plan_axis(QuinticTrajectory *q,
                                fp32 p0, fp32 v0, fp32 a0,
                                fp32 target_now_pos, fp32 target_now_vel, fp32 target_now_acc,
+                               fp32 T_min, fp32 T_max,
                                fp32 max_vel, fp32 max_acc,
                                uint8_t has_pos_limit, fp32 pos_min, fp32 pos_max,
                                uint32_t now_ms)
@@ -136,16 +139,16 @@ static void quintic_plan_axis(QuinticTrajectory *q,
         return;
     }
 
-    fp32 T = quintic_T_min;
+    fp32 T = T_min;
     fp32 coeffs[QUINTIC_COEFFS];
     fp32 pT = target_now_pos, vT = target_now_vel, aT = target_now_acc;
     uint8_t feasible = 0U;
 
     for (int iter = 0; iter < QUINTIC_T_SEARCH_MAX_ITERS; ++iter)
     {
-        if (T >= quintic_T_max)
+        if (T >= T_max)
         {
-            T = quintic_T_max;
+            T = T_max;
         }
 
         const fp32 raw_decay = 1.0f - T / quintic_acc_decay_T;
@@ -175,7 +178,7 @@ static void quintic_plan_axis(QuinticTrajectory *q,
             break;
         }
 
-        if (T >= quintic_T_max)
+        if (T >= T_max)
         {
             break; // 已在 T_max 仍不满足约束，退出进入降级流程
         }
@@ -188,7 +191,7 @@ static void quintic_plan_axis(QuinticTrajectory *q,
     if (feasible == 0U)
     {
         degraded = 1U;
-        T = quintic_T_max;
+        T = T_max;
 
         // 降级步骤 1：去掉终点 vel/acc 要求，只保留位置目标
         aT = 0.0f;
@@ -225,7 +228,7 @@ static void quintic_plan_axis(QuinticTrajectory *q,
     }
 
     // 最终防线：即便输入合法，极端数值组合下闭式解仍可能产生非有限系数
-    // （理论上 T 恒 >= quintic_T_min > 0 不应发生，防御性保留）。宁可放弃本次
+    // （理论上 T 恒 >= T_min > 0 不应发生，防御性保留）。宁可放弃本次
     // 规划也不能把 NaN/Inf 系数提交进 active 轨迹。
     if (quintic_coeffs_finite(coeffs) == 0U)
     {
@@ -257,6 +260,7 @@ void quintic_plan_yaw(fp32 p0, fp32 v0, fp32 a0,
 
     quintic_plan_axis(&quintic_yaw, p0, v0, a0,
                        target_now_pos, target_now_vel, target_now_acc,
+                       quintic_yaw_T_min, quintic_yaw_T_max,
                        quintic_max_yaw_rate, quintic_max_yaw_acc,
                        0U, 0.0f, 0.0f,
                        now_ms);
@@ -269,6 +273,7 @@ void quintic_plan_pitch(fp32 p0, fp32 v0, fp32 a0,
 {
     quintic_plan_axis(&quintic_pitch, p0, v0, a0,
                        target_now_pos, target_now_vel, target_now_acc,
+                       quintic_pitch_T_min, quintic_pitch_T_max,
                        quintic_max_pitch_rate, quintic_max_pitch_acc,
                        1U, pos_min, pos_max,
                        now_ms);

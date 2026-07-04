@@ -1,7 +1,27 @@
 #include "can_receive.h"
 
+static fp32 can_constrain_fp32(fp32 value, fp32 min_value, fp32 max_value)
+{
+    if (value != value)
+    {
+        if (min_value <= 0.0f && max_value >= 0.0f)
+        {
+            return 0.0f;
+        }
+        return min_value;
+    }
 
+    if (value < min_value)
+    {
+        return min_value;
+    }
+    if (value > max_value)
+    {
+        return max_value;
+    }
 
+    return value;
+}
 
 
 void Can_receive::init()
@@ -130,6 +150,12 @@ void Can_receive::mit_ctrl(fp32 pos,fp32 kp, fp32 kd, fp32 vel, fp32 tor, uint16
     uint16_t pos_tmp,vel_tmp,kp_tmp,kd_tmp,tor_tmp;
     uint16_t ID = id + mode;
 
+    pos = can_constrain_fp32(pos, -tmp.pmax, tmp.pmax);
+    vel = can_constrain_fp32(vel, -tmp.vmax, tmp.vmax);
+    tor = can_constrain_fp32(tor, -tmp.tmax, tmp.tmax);
+    kp  = can_constrain_fp32(kp, 0.0f, 500.0f);
+    kd  = can_constrain_fp32(kd, 0.0f, 5.0f);
+
     pos_tmp = float_to_uint(pos,-tmp.pmax,tmp.pmax,16);
 	vel_tmp = float_to_uint(vel,-tmp.vmax,tmp.vmax,12);
 	tor_tmp = float_to_uint(tor,-tmp.tmax,tmp.tmax,12);
@@ -170,6 +196,12 @@ void Can_receive::ps_ctrl(float _pos, float _vel,uint16_t id, uint16_t mode_id)
 
 int Can_receive::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
 {
+    if (x_max <= x_min || bits <= 0)
+    {
+        return 0;
+    }
+
+    x_float = can_constrain_fp32(x_float, x_min, x_max);
 	fp32 span = x_max - x_min;
 	fp32 offset = x_min;
 	return (int) ((x_float-offset)*((fp32)((1<<bits)-1))/span);

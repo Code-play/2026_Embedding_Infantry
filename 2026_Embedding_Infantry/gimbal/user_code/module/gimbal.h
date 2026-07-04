@@ -12,12 +12,12 @@
 
 // /*------------------------速度环pid-----------------------------*/
 // // yaw 速度环
-#define YAW_SPEED_PID_KP 1000.0f //
-#define YAW_SPEED_PID_KI 220.0f
-#define YAW_SPEED_PID_KD 2400.0f
+#define YAW_SPEED_PID_KP 1600.0f //
+#define YAW_SPEED_PID_KI 0.0f
+#define YAW_SPEED_PID_KD 0.0f
 #define YAW_SPEED_PID_KF 0.0f
-#define YAW_SPEED_PID_MAX_IOUT 2300.0f
-#define YAW_SPEED_PID_MAX_OUT 2500.0f //15000
+#define YAW_SPEED_PID_MAX_IOUT 0.0f
+#define YAW_SPEED_PID_MAX_OUT 4000.0f //15000
 
 // // pitch 速度环
 // #define PITCH_SPEED_PID_KP 3333.0f // 2900
@@ -40,12 +40,12 @@
 
 // /*------------------------------姿态/位置PID------------------------*/
 // yaw 内层反馈使用编码器角；pitch 只使用编码器角，目标与限位都在编码器域。
-#define YAW_ENCODE_PID_KP 8.0f
+#define YAW_ENCODE_PID_KP 16.0f
 #define YAW_ENCODE_PID_KI 0.0f
-#define YAW_ENCODE_PID_KD 15.0f
-#define YAW_ENCODE_PID_KF 300.0f
+#define YAW_ENCODE_PID_KD 3.0f
+#define YAW_ENCODE_PID_KF 100.0f
 #define YAW_ENCODE_PID_MAX_IOUT 0.0f
-#define YAW_ENCODE_PID_MAX_OUT 16.0f
+#define YAW_ENCODE_PID_MAX_OUT 24.0f
 
 
 
@@ -71,7 +71,7 @@
 #define TOP_YAW_FF_TEST_ENABLE 1U
 #define TOP_MANUAL_TAKEOVER_GYRO_ERROR_MAP_RATIO 1.0f
 #define TOP_MANUAL_GYRO_ERROR_MAP_RATIO 1.0f
-#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.8f
+#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.75f
 #define TOP_GYRO_ERROR_MAP_RATIO 1.0f
 
 //云台双轴遥控器通道定义

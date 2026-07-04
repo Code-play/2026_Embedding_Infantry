@@ -1,7 +1,27 @@
 #include "can_receive.h"
 
+static fp32 can_constrain_fp32(fp32 value, fp32 min_value, fp32 max_value)
+{
+    if (value != value)
+    {
+        if (min_value <= 0.0f && max_value >= 0.0f)
+        {
+            return 0.0f;
+        }
+        return min_value;
+    }
 
+    if (value < min_value)
+    {
+        return min_value;
+    }
+    if (value > max_value)
+    {
+        return max_value;
+    }
 
+    return value;
+}
 
 
 void Can_receive::init()
@@ -130,6 +150,12 @@ void Can_receive::mit_ctrl(fp32 pos,fp32 kp, fp32 kd, fp32 vel, fp32 tor, uint16
     uint16_t pos_tmp,vel_tmp,kp_tmp,kd_tmp,tor_tmp;
     uint16_t ID = id + mode;
 
+    pos = can_constrain_fp32(pos, -tmp.pmax, tmp.pmax);
+    vel = can_constrain_fp32(vel, -tmp.vmax, tmp.vmax);
+    tor = can_constrain_fp32(tor, -tmp.tmax, tmp.tmax);
+    kp  = can_constrain_fp32(kp, 0.0f, 500.0f);
+    kd  = can_constrain_fp32(kd, 0.0f, 5.0f);
+
     pos_tmp = float_to_uint(pos,-tmp.pmax,tmp.pmax,16);
 	vel_tmp = float_to_uint(vel,-tmp.vmax,tmp.vmax,12);
 	tor_tmp = float_to_uint(tor,-tmp.tmax,tmp.tmax,12);
@@ -170,6 +196,12 @@ void Can_receive::ps_ctrl(float _pos, float _vel,uint16_t id, uint16_t mode_id)
 
 int Can_receive::float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits)
 {
+    if (x_max <= x_min || bits <= 0)
+    {
+        return 0;
+    }
+
+    x_float = can_constrain_fp32(x_float, x_min, x_max);
 	fp32 span = x_max - x_min;
 	fp32 offset = x_min;
 	return (int) ((x_float-offset)*((fp32)((1<<bits)-1))/span);
@@ -232,89 +264,4 @@ const dji_motor_measure_t *Can_receive::get_dji_motor_measure_point(uint8_t i)
 const dji_motor_measure_t *Can_receive::get_motor_chassis_measure_point(uint8_t i)
 {
     return &chassis_motive_motor[i];
-}
-
-extern int p_min;
-extern int p_max;
-//AK 10-9电机，和达妙类似
-void Can_receive::get_ak_mit_motor_measure(ak_motor_measure_t *ak_motor, uint8_t data[8])
-{
-    if (ak_motor == NULL)
-    {
-        return;
-    }
-
-    ak_motor->id = data[0];
-    ak_motor->p_int = (uint16_t)((data[1] << 8) | data[2]);
-    ak_motor->v_int = (uint16_t)((data[3] << 4) | (data[4] >> 4));
-    ak_motor->t_int = (uint16_t)(((data[4] & 0x0F) << 8) | data[5]);
-	//测试
-	if (ak_motor->p_int < p_min) p_min = ak_motor->p_int;
-	if (ak_motor->p_int > p_max) p_max = ak_motor->p_int;
-
-}
-
-const ak_motor_measure_t *Can_receive::get_ak_motor_measure_point()
-{
-    return &ak_motor;
-}
-
-void Can_receive::ak_mit_ctrl(FDCAN_HandleTypeDef *hfdcan, fp32 pos, fp32 kp, fp32 kd, fp32 vel, fp32 tor, uint16_t id, esc_inf_t tmp)
-{
-    uint16_t pos_tmp = float_to_uint(pos, -tmp.pmax, tmp.pmax, 16);
-    uint16_t vel_tmp = float_to_uint(vel, -tmp.vmax, tmp.vmax, 12);
-    uint16_t kp_tmp = float_to_uint(kp, 0.0f, 500, 12);
-    uint16_t kd_tmp = float_to_uint(kd, 0.0f, 5, 12);
-    uint16_t tor_tmp = float_to_uint(tor, -tmp.tmax, tmp.tmax, 12);
-    ak_motor_can_send_data[0] = (uint8_t)(pos_tmp >> 8);
-    ak_motor_can_send_data[1] = (uint8_t)(pos_tmp & 0xFF);
-    ak_motor_can_send_data[2] = (uint8_t)(vel_tmp >> 4); 
-    ak_motor_can_send_data[3] = (uint8_t)(((vel_tmp & 0x0F) << 4) | (kp_tmp >> 8)); 
-    ak_motor_can_send_data[4] = (uint8_t)(kp_tmp & 0xFF);
-    ak_motor_can_send_data[5] = (uint8_t)(kd_tmp >> 4);
-    ak_motor_can_send_data[6] = (uint8_t)(((kd_tmp & 0x0F) << 4) | (tor_tmp >> 8)); 
-    ak_motor_can_send_data[7] = (uint8_t)(tor_tmp & 0xFF);
-    fdcanx_send_data(hfdcan, id, ak_motor_can_send_data, sizeof(can_send_data));
-}
-
-void Can_receive::ENABLE_AK_Motor_mode(FDCAN_HandleTypeDef *hfdcan, uint16_t id)
-{
-    ak_motor_can_send_data[0] = 0xFF;
-    ak_motor_can_send_data[1] = 0xFF;
-    ak_motor_can_send_data[2] = 0xFF;
-    ak_motor_can_send_data[3] = 0xFF;
-    ak_motor_can_send_data[4] = 0xFF;
-    ak_motor_can_send_data[5] = 0xFF;
-    ak_motor_can_send_data[6] = 0xFF;
-    ak_motor_can_send_data[7] = 0xFC;
-
-    fdcanx_send_ext_data(hfdcan, id, ak_motor_can_send_data, sizeof(can_send_data));
-}
-
-void Can_receive::DISABLE_AK_Motor_mode(FDCAN_HandleTypeDef *hfdcan, uint16_t id)
-{
-    ak_motor_can_send_data[0] = 0xFF;
-    ak_motor_can_send_data[1] = 0xFF;
-    ak_motor_can_send_data[2] = 0xFF;
-    ak_motor_can_send_data[3] = 0xFF;
-    ak_motor_can_send_data[4] = 0xFF;
-    ak_motor_can_send_data[5] = 0xFF;
-    ak_motor_can_send_data[6] = 0xFF;
-    ak_motor_can_send_data[7] = 0xFD;
-
-    fdcanx_send_ext_data(hfdcan, id, ak_motor_can_send_data, sizeof(can_send_data));
-}
-
-void Can_receive::SET_AK_Motor_Zero(FDCAN_HandleTypeDef *hfdcan, uint16_t id)
-{
-    ak_motor_can_send_data[0] = 0xFF;
-    ak_motor_can_send_data[1] = 0xFF;
-    ak_motor_can_send_data[2] = 0xFF;
-    ak_motor_can_send_data[3] = 0xFF;
-    ak_motor_can_send_data[4] = 0xFF;
-    ak_motor_can_send_data[5] = 0xFF;
-    ak_motor_can_send_data[6] = 0xFF;
-    ak_motor_can_send_data[7] = 0xFE;
-
-    fdcanx_send_ext_data(hfdcan, id, ak_motor_can_send_data, sizeof(can_send_data));
 }

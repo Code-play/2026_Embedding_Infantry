@@ -166,7 +166,7 @@ void Communicate::run()
   	//板间通讯回来了！
 	uint8_t top_judge = (vt13.vt13_rc_ctrl.rc.mode_sw == 2);
 
-	can_receive.send_ui_board_com(vt13.vt13_rc_ctrl.rc.right_button,top_judge,vision.vision_recv_data.distance,0x801);
+	can_receive.send_ui_board_com(vt13.vt13_rc_ctrl.rc.right_button,top_judge,vision.vision_get_distance(),0x801);
 	//视觉通讯
 	vision.send();
 	//物理"UI"
@@ -282,9 +282,6 @@ void fdcan1_rx_callback(void)
 			referee_frame0_ready = 0U;
 			referee_frame0_tick_ms = 0U;
 		}
-		break;
-	case CAN_AK_FEEDBACK_MOTOR_ID:
-		can_receive.get_ak_mit_motor_measure(&can_receive.ak_motor,rx_data1);
 		break;
 
 	//case CAN_SUPER_CAP_ID:

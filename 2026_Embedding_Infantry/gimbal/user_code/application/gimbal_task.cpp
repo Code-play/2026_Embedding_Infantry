@@ -14,6 +14,8 @@ void gimbal_task(void *pvParameters)
      gimbal.feedback_update();
      //设置云台控制量
      gimbal.set_control();
+     //quintic 轨迹求值 + setpoint 写入（必须在 solve()/output() 之前，每周期一次）
+     gimbal.quintic_output_update();
      //设置PID计算
      gimbal.solve();
      //输出电流

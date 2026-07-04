@@ -13,8 +13,6 @@
 #define SHOOT_CAN hfdcan1
 #define GIMBAL_CAN hfdcan2
 
-#define AKMOTOR_CAN hfdcan1
-
 typedef enum
 {
 
@@ -42,10 +40,10 @@ typedef enum
     CAN_PITCH_MOTOR_ID = 0x02, //pitch轴控制id
     MASTER_PITCH_MOTOR_ID = 0x012, //pitch轴反馈id
     CAN_GIMBAL_ALL_ID = 0x1FF,//不需要 可删去
-  //ak10-9巨型电机
-    CAN_AK_MOTOR_ID = 0x01,
-    CAN_AK_FEEDBACK_MOTOR_ID=0x00//什么神人反馈id
 
+
+
+    
 } can_msg_id_e;
 
 //DJI 电机数据结构体
@@ -82,15 +80,6 @@ typedef struct
     fp32 kd_set;
 } motor_ctrl_t;
 
-//ak电机反馈数据
-typedef struct
-{
-  uint8_t id;
-  uint16_t p_int;
-  uint16_t v_int;
-  uint16_t t_int;
-} ak_motor_measure_t;
-
 typedef struct {
     fp32 pmax;
     fp32 vmax;
@@ -123,12 +112,9 @@ esc_inf_t dm_motor_esc_inf[2];
 //云台发射机构电机反馈数据结构体
 dji_motor_measure_t shoot_motor[3];
 
-//ak电机反馈数据
-ak_motor_measure_t ak_motor;
-
 //发送数组
 uint8_t can_send_data[8];
-uint8_t ak_motor_can_send_data[8];
+
 
 
 //初始化CAN通信
@@ -155,13 +141,6 @@ int float_to_uint(fp32 x_float, fp32 x_min, fp32 x_max, int bits);
 fp32 uint_to_float(int x_int, fp32 x_min, fp32 x_max, int bits);
 void ENABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
 void DISABLE_DM_Motor_mode(uint16_t id, uint16_t mode_id);
-
-void get_ak_mit_motor_measure(ak_motor_measure_t *ak_motor, uint8_t data[8]);
-const ak_motor_measure_t *get_ak_motor_measure_point();
-void ak_mit_ctrl(FDCAN_HandleTypeDef *hfdcan, fp32 pos, fp32 kp, fp32 kd, fp32 vel, fp32 tor, uint16_t id, esc_inf_t tmp);
-void ENABLE_AK_Motor_mode(FDCAN_HandleTypeDef *hfdcan, uint16_t id);
-void DISABLE_AK_Motor_mode(FDCAN_HandleTypeDef *hfdcan, uint16_t id);
-void SET_AK_Motor_Zero(FDCAN_HandleTypeDef *hfdcan, uint16_t id);
 
 //UI数据板间通讯
 void send_ui_board_com(uint8_t _right_button,uint8_t _top_switch,float _distance,uint16_t ID);

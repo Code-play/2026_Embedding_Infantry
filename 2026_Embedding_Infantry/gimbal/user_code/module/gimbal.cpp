@@ -1,13 +1,15 @@
 #include "gimbal.h"
 #include "Serialplot.h"
 #include "chassis.h"
+#include "trajectory_follower.h"
 
 extern Serialplot serialplot;
 
 //调试参数
-float fuck = 0.001f;
-float negative_fuck = -0.46105f;
-float positive_fuck = 0.4690f;
+float yaw_torque_scale = 0.001f;
+float vision_yaw_torque_scale = 0.003f;
+float yaw_startup_negative_bias_nm = -0.46105f;
+float yaw_startup_positive_bias_nm = 0.4690f;
 const fp32 yaw_startup_speed_deadband = 0.05f;
 const fp32 yaw_startup_torque_deadband = 0.01f;
 const fp32 yaw_bias_fade_error_zero_rad = 0.0002f;
@@ -19,6 +21,17 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
+const fp32 vision_yaw_static_bias_nm = 0.12f;
+const fp32 vision_yaw_static_enter_error_rad = 0.010f;
+const fp32 vision_yaw_static_full_error_rad = 0.030f;
+const fp32 vision_yaw_static_exit_speed_radps = 1.0f;
+const fp32 vision_yaw_settled_enter_error_rad = 0.006f;
+const fp32 vision_yaw_settled_exit_error_rad = 0.012f;
+const uint8_t vision_yaw_settled_enter_cycles = 6U;
+const fp32 vision_yaw_delta_deadband_rad = 0.004f;
+const fp32 vision_yaw_delta_filter_tau_s = 0.025f;
+const fp32 vision_yaw_torque_boost_enter_error_rad = 0.006f;
+const fp32 vision_yaw_torque_boost_full_error_rad = 0.030f;
 const fp32 top_yaw_ff_anchor_omega_radps = 10.0f;
 const fp32 top_yaw_ff_anchor_torque_nm = 0.65f;
 const fp32 top_yaw_ff_omega_gain = 0.0125f;
@@ -29,10 +42,17 @@ const fp32 top_yaw_ff_error_hold_rad = 0.004f;
 const fp32 top_yaw_ff_error_backoff_rad = 0.02f;
 const fp32 top_yaw_ff_min_scale = 0.25f;
 static uint8_t yaw_bias_hold_latched = 0U;
+static uint8_t vision_yaw_settled_latched = 0U;
+static uint8_t vision_yaw_settled_cycles = 0U;
+static fp32 vision_yaw_control_delta_filtered_rad = 0.0f;
+static uint8_t vision_yaw_delta_filter_initialized = 0U;
 static fp32 top_yaw_ff_filtered_relative_omega = 0.0f;
 static uint8_t top_yaw_ff_filter_initialized = 0U;
 static const fp32 vision_yaw_release_weights[VISION_YAW_RELEASE_SLOTS] = {0.25f, 0.25f, 0.25f, 0.25f};
 static uint8_t vision_takeover_window_cycles = 0U;
+static const fp32 vision_yaw_ff_torque_max = 0.20f;
+static const fp32 vision_pitch_ff_torque_max = 0.18f;
+static const fp32 vision_pitch_vel_ff_max = 8.0f;
 
 //扫敌模式角度积累
 static fp32 sweep_360_yaw_accumulated = 0.0f;
@@ -178,11 +198,11 @@ static fp32 get_yaw_startup_bias_nm(fp32 speed_set, fp32 torque_cmd_nm, fp32 con
 
     if (speed_set > yaw_startup_speed_deadband || torque_cmd_nm > yaw_startup_torque_deadband)
     {
-        base_bias = positive_fuck;
+        base_bias = yaw_startup_positive_bias_nm;
     }
     else if (speed_set < -yaw_startup_speed_deadband || torque_cmd_nm < -yaw_startup_torque_deadband)
     {
-        base_bias = negative_fuck;
+        base_bias = yaw_startup_negative_bias_nm;
     }
 
     if (fade_enable == 0U)
@@ -196,6 +216,99 @@ static fp32 get_yaw_startup_bias_nm(fp32 speed_set, fp32 torque_cmd_nm, fp32 con
     }
 
     return base_bias * get_yaw_bias_fade_scale(control_error_rad);
+}
+
+static fp32 get_vision_yaw_static_bias_nm(fp32 control_error_rad, fp32 actual_speed_radps)
+{
+    const fp32 error_abs = abs_fp32(control_error_rad);
+    const fp32 speed_abs = abs_fp32(actual_speed_radps);
+
+    if (error_abs <= vision_yaw_static_enter_error_rad ||
+        speed_abs >= vision_yaw_static_exit_speed_radps)
+    {
+        return 0.0f;
+    }
+
+    fp32 direction = control_error_rad;
+
+    if (direction == 0.0f)
+    {
+        return 0.0f;
+    }
+
+    const fp32 scale = fp32_constrain(
+        (error_abs - vision_yaw_static_enter_error_rad) /
+            (vision_yaw_static_full_error_rad - vision_yaw_static_enter_error_rad),
+        0.0f,
+        1.0f);
+
+    return ((direction > 0.0f) ? 1.0f : -1.0f) * vision_yaw_static_bias_nm * scale;
+}
+
+static fp32 get_vision_yaw_error_metric(fp32 control_error_rad, fp32 vision_delta_rad)
+{
+    const fp32 control_error_abs = abs_fp32(control_error_rad);
+    const fp32 vision_delta_abs = abs_fp32(vision_delta_rad);
+
+    return (vision_delta_abs > control_error_abs) ? vision_delta_abs : control_error_abs;
+}
+
+static uint8_t update_vision_yaw_settled_state(uint8_t active, fp32 control_error_rad, fp32 vision_delta_rad)
+{
+    if (active == 0U)
+    {
+        vision_yaw_settled_latched = 0U;
+        vision_yaw_settled_cycles = 0U;
+        return 0U;
+    }
+
+    const fp32 error_abs = get_vision_yaw_error_metric(control_error_rad, vision_delta_rad);
+
+    if (vision_yaw_settled_latched != 0U)
+    {
+        if (error_abs >= vision_yaw_settled_exit_error_rad)
+        {
+            vision_yaw_settled_latched = 0U;
+            vision_yaw_settled_cycles = 0U;
+        }
+
+        return vision_yaw_settled_latched;
+    }
+
+    if (error_abs <= vision_yaw_settled_enter_error_rad)
+    {
+        if (vision_yaw_settled_cycles < vision_yaw_settled_enter_cycles)
+        {
+            vision_yaw_settled_cycles++;
+        }
+
+        if (vision_yaw_settled_cycles >= vision_yaw_settled_enter_cycles)
+        {
+            vision_yaw_settled_latched = 1U;
+        }
+    }
+    else
+    {
+        vision_yaw_settled_cycles = 0U;
+    }
+
+    return vision_yaw_settled_latched;
+}
+
+static fp32 get_vision_yaw_dynamic_torque_scale(fp32 control_error_rad, fp32 vision_delta_rad, uint8_t settled)
+{
+    if (settled != 0U)
+    {
+        return yaw_torque_scale;
+    }
+
+    fp32 boost_scale =
+        (get_vision_yaw_error_metric(control_error_rad, vision_delta_rad) - vision_yaw_torque_boost_enter_error_rad) /
+        (vision_yaw_torque_boost_full_error_rad - vision_yaw_torque_boost_enter_error_rad);
+
+    boost_scale = fp32_constrain(boost_scale, 0.0f, 1.0f);
+
+    return yaw_torque_scale + (vision_yaw_torque_scale - yaw_torque_scale) * boost_scale;
 }
 //重力补偿参数
 
@@ -218,6 +331,42 @@ static fp32 constrain_symmetric(fp32 value, fp32 limit)
     return fp32_constrain(value, -limit, limit);
 }
 
+static fp32 apply_center_deadband(fp32 value, fp32 deadband)
+{
+    if (value > deadband)
+    {
+        return value - deadband;
+    }
+    if (value < -deadband)
+    {
+        return value + deadband;
+    }
+
+    return 0.0f;
+}
+
+static void reset_vision_yaw_delta_filter(void)
+{
+    vision_yaw_control_delta_filtered_rad = 0.0f;
+    vision_yaw_delta_filter_initialized = 0U;
+}
+
+static const protocol_info_t *get_gimbal_imu_info(void)
+{
+    return imu.get_imu_output_info_point();
+}
+
+static fp32 get_imu_yaw_angle_rad(void)
+{
+    const protocol_info_t *imu_info = get_gimbal_imu_info();
+    return rad_format(GIMBAL_IMU_YAW_SIGN * ANGLE_TO_RAD * imu_info->yaw + GIMBAL_IMU_YAW_OFFSET_RAD);
+}
+
+static fp32 constrain_pitch_encoder_angle(fp32 angle)
+{
+    return fp32_constrain(angle, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE);
+}
+
 static fp32 safe_pitch_set_from_feedback(void)
 {
     const fp32 pitch_feedback = gimbal.gimbal_pitch_motor.encode_angle;
@@ -227,14 +376,67 @@ static fp32 safe_pitch_set_from_feedback(void)
         return pitch_feedback;
     }
 
-    return fp32_constrain(gimbal.gimbal_pitch_motor.encode_angle_set, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE);
+    return constrain_pitch_encoder_angle(gimbal.gimbal_pitch_motor.encode_angle_set);
+}
+
+static fp32 vision_yaw_delta_to_control_angle(void)
+{
+    fp32 raw_delta = constrain_symmetric(
+        GIMBAL_IMU_YAW_SIGN * vision.vision_recv_data.yaw * vision.delta_param.k_yaw,
+        vision.delta_param.yaw_step_max);
+
+    raw_delta = apply_center_deadband(raw_delta, vision_yaw_delta_deadband_rad);
+
+    if (vision_yaw_delta_filter_initialized == 0U)
+    {
+        vision_yaw_control_delta_filtered_rad = raw_delta;
+        vision_yaw_delta_filter_initialized = 1U;
+    }
+    else
+    {
+        const fp32 alpha = GIMBAL_CONTROL_TIME / (vision_yaw_delta_filter_tau_s + GIMBAL_CONTROL_TIME);
+        vision_yaw_control_delta_filtered_rad += alpha * (raw_delta - vision_yaw_control_delta_filtered_rad);
+    }
+
+    if (abs_fp32(vision_yaw_control_delta_filtered_rad) <= vision_yaw_delta_deadband_rad)
+    {
+        vision_yaw_control_delta_filtered_rad = 0.0f;
+    }
+
+    return constrain_symmetric(vision_yaw_control_delta_filtered_rad, vision.delta_param.yaw_step_max);
+}
+
+static fp32 vision_yaw_vel_to_control_rate(void)
+{
+    return GIMBAL_IMU_YAW_SIGN * vision.vision_recv_data.yaw_vel;
+}
+
+static fp32 vision_yaw_acc_to_control_acc(void)
+{
+    return GIMBAL_IMU_YAW_SIGN * vision.vision_recv_data.yaw_acc;
+}
+
+static fp32 vision_pitch_delta_to_control_angle(void)
+{
+    return constrain_symmetric(
+        VISION_PITCH_TO_ENCODER_SIGN * vision.vision_recv_data.pitch * vision.delta_param.k_pitch,
+        vision.delta_param.pitch_step_max);
+}
+
+static fp32 vision_pitch_vel_to_control_rate(void)
+{
+    return VISION_PITCH_TO_ENCODER_SIGN * vision.vision_recv_data.pitch_vel;
+}
+
+static fp32 vision_pitch_acc_to_control_acc(void)
+{
+    return VISION_PITCH_TO_ENCODER_SIGN * vision.vision_recv_data.pitch_acc;
 }
 
 static uint8_t vision_delta_mode_allowed(void)
 {
-    // return (auto_switch == true && gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
-    //为了测试而暂时的改成进入top就自瞄
-     return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+    // TOP 视觉跟随的模式门槛：状态机允许运行，但实际输出仍由目标识别/track 状态 gated。
+    return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
 }
 
 static uint8_t top_mode_under_vision_takeover(void)
@@ -245,6 +447,45 @@ static uint8_t top_mode_under_vision_takeover(void)
     }
 
     return (vision.rt.state == VISION_TRACK_UNLOCKED || vision.rt.state == VISION_TRACK_LOCKED) ? 1U : 0U;
+}
+
+static uint8_t vision_mpc_feedforward_active(void)
+{
+    return (top_mode_under_vision_takeover() != 0U && vision.vision_if_find_target() == TRUE) ? 1U : 0U;
+}
+
+static uint8_t quintic_yaw_drive_active(void)
+{
+    return (vision_mpc_feedforward_active() != 0U && quintic_yaw.active != 0U) ? 1U : 0U;
+}
+
+static uint8_t quintic_pitch_drive_active(void)
+{
+    return (vision_mpc_feedforward_active() != 0U && quintic_pitch.active != 0U) ? 1U : 0U;
+}
+
+static fp32 pitch_quintic_velocity_ff(void)
+{
+    if (quintic_pitch_drive_active() == 0U)
+    {
+        return 0.0f;
+    }
+
+    return constrain_symmetric(
+        quintic_pitch_vel * quintic_pitch_vel_ff_gain,
+        vision_pitch_vel_ff_max);
+}
+
+static fp32 pitch_quintic_torque_ff(void)
+{
+    if (quintic_pitch_drive_active() == 0U)
+    {
+        return 0.0f;
+    }
+
+    return constrain_symmetric(
+        quintic_pitch_acc * quintic_pitch_acc_ff_gain,
+        vision_pitch_ff_torque_max);
 }
 
 static void vision_delta_clear_yaw_release(void)
@@ -278,10 +519,13 @@ static void vision_delta_sync_setpoint_to_feedback(void)
 {
     vision_delta_clear_yaw_release();
     vision_takeover_clear_window();
+    // 视觉接管中断/重新进入 acquire 或 lost_hold：不续接旧轨迹，直接清空重新起步。
+    quintic_reset(&quintic_yaw);
+    quintic_reset(&quintic_pitch);
     gimbal.gimbal_yaw_motor.encode_angle_set = gimbal.gimbal_yaw_motor.encode_angle;
     gimbal.gimbal_yaw_motor.gyro_angle_set = gimbal.gimbal_yaw_motor.gyro_angle;
     gimbal.gimbal_yaw_motor.speed_set = 0.0f;
-    gimbal.gimbal_pitch_motor.encode_angle_set = gimbal.gimbal_pitch_motor.encode_angle;
+    gimbal.gimbal_pitch_motor.encode_angle_set = safe_pitch_set_from_feedback();
     gimbal.gimbal_pitch_motor.speed_set = 0.0f;
 
     gimbal.gimbal_yaw_motor.speed_pid.align_state_to_current();
@@ -293,6 +537,7 @@ static void vision_delta_sync_setpoint_to_feedback(void)
 
 static void vision_delta_enter_acquire(void)
 {
+    reset_vision_yaw_delta_filter();
     vision_delta_sync_setpoint_to_feedback();
     vision.clear_lock_qualification();
     vision.rt.fresh = 0U;
@@ -304,6 +549,7 @@ static void vision_delta_enter_acquire(void)
 
 static void vision_delta_enter_lost_hold(void)
 {
+    reset_vision_yaw_delta_filter();
     vision_delta_sync_setpoint_to_feedback();
     vision.clear_lock_qualification();
     vision.rt.fresh = 0U;
@@ -315,12 +561,16 @@ static void vision_delta_enter_lost_hold(void)
 
 static void vision_delta_disable(void)
 {
+    // 离开 TOP / 离开 chassis TOP / 视觉不再接管：quintic 直接清空，不保留给以后续接。
+    quintic_reset(&quintic_yaw);
+    quintic_reset(&quintic_pitch);
+    reset_vision_yaw_delta_filter();
     vision.reset_runtime_state(0U);
 }
 
 static void vision_delta_update_lock_qualification(void)
 {
-    if (vision.vision_recv_data.centre_lock != 0U)
+    if (vision.vision_fire_requested() != 0U)
     {
         if (vision.rt.lock_enter_count < vision.delta_param.lock_enter_threshold)
         {
@@ -354,14 +604,16 @@ static void vision_delta_update_lock_qualification(void)
     }
 }
 
-//云台视觉增量处理函数
+// 处理视觉 delta 控制帧
 static void vision_delta_process_frame(void)
 {   
-    if(vision.vision_recv_data.CmdID == 0x00){
+    if (vision.vision_recv_data.mode > 2U)
+    {
         vision.rt.invalid_frame = 1U;
         return;
     }
-    else{
+    else
+    {
         vision.rt.invalid_frame = 0U;
         if (vision.rt.fresh == 0U || vision.rt.consumed != 0U)
         {
@@ -369,8 +621,16 @@ static void vision_delta_process_frame(void)
         return;
         }
 
-        if (vision.vision_recv_data.identify_target == 0U)
+        if (vision.vision_recv_data.mode == 0U)
         {
+            // mode=0（视觉报告无目标）时立刻清空 quintic，不等 lost_threshold。
+            // 否则 quintic_output_update() 每周期仍推进内部轨迹，只是输出被 gating
+            // 抑制；若 1-2 帧后目标重新出现，链式续接会从旧轨迹的"未来点"起步，
+            // 产生小跳变。立即 reset 后重新锁定时走 !active 分支从实际反馈角重同步。
+            quintic_reset(&quintic_yaw);
+            quintic_reset(&quintic_pitch);
+            reset_vision_yaw_delta_filter();
+
             if (vision.rt.state == VISION_ACQUIRE)
             {
                 vision.clear_lock_qualification();
@@ -396,7 +656,7 @@ static void vision_delta_process_frame(void)
             return;
     }
 
-    vision_delta_release_yaw_step();
+    vision_delta_clear_yaw_release();
 
     vision.rt.target_lost_count = 0U;
     vision.rt.timeout = 0U;
@@ -406,26 +666,51 @@ static void vision_delta_process_frame(void)
         vision_takeover_window_cycles = VISION_YAW_RELEASE_SLOTS;
     }
 
-    const fp32 frame_yaw_delta = constrain_symmetric(vision.vision_recv_data.yaw_angle * vision.delta_param.k_yaw,
-                                                     vision.delta_param.yaw_step_max);
-    uint8_t slot = vision.yaw_release_rt.index;
+    // ===== quintic 链式重规划 =====
+    // 起点取自上段 quintic 在“此刻”（本控制周期）的求值，保持位置/速度/加速度连续。
+    // quintic 未 active（首次锁定/刚从丢失重新锁定）时退回到实际反馈角作为起点。
+    const uint32_t now = HAL_GetTick();
 
-    for (uint8_t i = 0U; i < VISION_YAW_RELEASE_SLOTS; i++)
+    fp32 p0_yaw, v0_yaw, a0_yaw;
+    if (quintic_yaw.active != 0U && quintic_chain_state_yaw(now, &p0_yaw, &v0_yaw, &a0_yaw) != 0U)
     {
-        vision.yaw_release_rt.slots[slot] += frame_yaw_delta * vision_yaw_release_weights[i];
-        slot++;
-        if (slot >= VISION_YAW_RELEASE_SLOTS)
-        {
-            slot = 0U;
-        }
+        // 链式起点 OK，p0_yaw/v0_yaw/a0_yaw 已由 quintic_chain_state_yaw 设置
+    }
+    else
+    {
+        // !active 或 chain state 检测到 NaN（已自动 reset）：从实际反馈角重同步
+        p0_yaw = gimbal.gimbal_yaw_motor.gyro_angle;
+        v0_yaw = gimbal.gimbal_yaw_motor.speed;
+        a0_yaw = 0.0f;
     }
 
-    gimbal.gimbal_pitch_motor.encode_angle_set = fp32_constrain(
-        gimbal.gimbal_pitch_motor.encode_angle_set +
-        constrain_symmetric(vision.vision_recv_data.pitch_angle * vision.delta_param.k_pitch,
-                            vision.delta_param.pitch_step_max),
-        PITCH_MIN_ANGLE,
-        PITCH_MAX_ANGLE);
+    fp32 p0_pit, v0_pit, a0_pit;
+    if (quintic_pitch.active != 0U && quintic_chain_state_pitch(now, &p0_pit, &v0_pit, &a0_pit) != 0U)
+    {
+        // 链式起点 OK
+    }
+    else
+    {
+        p0_pit = gimbal.gimbal_pitch_motor.encode_angle;
+        v0_pit = gimbal.gimbal_pitch_motor.speed;
+        a0_pit = 0.0f;
+    }
+
+    // 视觉 yaw/pitch 是 delta 误差角，"当前时刻"目标点 = 实际反馈 + delta。
+    // yaw 仍按 IMU yaw 坐标控制；pitch 只在编码器域叠加、规划、限幅。
+    // yaw 在 quintic_plan_yaw 内部相对 p0 做最短路径 unwrap，这里只需给绝对角。
+    const fp32 target_now_yaw_abs = rad_format(
+        gimbal.gimbal_yaw_motor.gyro_angle + vision_yaw_delta_to_control_angle());
+    const fp32 target_now_pit = constrain_pitch_encoder_angle(
+        gimbal.gimbal_pitch_motor.encode_angle + vision_pitch_delta_to_control_angle());
+
+    quintic_plan_yaw(p0_yaw, v0_yaw, a0_yaw,
+                      target_now_yaw_abs, vision_yaw_vel_to_control_rate(), vision_yaw_acc_to_control_acc(),
+                      now);
+    quintic_plan_pitch(p0_pit, v0_pit, a0_pit,
+                        target_now_pit, vision_pitch_vel_to_control_rate(), vision_pitch_acc_to_control_acc(),
+                        PITCH_MIN_ANGLE, PITCH_MAX_ANGLE,
+                        now);
 
     vision_delta_update_lock_qualification();
 
@@ -434,7 +719,7 @@ static void vision_delta_process_frame(void)
 }
 }
 
-//云台控制系统的状态更新函数
+// 更新视觉接管状态机
 static void vision_delta_update_runtime(void)
 {   
     const uint32_t now = HAL_GetTick();
@@ -479,11 +764,7 @@ static void vision_delta_update_runtime(void)
 }
 
 // Yaw0 Pitch1
-//弧度制需要控制精度在0.01rad以内，角度制需要控制精度在0.5度以内
-//因为编码器控制和陀螺仪控制的时候反馈对象不一样，一个是电机内部的编码器，
-//一个是带载的云台角度，所以二者在调整pid的时候，陀螺仪模式受到的由于摩擦力、负载受到的扰动更大
-//所以在两种模式下都请保证编码器角度的误差在0.01rad以内（即目标值和当前值在上位机上的偏差），
-//陀螺仪角度的误差在0.5度以内，这样才能保证接入自瞄模块后能够较好地进行自瞄控制
+// 调参目标：yaw/pitch 内层回到编码器/电机速度反馈；pitch 目标和限位都在编码器域。
 
 float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
 
@@ -554,22 +835,28 @@ void Gimbal::mode_change_save()
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
         gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
         gimbal_pitch_motor.encode_angle_set = safe_pitch_set_from_feedback();
+        gimbal_pitch_motor.speed_set = 0.0f;
+        gimbal_pitch_motor.speed_pid.align_state_to_current();
+        gimbal_pitch_motor.encode_angle_pid.align_state_to_current();
     }
     //切入自由控制模式
     else if (last_gimbal_mode != GIMBAL_FREE && gimbal_mode == GIMBAL_FREE)
     {   
-        
-        gimbal_yaw_motor.speed_pid.pid_clear();        
-        gimbal_yaw_motor.encode_angle_pid.pid_clear(); 
-        gimbal_yaw_motor.gyro_angle_pid.pid_clear();   // 模式切换安全清零
-
 #if YAW_SYSID_ENABLE
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle;
 #else
         //这里不用归中！！！！！
         gimbal_yaw_motor.encode_angle_set = gimbal_yaw_motor.encode_angle-0.2f;//归中稍不准 有机会拆云台重新设置零点
 #endif
+        gimbal_yaw_motor.gyro_angle_set = gimbal_yaw_motor.gyro_angle;
+        gimbal_yaw_motor.speed_set = 0.0f;
+        gimbal_yaw_motor.speed_pid.align_state_to_current();
+        gimbal_yaw_motor.encode_angle_pid.align_state_to_current();
+        gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
         gimbal_pitch_motor.encode_angle_set = safe_pitch_set_from_feedback();
+        gimbal_pitch_motor.speed_set = 0.0f;
+        gimbal_pitch_motor.speed_pid.align_state_to_current();
+        gimbal_pitch_motor.encode_angle_pid.align_state_to_current();
     }
 
 }
@@ -583,10 +870,10 @@ void Gimbal::gimbal_data_update()
     
     gimbal_pitch_motor.update();
     gimbal_yaw_motor.update();
-    gimbal_yaw_motor.gyro_angle = angle_to_rad(imu.get_imu_output_info_point()->yaw);
-    gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
+    gimbal_yaw_motor.gyro_angle = get_imu_yaw_angle_rad();
     gimbal_yaw_motor.speed = uint_to_float(gimbal_yaw_motor.motor_measure->v_int, -gimbal_yaw_motor.tmp.vmax, gimbal_yaw_motor.tmp.vmax, 12);
-    // 视觉发送的pitch在Vision::send()中使用IMU，这里保持电机反馈独立。
+    gimbal_yaw_motor.encode_angle = uint_to_float(gimbal_yaw_motor.motor_measure->p_int, -gimbal_yaw_motor.tmp.pmax, gimbal_yaw_motor.tmp.pmax, 16);//gimbal_pitch_motor.motor_measure->p_int
+    gimbal_pitch_motor.encode_angle = uint_to_float(gimbal_pitch_motor.motor_measure->p_int, -gimbal_pitch_motor.tmp.pmax, gimbal_pitch_motor.tmp.pmax, 16);
 }
 
 void Gimbal::set_mode()
@@ -696,7 +983,7 @@ void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_yaw_motor.gyro_angle_set = rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw);
 
-    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
+    gimbal_pitch_motor.set(constrain_pitch_encoder_angle(gimbal_pitch_motor.encode_angle_set + *pitch), ENCODE_ANGLE);
     
     gimbal_yaw_motor.set(gimbal_yaw_motor.gyro_angle_set , GYRO_ANGLE);
  
@@ -712,7 +999,7 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 {
     gimbal_rc_to_control_angle(yaw, pitch);
 
-    gimbal_pitch_motor.set(fp32_constrain(gimbal_pitch_motor.encode_angle_set+*pitch, PITCH_MIN_ANGLE, PITCH_MAX_ANGLE), ENCODE_ANGLE);
+    gimbal_pitch_motor.set(constrain_pitch_encoder_angle(gimbal_pitch_motor.encode_angle_set + *pitch), ENCODE_ANGLE);
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.encode_angle_set+*yaw) , ENCODE_ANGLE);
 
@@ -734,6 +1021,27 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 //     *pitch = 0.0f;
 // }
 
+
+// 每个控制周期（500Hz）调用一次，且必须在 solve()/output() 之前调用：
+// 先按当前时刻求值 quintic_yaw/quintic_pitch，再在视觉真正接管时（与
+// vision_mpc_feedforward_active() 同口径 gated）把求值结果写入
+// yaw 写 IMU yaw 姿态 setpoint；pitch 直接写编码器位置 setpoint。
+void Gimbal::quintic_output_update()
+{
+    const uint32_t now = HAL_GetTick();
+    quintic_step(now);
+
+    if (quintic_yaw_drive_active() != 0U)
+    {
+        gimbal_yaw_motor.gyro_angle_set = rad_format(quintic_yaw_pos);
+    }
+
+    if (quintic_pitch_drive_active() != 0U)
+    {
+        gimbal_pitch_motor.encode_angle_set = constrain_pitch_encoder_angle(quintic_pitch_pos);
+    }
+
+}
 
 void Gimbal::solve()
 {
@@ -780,7 +1088,7 @@ void Gimbal::solve()
         
         gimbal_yaw_motor.current_give = gimbal_yaw_motor.speed_pid.pid_calc();
 
-         gimbal_pitch_motor.solve(ENCODE_ANGLE);
+        gimbal_pitch_motor.solve(ENCODE_ANGLE);
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
@@ -792,7 +1100,11 @@ void Gimbal::solve()
     }
     else
     {
+        // GIMBAL_ZERO_FORCE：不经过 gimbal_rc_to_control_angle()/vision_delta_update_runtime()，
+        // 这里兜底清空 quintic，避免长时间无力后残留旧轨迹。
         vision_takeover_clear_window();
+        quintic_reset(&quintic_yaw);
+        quintic_reset(&quintic_pitch);
     }
 
 }
@@ -805,10 +1117,14 @@ void Gimbal::output()
     fp32 yaw_control_error = 0.0f;
     fp32 yaw_output_torque = 0.0f;
     uint8_t yaw_bias_fade_enable = 1U;
+    const uint8_t vision_yaw_takeover_active =
+        (top_mode_under_vision_takeover() != 0U && vision.vision_if_find_target() == TRUE) ? 1U : 0U;
 
-    deviation_angle = gimbal.gimbal_pitch_motor.encode_angle_set - initial_angle;
+    const fp32 pitch_position_cmd = constrain_pitch_encoder_angle(gimbal.gimbal_pitch_motor.encode_angle_set);
+    gimbal.gimbal_pitch_motor.encode_angle_set = pitch_position_cmd;
+
+    deviation_angle = pitch_position_cmd - initial_angle;
     final_tor = test_tor * cos(deviation_angle);
-     gimbal_yaw_motor.current_give = fuck*gimbal_yaw_motor.current_give;
 
     if (gimbal_mode == GIMBAL_TOP)
     {
@@ -819,13 +1135,33 @@ void Gimbal::output()
         yaw_control_error = rad_format(gimbal_yaw_motor.encode_angle_set - gimbal_yaw_motor.encode_angle);
     }
 
+    const fp32 vision_yaw_error_for_settle = vision_yaw_control_delta_filtered_rad;
+    const uint8_t vision_yaw_settled =
+        update_vision_yaw_settled_state(vision_yaw_takeover_active,
+                                        yaw_control_error,
+                                        vision_yaw_error_for_settle);
+    const fp32 active_yaw_torque_scale =
+        (vision_yaw_takeover_active != 0U) ?
+            get_vision_yaw_dynamic_torque_scale(yaw_control_error, vision_yaw_error_for_settle, vision_yaw_settled) :
+            yaw_torque_scale;
+    gimbal_yaw_motor.current_give = active_yaw_torque_scale * gimbal_yaw_motor.current_give;
+
     if (gimbal_mode == GIMBAL_FREE)
     {
         gimbal_yaw_motor.current_give += get_yaw_startup_bias_nm(gimbal_yaw_motor.speed_set, gimbal_yaw_motor.current_give, yaw_control_error, gimbal_yaw_motor.speed, yaw_bias_fade_enable);
     }
+    else if (vision_yaw_takeover_active != 0U && vision_yaw_settled == 0U)
+    {
+        gimbal_yaw_motor.current_give += get_vision_yaw_static_bias_nm(yaw_control_error, gimbal_yaw_motor.speed);
+    }
 
     final_yaw_tor = 0.0f;
-    if (gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP)
+    const uint8_t top_yaw_ff_allowed =
+        (vision_yaw_takeover_active != 0U && vision_yaw_settled != 0U) ? 0U : 1U;
+
+    if (gimbal_mode == GIMBAL_TOP &&
+        chassis.chassis_behaviour_mode == CHASSIS_TOP &&
+        top_yaw_ff_allowed != 0U)
     {
 #if TOP_YAW_FF_TEST_ENABLE
         final_yaw_tor = get_top_yaw_ff_torque(top_tune_debug.relative_omega, yaw_control_error);
@@ -838,7 +1174,14 @@ void Gimbal::output()
         reset_top_yaw_ff_filter_state();
     }
 
-    yaw_output_torque = gimbal_yaw_motor.current_give + final_yaw_tor;
+    fp32 yaw_quintic_ff = 0.0f;
+    if (quintic_yaw_drive_active() != 0U && vision_yaw_settled == 0U)
+    {
+        yaw_quintic_ff = constrain_symmetric(
+            quintic_yaw_vel * quintic_yaw_vel_ff_gain + quintic_yaw_acc * quintic_yaw_acc_ff_gain,
+            vision_yaw_ff_torque_max);
+    }
+    yaw_output_torque = gimbal_yaw_motor.current_give + final_yaw_tor + yaw_quintic_ff;
 	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
     //力矩和电流的转化关系在mit模式里，达妙电机中是这样：
@@ -874,7 +1217,15 @@ void Gimbal::output()
     //pitch轴
     //can_receive.mit_ctrl(0,0,0,0,gimbal_pitch_motor.current_give,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
     // can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,65,1.4,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
-     can_receive.mit_ctrl(gimbal_pitch_motor.encode_angle_set,24.0,1.15,0,final_tor,gimbal_pitch_motor.id,gimbal_pitch_motor.ctrl.mode,gimbal_pitch_motor.tmp);
+     can_receive.mit_ctrl(
+         pitch_position_cmd,
+         24.0,
+         1.15,
+         pitch_quintic_velocity_ff(),
+         final_tor + pitch_quintic_torque_ff(),
+         gimbal_pitch_motor.id,
+         gimbal_pitch_motor.ctrl.mode,
+         gimbal_pitch_motor.tmp);
     can_receive.mit_ctrl(0,0,0,0,yaw_output_torque,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     
    
@@ -929,12 +1280,18 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
          BSP_Buzzer_On();
      }
 #else
-   if ( vision.vision_if_find_target() == TRUE && auto_switch==true)
-   {
-       vision.vision_get_angle(&gimbal_yaw_motor.gyro_angle_set, &gimbal_pitch_motor.encode_angle_set);
-       *pitch = 0;
-       *yaw = 0;
-       BSP_Buzzer_Off();
+	   if (vision_delta_mode_allowed() != 0U && vision.vision_if_find_target() == TRUE)
+	   {
+	       fp32 vision_yaw_set = 0.0f;
+	       fp32 vision_pitch_set = 0.0f;
+	       vision.vision_get_angle(&vision_yaw_set, &vision_pitch_set);
+	       gimbal_yaw_motor.gyro_angle_set =
+	           rad_format(GIMBAL_IMU_YAW_SIGN * vision_yaw_set + GIMBAL_IMU_YAW_OFFSET_RAD);
+	       gimbal_pitch_motor.encode_angle_set =
+	           constrain_pitch_encoder_angle(VISION_PITCH_TO_ENCODER_SIGN * vision_pitch_set);
+	       *pitch = 0;
+	       *yaw = 0;
+	       BSP_Buzzer_Off();
    }
    else
     {

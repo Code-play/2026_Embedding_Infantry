@@ -38,8 +38,8 @@
 
 
 
-// /*------------------------------编码器PID------------------------*/
-//yaw编码器PID 由编码器角度控制
+// /*------------------------------姿态/位置PID------------------------*/
+// yaw 内层反馈使用编码器角；pitch 只使用编码器角，目标与限位都在编码器域。
 #define YAW_ENCODE_PID_KP 8.0f
 #define YAW_ENCODE_PID_KI 0.0f
 #define YAW_ENCODE_PID_KD 15.0f
@@ -50,7 +50,16 @@
 
 
 #define PITCH_MAX_ANGLE 0.22f
-#define PITCH_MIN_ANGLE -0.27f  
+#define PITCH_MIN_ANGLE -0.27f
+
+// IMU yaw 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
+#define GIMBAL_IMU_YAW_SIGN 1.0f
+#define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
+// 视觉 pitch 误差映射到编码器增量。若 pitch 接管越追越偏，只翻这里。
+#define VISION_PITCH_TO_ENCODER_SIGN 1.0f
+// 编码器 pitch 上报视觉的零位修正。若视觉弹道需要俯仰零点，调这里。
+#define VISION_PITCH_ENCODER_OFFSET_RAD 0.0f
+
 //一阶高通滤波参数
 #define GIMBAL_ACCEL_YAW_NUM 0.1666666667f
 #define GIMBAL_ACCEL_PITCH_NUM 0.3333333333f
@@ -62,8 +71,8 @@
 #define TOP_YAW_FF_TEST_ENABLE 1U
 #define TOP_MANUAL_TAKEOVER_GYRO_ERROR_MAP_RATIO 1.0f
 #define TOP_MANUAL_GYRO_ERROR_MAP_RATIO 1.0f
-#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.2f
-#define TOP_GYRO_ERROR_MAP_RATIO 0.4f
+#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.8f
+#define TOP_GYRO_ERROR_MAP_RATIO 1.0f
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0
@@ -136,6 +145,7 @@ public:
     void mode_change_save();             //模式切换数据保存
     void gimbal_data_update();           //云台数据计算更新
     void set_control();                  //设置云台控制量
+    void quintic_output_update();        //更新 quintic 轨迹状态并写入 setpoint 字段（必须在 solve()/output() 之前调用）
     void solve();                        //云台控制PID计算
     void output();                       //输出电流
 

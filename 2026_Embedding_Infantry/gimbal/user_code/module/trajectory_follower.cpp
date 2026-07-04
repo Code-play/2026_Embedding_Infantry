@@ -6,13 +6,13 @@
 QuinticTrajectory quintic_yaw;
 QuinticTrajectory quintic_pitch;
 
-fp32 quintic_yaw_T_min      = 0.015f;
-fp32 quintic_yaw_T_max      = 0.120f;
+fp32 quintic_yaw_T_min      = 0.010f;
+fp32 quintic_yaw_T_max      = 0.070f;
 fp32 quintic_pitch_T_min    = 0.040f;
 fp32 quintic_pitch_T_max    = 0.300f;
-fp32 quintic_max_yaw_rate   = 8.0f;
+fp32 quintic_max_yaw_rate   = 14.0f;
 fp32 quintic_max_pitch_rate = 6.0f;
-fp32 quintic_max_yaw_acc    = 50.0f;
+fp32 quintic_max_yaw_acc    = 100.0f;
 fp32 quintic_max_pitch_acc  = 100.0f;
 fp32 quintic_acc_decay_T    = 0.200f;
 

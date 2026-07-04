@@ -7,9 +7,15 @@ extern Serialplot serialplot;
 
 //调试参数
 float yaw_torque_scale = 0.001f;
-float vision_yaw_torque_scale = 0.003f;
+float vision_yaw_torque_scale = 0.001f;
 float yaw_startup_negative_bias_nm = -0.46105f;
 float yaw_startup_positive_bias_nm = 0.4690f;
+const fp32 yaw_output_torque_limit_nm = 4.0f;
+const fp32 yaw_mit_manual_damping_kd = 0.08f;
+const fp32 yaw_mit_vision_far_damping_kd = 0.04f;
+const fp32 yaw_mit_vision_near_damping_kd = 0.30f;
+const fp32 yaw_mit_vision_damping_near_error_rad = 0.005f;
+const fp32 yaw_mit_vision_damping_far_error_rad = 0.050f;
 const fp32 yaw_startup_speed_deadband = 0.05f;
 const fp32 yaw_startup_torque_deadband = 0.01f;
 const fp32 yaw_bias_fade_error_zero_rad = 0.0002f;
@@ -21,17 +27,23 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
-const fp32 vision_yaw_static_bias_nm = 0.12f;
+const fp32 vision_yaw_static_bias_nm = 0.0f;
 const fp32 vision_yaw_static_enter_error_rad = 0.010f;
 const fp32 vision_yaw_static_full_error_rad = 0.030f;
 const fp32 vision_yaw_static_exit_speed_radps = 1.0f;
-const fp32 vision_yaw_settled_enter_error_rad = 0.006f;
-const fp32 vision_yaw_settled_exit_error_rad = 0.012f;
+const fp32 vision_yaw_settled_enter_error_rad = 0.004f;
+const fp32 vision_yaw_settled_exit_error_rad = 0.010f;
 const uint8_t vision_yaw_settled_enter_cycles = 6U;
-const fp32 vision_yaw_delta_deadband_rad = 0.004f;
-const fp32 vision_yaw_delta_filter_tau_s = 0.025f;
+const fp32 vision_yaw_delta_deadband_rad = 0.0015f;
+const fp32 vision_yaw_delta_filter_tau_s = 0.006f;
 const fp32 vision_yaw_torque_boost_enter_error_rad = 0.006f;
 const fp32 vision_yaw_torque_boost_full_error_rad = 0.030f;
+const fp32 vision_yaw_breakaway_enter_error_rad = 0.006f;
+const fp32 vision_yaw_breakaway_full_error_rad = 0.040f;
+const fp32 vision_yaw_breakaway_min_torque_nm = 0.30f;
+const fp32 vision_yaw_breakaway_max_torque_nm = 0.65f;
+const fp32 vision_yaw_breakaway_exit_speed_radps = 2.5f;
+const fp32 vision_yaw_direction_deadband_rad = 0.001f;
 const fp32 top_yaw_ff_anchor_omega_radps = 10.0f;
 const fp32 top_yaw_ff_anchor_torque_nm = 0.65f;
 const fp32 top_yaw_ff_omega_gain = 0.0125f;
@@ -50,7 +62,7 @@ static fp32 top_yaw_ff_filtered_relative_omega = 0.0f;
 static uint8_t top_yaw_ff_filter_initialized = 0U;
 static const fp32 vision_yaw_release_weights[VISION_YAW_RELEASE_SLOTS] = {0.25f, 0.25f, 0.25f, 0.25f};
 static uint8_t vision_takeover_window_cycles = 0U;
-static const fp32 vision_yaw_ff_torque_max = 0.20f;
+static const fp32 vision_yaw_ff_torque_max = 0.0f;
 static const fp32 vision_pitch_ff_torque_max = 0.18f;
 static const fp32 vision_pitch_vel_ff_max = 8.0f;
 
@@ -309,6 +321,100 @@ static fp32 get_vision_yaw_dynamic_torque_scale(fp32 control_error_rad, fp32 vis
     boost_scale = fp32_constrain(boost_scale, 0.0f, 1.0f);
 
     return yaw_torque_scale + (vision_yaw_torque_scale - yaw_torque_scale) * boost_scale;
+}
+
+static fp32 get_yaw_mit_damping_kd(uint8_t vision_yaw_takeover_active, fp32 control_error_rad, fp32 vision_delta_rad)
+{
+#if YAW_SYSID_ENABLE
+    if (serialplot.is_yaw_sysid_mode_active() != 0U)
+    {
+        return 0.0f;
+    }
+#endif
+
+    if (gimbal.gimbal_mode == GIMBAL_ZERO_FORCE)
+    {
+        return 0.0f;
+    }
+
+    if (vision_yaw_takeover_active == 0U)
+    {
+        return yaw_mit_manual_damping_kd;
+    }
+
+    const fp32 error_abs = get_vision_yaw_error_metric(control_error_rad, vision_delta_rad);
+
+    if (error_abs <= yaw_mit_vision_damping_near_error_rad)
+    {
+        return yaw_mit_vision_near_damping_kd;
+    }
+
+    if (error_abs >= yaw_mit_vision_damping_far_error_rad)
+    {
+        return yaw_mit_vision_far_damping_kd;
+    }
+
+    const fp32 blend =
+        (error_abs - yaw_mit_vision_damping_near_error_rad) /
+        (yaw_mit_vision_damping_far_error_rad - yaw_mit_vision_damping_near_error_rad);
+
+    return yaw_mit_vision_near_damping_kd +
+           (yaw_mit_vision_far_damping_kd - yaw_mit_vision_near_damping_kd) * blend;
+}
+
+static fp32 apply_vision_yaw_breakaway_torque(fp32 torque_cmd_nm,
+                                              uint8_t vision_yaw_takeover_active,
+                                              uint8_t vision_yaw_settled,
+                                              fp32 control_error_rad,
+                                              fp32 vision_delta_rad,
+                                              fp32 actual_speed_radps)
+{
+    if (vision_yaw_takeover_active == 0U || vision_yaw_settled != 0U)
+    {
+        return torque_cmd_nm;
+    }
+
+    const fp32 error_abs = get_vision_yaw_error_metric(control_error_rad, vision_delta_rad);
+    const fp32 speed_abs = abs_fp32(actual_speed_radps);
+
+    if (error_abs <= vision_yaw_breakaway_enter_error_rad ||
+        speed_abs >= vision_yaw_breakaway_exit_speed_radps)
+    {
+        return torque_cmd_nm;
+    }
+
+    fp32 direction = vision_delta_rad;
+    if (abs_fp32(direction) <= vision_yaw_direction_deadband_rad)
+    {
+        direction = control_error_rad;
+    }
+
+    if (abs_fp32(direction) <= vision_yaw_direction_deadband_rad)
+    {
+        return torque_cmd_nm;
+    }
+
+    fp32 scale =
+        (error_abs - vision_yaw_breakaway_enter_error_rad) /
+        (vision_yaw_breakaway_full_error_rad - vision_yaw_breakaway_enter_error_rad);
+    scale = fp32_constrain(scale, 0.0f, 1.0f);
+
+    const fp32 min_torque =
+        vision_yaw_breakaway_min_torque_nm +
+        (vision_yaw_breakaway_max_torque_nm - vision_yaw_breakaway_min_torque_nm) * scale;
+    const fp32 torque_abs = abs_fp32(torque_cmd_nm);
+
+    if (torque_cmd_nm * direction > 0.0f && torque_abs >= min_torque)
+    {
+        return torque_cmd_nm;
+    }
+
+    if (torque_cmd_nm * direction < 0.0f && torque_abs > min_torque)
+    {
+        return torque_cmd_nm;
+    }
+
+    return (direction > 0.0f) ? min_torque : -min_torque;
 }
 //重力补偿参数
 
@@ -766,9 +872,15 @@ static void vision_delta_update_runtime(void)
 // Yaw0 Pitch1
 // 调参目标：yaw/pitch 内层回到编码器/电机速度反馈；pitch 目标和限位都在编码器域。
 
-float Gimbal_SPEED_PID[2][6] = {{715.0f,0.0f,0.0f,0.0f,3.0f,4000.0f},{8000.0f,0.0f,0.0f,0.0f,10.0f,20000.0f}};
+float Gimbal_SPEED_PID[2][6] = {
+    {YAW_SPEED_PID_KP, YAW_SPEED_PID_KI, YAW_SPEED_PID_KD, YAW_SPEED_PID_KF,
+     YAW_SPEED_PID_MAX_IOUT, YAW_SPEED_PID_MAX_OUT},
+    {8000.0f, 0.0f, 0.0f, 0.0f, 10.0f, 20000.0f}};
 
-float Gimbal_ENCODE_PID[2][6] = {{6.0f,0.0f,2.0f,0.0f,1.0f,50.0f},{30.0f,0.01f,3.0f,0.0f,1.0f,100.0f}};
+float Gimbal_ENCODE_PID[2][6] = {
+    {YAW_ENCODE_PID_KP, YAW_ENCODE_PID_KI, YAW_ENCODE_PID_KD, YAW_ENCODE_PID_KF,
+     YAW_ENCODE_PID_MAX_IOUT, YAW_ENCODE_PID_MAX_OUT},
+    {30.0f, 0.01f, 3.0f, 0.0f, 1.0f, 100.0f}};
 
 float Gimbal_GYRO_PID[6] ={0.02f,0.001f,0.0f,0.0f,3.0f,100.0f};
 
@@ -1157,7 +1269,7 @@ void Gimbal::output()
 
     final_yaw_tor = 0.0f;
     const uint8_t top_yaw_ff_allowed =
-        (vision_yaw_takeover_active != 0U && vision_yaw_settled != 0U) ? 0U : 1U;
+        (vision_yaw_takeover_active != 0U) ? 0U : 1U;
 
     if (gimbal_mode == GIMBAL_TOP &&
         chassis.chassis_behaviour_mode == CHASSIS_TOP &&
@@ -1181,7 +1293,17 @@ void Gimbal::output()
             quintic_yaw_vel * quintic_yaw_vel_ff_gain + quintic_yaw_acc * quintic_yaw_acc_ff_gain,
             vision_yaw_ff_torque_max);
     }
-    yaw_output_torque = gimbal_yaw_motor.current_give + final_yaw_tor + yaw_quintic_ff;
+    yaw_output_torque =
+        gimbal_yaw_motor.current_give + final_yaw_tor + yaw_quintic_ff;
+    yaw_output_torque = apply_vision_yaw_breakaway_torque(
+        yaw_output_torque,
+        vision_yaw_takeover_active,
+        vision_yaw_settled,
+        yaw_control_error,
+        vision_yaw_error_for_settle,
+        gimbal_yaw_motor.speed);
+    yaw_output_torque = constrain_symmetric(yaw_output_torque,
+                                            yaw_output_torque_limit_nm);
 	//这里×0.001只是用来做缩放比例的，现在正常使用dm6006电机作为yaw轴，而yaw轴电机目前是纯力矩控制的电机
     //所以如果在电机调参震动的时候，上位机发现current_give绝对值达到或超过4，就是达到额定扭矩了
     //力矩和电流的转化关系在mit模式里，达妙电机中是这样：
@@ -1226,7 +1348,17 @@ void Gimbal::output()
          gimbal_pitch_motor.id,
          gimbal_pitch_motor.ctrl.mode,
          gimbal_pitch_motor.tmp);
-    can_receive.mit_ctrl(0,0,0,0,yaw_output_torque,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
+    can_receive.mit_ctrl(
+        0,
+        0.0f,
+        get_yaw_mit_damping_kd(vision_yaw_takeover_active,
+                               yaw_control_error,
+                               vision_yaw_error_for_settle),
+        0.0f,
+        yaw_output_torque,
+        gimbal_yaw_motor.id,
+        gimbal_yaw_motor.ctrl.mode,
+        gimbal_yaw_motor.tmp);
     
    
 

@@ -112,9 +112,13 @@ const fp32 pitch_friction_speed_deadband = 0.05f; // speed_set 死区，静止�
 
 static fp32 vision_pitch_abs_target_filtered_rad = 0.0f;
 // Pitch breakaway torque acts on the PID correction, before gravity/feedforward.
-static const fp32 pitch_breakaway_torque_nm = 0.20f;
-static const fp32 pitch_breakaway_error_rad = 0.0035f; // About 0.2 deg.
+// v2: 小误差段静摩擦补偿：门限 0.0035->0.0005 rad（约 0.029 度）、幅值 0.20->0.32 N·m，并加滞环
+// （>0.0005 进，<0.00015 或速度>0.05 退）。
+static const fp32 pitch_breakaway_torque_nm = 0.32f;
+static const fp32 pitch_breakaway_error_on_rad = 0.0005f;
+static const fp32 pitch_breakaway_error_off_rad = 0.00015f;
 static const fp32 pitch_breakaway_speed_radps = 0.05f;
+static uint8_t pitch_breakaway_latched = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1610,10 +1614,30 @@ void Gimbal::output()
     pitch_torque_scale * gimbal_pitch_motor.current_give;
 
     const fp32 pitch_error = pitch_position_cmd - gimbal_pitch_motor.gyro_angle;
-    if (gimbal_mode != GIMBAL_ZERO_FORCE &&
-        abs_fp32(pitch_error) > pitch_breakaway_error_rad &&
-        abs_fp32(gimbal_pitch_motor.speed) < pitch_breakaway_speed_radps &&
-        abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm)
+    const fp32 pitch_error_abs = abs_fp32(pitch_error);
+    const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
+
+    if (gimbal_mode == GIMBAL_ZERO_FORCE)
+    {
+        pitch_breakaway_latched = 0U;
+    }
+    else if (pitch_breakaway_latched != 0U)
+    {
+        /* v2 hysteresis: release only after the error is really small or the axis is moving. */
+        if (pitch_error_abs < pitch_breakaway_error_off_rad ||
+            pitch_speed_abs > pitch_breakaway_speed_radps)
+        {
+            pitch_breakaway_latched = 0U;
+        }
+    }
+    else if (pitch_error_abs > pitch_breakaway_error_on_rad &&
+             pitch_speed_abs < pitch_breakaway_speed_radps &&
+             abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm)
+    {
+        pitch_breakaway_latched = 1U;
+    }
+
+    if (pitch_breakaway_latched != 0U)
     {
         pitch_pid_torque = (pitch_error > 0.0f) ?
             pitch_breakaway_torque_nm : -pitch_breakaway_torque_nm;

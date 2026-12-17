@@ -142,11 +142,10 @@ static const fp32 pitch_ff_f0 = 0.8270141f;
 static const fp32 pitch_ff_f1 = -0.6856079f;
 static const fp32 pitch_ff_theta_min = -0.2105f;
 static const fp32 pitch_ff_theta_max = 0.2918f;
-/* v7.10/v7.11: FREE 摩擦前馈的硬 sign(speed_set) 在速度过零时瞬间翻 ±F，形成继电极限环。
- * lat0（未接管）保留 ±0.05 死区，死区外把幅值随 |speed_set| 连续拉满；lat1 仍用满幅硬 sign：
- *   tau_f = F(theta) * sign(speed_set) * clamp((|speed_set|-0.05)/(0.5-0.05), 0, 1)
- * |speed_set| >= 0.5 时仍取满 F（大误差阶跃）；死区边界连续归零，不再瞬间反打。 */
-static const fp32 pitch_ff_friction_soft_speed = 0.5f;   /* rad/s */
+/* v7.13: v7.10/v7.12 的 FREE 连续软化 F 已撤掉（两轮上机都退化）。
+ * lat0 回到 v7.5 原版：F(theta) * sign(speed_set)，仅 |speed_set|>0.05 时启用；
+ * lat1 仍冻结角度积分，但 F 改用 pitch_error 符号给满幅（不再经过 speed_set 死区，
+ * 否则 P+I 抵消时 |speed_set|<0.05，F=0，breakaway 固定 0.32 顶不动）。 */
 /* v7.12: FREE 静态残差的在线观测拟合（只学 2° 节点上的分段线性表）。
  * 只有 FREE、lat0、小误差、低速度、speed_set 在 F 死区内（F=0）、PID 力矩不大时才采样：
  *   稳态时 总力矩 T = G + deltaG + pid_torque；因此观测 y = deltaG + pid_torque 即 G 的残差。
@@ -1931,35 +1930,29 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.11: v7.10 的软化把 lat1 小速度段的 F 削到 .04–.27 N·m，breakaway 反而拉不动
-         * （上机 lat1 err median .370°，v7.5 为 .069°）。所以 lat1 时恢复 v7.5 的满幅硬 sign F；
-         * 只有 lat0（未接管）才用连续软化斜坡。 */
+        /* v7.13: lat0 回 v7.5 原版硬 sign + ±0.05 死区；lat1 冻结 I 期间 F 改由误差符号决定，
+         * 取满幅、不再受 speed_set 死区影响（v7.12 就是被 P+I 抵消锁死的）。 */
         const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                     pitch_ff_theta_min, pitch_ff_theta_max);
         const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
         if (pitch_breakaway_latched != 0U)
         {
-            if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+            if (pitch_error > 0.0f)
             {
                 pitch_friction_tor = pitch_ff_friction_mag;
             }
-            else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+            else if (pitch_error < 0.0f)
             {
                 pitch_friction_tor = -pitch_ff_friction_mag;
             }
         }
-        else
+        else if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
         {
-            const fp32 pitch_ff_speed_abs = abs_fp32(gimbal_pitch_motor.speed_set);
-            if (pitch_ff_speed_abs > pitch_friction_speed_deadband)
-            {
-                const fp32 pitch_ff_friction_scale = fp32_constrain(
-                    (pitch_ff_speed_abs - pitch_friction_speed_deadband) /
-                    (pitch_ff_friction_soft_speed - pitch_friction_speed_deadband),
-                    0.0f, 1.0f);
-                pitch_friction_tor = ((gimbal_pitch_motor.speed_set > 0.0f) ?
-                    pitch_ff_friction_mag : -pitch_ff_friction_mag) * pitch_ff_friction_scale;
-            }
+            pitch_friction_tor = pitch_ff_friction_mag;
+        }
+        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = -pitch_ff_friction_mag;
         }
     }
     else if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)

@@ -131,13 +131,15 @@ static const fp32 pitch_sweep_torque_limit_nm = 2.6f;   // v7.1: 2.0 顶不过 0
 static const fp32 pitch_sweep_stall_error_rad = 0.04f;   // v7.1: 0.06→0.04；超过就把目标暂停等 actual
 static const uint32_t pitch_sweep_stall_ms = 3000U;      // v7.1: 给控制器 3 s 追，仍不动才 ZERO_FORCE
 static const uint32_t pitch_sweep_session_ms = 300000U;
-/* v7.3: v7.2 慢扫最小二乘前馈（只先用于 TOP sweep 验证，FREE 仍用旧 −1.55cos / ±0.15）
- * G(θ)=a cosθ + b sinθ = −1.4015 cos(θ+13.1°)  (RMSE .062)
- * F(θ)=f0 + f1θ (rad) = 0.8388−0.6631θ，τf=F(θ)*sgn(θdot) (RMSE .040) */
-static const fp32 pitch_ff_g_cos = -1.3651927f;
-static const fp32 pitch_ff_g_sin = 0.3167682f;
-static const fp32 pitch_ff_f0 = 0.8388324f;
-static const fp32 pitch_ff_f1 = -0.6631136f;
+/* v7.4: v7.2 慢扫最小二乘前馈（只先用于 TOP sweep 验证，FREE 仍用旧 −1.55cos / ±0.15）
+ * v7.3 的带相位 cos 被端点箱拉偏、已废 -> 用干净箱 (|err|<.5°) 的二次式：
+ * G(θ)=c0+c1θ+c2θ² = −1.3125301 + 0.5382559θ − 2.7018742θ²  (RMSE .0261, R² .747)
+ * F(θ)=f0+f1θ = 0.8270141−0.6856079θ，τf=F(θ)*sgn(θdot) (RMSE .0342) */
+static const fp32 pitch_ff_g_c0 = -1.3125301f;
+static const fp32 pitch_ff_g_c1 = 0.5382559f;
+static const fp32 pitch_ff_g_c2 = -2.7018742f;
+static const fp32 pitch_ff_f0 = 0.8270141f;
+static const fp32 pitch_ff_f1 = -0.6856079f;
 static const fp32 pitch_ff_theta_min = -0.2105f;
 static const fp32 pitch_ff_theta_max = 0.2918f;
 static uint8_t pitch_sweep_initialized = 0U;
@@ -1630,7 +1632,8 @@ void Gimbal::output()
     if (pitch_sweep_test_running != 0U)
     {
         const fp32 pitch_ff_theta = gimbal_pitch_motor.gyro_angle;
-        final_tor = pitch_ff_g_cos * cos(pitch_ff_theta) + pitch_ff_g_sin * sin(pitch_ff_theta);
+        final_tor = pitch_ff_g_c0 + pitch_ff_g_c1 * pitch_ff_theta +
+                    pitch_ff_g_c2 * pitch_ff_theta * pitch_ff_theta;
     }
     else
     {

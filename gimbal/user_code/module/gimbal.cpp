@@ -1709,7 +1709,9 @@ void Gimbal::output()
         pitch_output_torque_limit_nm);  
     if (gimbal_mode != GIMBAL_ZERO_FORCE)
     {
-        pitch_leso_tau_last = pitch_output_torque;
+        /* v4: 观测器输入扣掉已知重力前馈 final_tor。v3 用全输出喂观测器，z2 学到的是
+         * 已被 final_tor 抵消的重力，再被 -z2/b0 补一遍 -> 双份重力补偿，上机抖。 */
+        pitch_leso_tau_last = pitch_output_torque - final_tor;
     }
   
     // fp32 pitch_output_torque = constrain_symmetric(

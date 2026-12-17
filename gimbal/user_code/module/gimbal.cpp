@@ -127,9 +127,9 @@ static const fp32 pitch_sweep_min_rad = PITCH_IMU_MIN_ANGLE + 0.01f;
 static const fp32 pitch_sweep_max_rad = PITCH_IMU_MAX_ANGLE - 0.01f;
 static const fp32 pitch_sweep_speed_radps = 0.005f;
 static const uint32_t pitch_sweep_dwell_ms = 1000U;
-static const fp32 pitch_sweep_torque_limit_nm = 2.0f;
-static const fp32 pitch_sweep_stall_error_rad = 0.06f;
-static const uint32_t pitch_sweep_stall_ms = 800U;
+static const fp32 pitch_sweep_torque_limit_nm = 2.6f;   // v7.1: 2.0 顶不过 0° 附近静摩擦
+static const fp32 pitch_sweep_stall_error_rad = 0.04f;   // v7.1: 0.06→0.04；超过就把目标暂停等 actual
+static const uint32_t pitch_sweep_stall_ms = 3000U;      // v7.1: 给控制器 3 s 追，仍不动才 ZERO_FORCE
 static const uint32_t pitch_sweep_session_ms = 300000U;
 static uint8_t pitch_sweep_initialized = 0U;
 static uint8_t pitch_sweep_abort_latched = 0U;
@@ -1425,7 +1425,8 @@ void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
         pitch_sweep_stall_since_ms = now;
     }
 
-    if (now >= pitch_sweep_dwell_until)
+    if (now >= pitch_sweep_dwell_until &&
+        abs_fp32(pitch_sweep_target_rad - gimbal_pitch_motor.gyro_angle) <= pitch_sweep_stall_error_rad)
     {
         if (pitch_sweep_dir > 0)
         {
@@ -1720,7 +1721,7 @@ void Gimbal::output()
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
 
-    if (gimbal_mode == GIMBAL_ZERO_FORCE || pitch_sweep_test_running != 0U)
+    if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         pitch_breakaway_latched = 0U;
     }
@@ -1757,16 +1758,13 @@ void Gimbal::output()
     }
 
     fp32 pitch_friction_tor = 0.0f;
-    if (pitch_sweep_test_running == 0U)
+    if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
     {
-        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
-        {
-            pitch_friction_tor = pitch_friction_comp_nm;
-        }
-        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
-        {
-            pitch_friction_tor = -pitch_friction_comp_nm;
-        }
+        pitch_friction_tor = pitch_friction_comp_nm;
+    }
+    else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+    {
+        pitch_friction_tor = -pitch_friction_comp_nm;
     }
 
     fp32 pitch_output_torque = constrain_symmetric(

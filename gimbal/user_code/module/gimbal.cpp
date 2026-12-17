@@ -1183,7 +1183,8 @@ float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
 float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
 
-float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
+/* v7.17: 只把 pitch 角度环 Kd 从 0 加到 25（消抖单变量实验；其余同 v7.5）。 */
+float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 25.0f, 200.0f, 10.0f, 100.0f};
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。
 float Gimbal_GYRO_PID[6] = {
     YAW_GYRO_PID_KP, YAW_GYRO_PID_KI, YAW_GYRO_PID_KD, YAW_GYRO_PID_KF,

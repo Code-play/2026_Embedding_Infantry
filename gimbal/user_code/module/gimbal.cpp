@@ -109,12 +109,6 @@ static const fp32 vision_pitch_vel_ff_max = 8.0f;
 
 const fp32 pitch_friction_comp_nm = 0.15f;   // 摩擦补偿幅值，从 0.1 起调
 const fp32 pitch_friction_speed_deadband = 0.05f; // speed_set 死区，静止时不补偿
-/* v7.15: FREE 的摩擦前馈改用「参考角度指令本周期实际增量」的方向（真正的运动前馈），
- * 不再用反馈 speed_set 的符号 —— v7.5 的 5Hz 小抖动就是 F 的硬 sign(vset) 继电环。
- * 摇杆回中/静止时参考增量为 0 → F=0，交给 breakaway/PID；只有目标在动时才给满幅 F。
- * 阈值约 0.0057 rad/s（0.33°/s），RC 死区后最小有效增量约 4e-5 rad/2ms。 */
-static const fp32 pitch_ff_ref_inc_min_rad = 1.0e-5f;
-static fp32 pitch_free_ref_inc_rad = 0.0f;
 
 static fp32 vision_pitch_abs_target_filtered_rad = 0.0f;
 // Pitch breakaway torque acts on the PID correction, before gravity/feedforward.
@@ -1371,7 +1365,6 @@ void Gimbal::set_control()
     
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
-    pitch_free_ref_inc_rad = 0.0f;
 
     if (gimbal_mode != GIMBAL_TOP)
     {
@@ -1507,10 +1500,7 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
     gimbal_rc_to_control_angle(yaw, pitch);
 
     //gimbal_pitch_motor.set(constrain_pitch_encoder_angle(gimbal_pitch_motor.encode_angle_set + *pitch), ENCODE_ANGLE);
-    const fp32 pitch_set_before = gimbal_pitch_motor.gyro_angle_set;
     gimbal_pitch_motor.set(constrain_pitch_imu_angle(gimbal_pitch_motor.gyro_angle_set + *pitch), GYRO_ANGLE);
-    /* v7.15: 用限幅后的实际参考角度增量作为摩擦前馈方向；目标不动（或已顶到角度限位）时为 0。 */
-    pitch_free_ref_inc_rad = gimbal_pitch_motor.gyro_angle_set - pitch_set_before;
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
 
@@ -1822,16 +1812,15 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.15: 摩擦前馈方向改用参考角度指令增量（不是 feedback speed_set 的符号）。
-         * 目标静止/保持时 F=0（与 v7.5 的稳定长静置段一致）；摇杆在动才给满幅 F。 */
+        /* v7.5: FREE 也启用拟合摩擦（方向只看 speed_set 的符号，仍留 ±0.05 死区防静止抖动） */
         const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                     pitch_ff_theta_min, pitch_ff_theta_max);
         const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
-        if (pitch_free_ref_inc_rad > pitch_ff_ref_inc_min_rad)
+        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
         {
             pitch_friction_tor = pitch_ff_friction_mag;
         }
-        else if (pitch_free_ref_inc_rad < -pitch_ff_ref_inc_min_rad)
+        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
         {
             pitch_friction_tor = -pitch_ff_friction_mag;
         }

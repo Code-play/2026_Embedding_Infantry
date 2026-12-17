@@ -114,7 +114,7 @@ static fp32 vision_pitch_abs_target_filtered_rad = 0.0f;
 // Pitch breakaway torque acts on the PID correction, before gravity/feedforward.
 // v2: 小误差段静摩擦补偿：门限 0.0035->0.0005 rad（约 0.029 度）、幅值 0.20->0.32 N·m，并加滞环
 // （>0.0005 进，<0.00015 或速度>0.05 退）。
-static const fp32 pitch_breakaway_torque_nm = 0.32f;
+static const fp32 pitch_breakaway_torque_nm = 0.50f;  // v6: 0.32->0.50，只改幅值（判别实验证明 latch 已置上）
 static const fp32 pitch_breakaway_error_on_rad = 0.0005f;
 static const fp32 pitch_breakaway_error_off_rad = 0.00015f;
 static const fp32 pitch_breakaway_speed_radps = 0.05f;

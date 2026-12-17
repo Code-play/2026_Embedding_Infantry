@@ -142,11 +142,11 @@ static const fp32 pitch_ff_f0 = 0.8270141f;
 static const fp32 pitch_ff_f1 = -0.6856079f;
 static const fp32 pitch_ff_theta_min = -0.2105f;
 static const fp32 pitch_ff_theta_max = 0.2918f;
-/* v7.9: 小误差区禁用摩擦前馈（带滞环）：|err|>1.0° 开，<0.4° 关。
- * 解决 v7.5 的 sign 继电极限环（17.2°/6.6° 等），保留大误差下的摩擦前馈。 */
-static const fp32 pitch_friction_gate_on_rad = 0.0174533f;   /* 1.0 deg */
-static const fp32 pitch_friction_gate_off_rad = 0.0069813f;  /* 0.4 deg */
-static uint8_t pitch_friction_gate_open = 0U;
+/* v7.10: FREE 摩擦前馈的硬 sign(speed_set) 在速度过零时瞬间翻 ±F，形成继电极限环。
+ * 保留 ±0.05 死区（静止时 F=0），死区外把幅值随 |speed_set| 连续拉满：
+ *   tau_f = F(theta) * sign(speed_set) * clamp((|speed_set|-0.05)/(0.5-0.05), 0, 1)
+ * |speed_set| >= 0.5 时仍取满 F（大误差阶跃）；死区边界连续归零，不再瞬间反打。 */
+static const fp32 pitch_ff_friction_soft_speed = 0.5f;   /* rad/s */
 static uint8_t pitch_sweep_initialized = 0U;
 static uint8_t pitch_sweep_abort_latched = 0U;
 static uint8_t pitch_sweep_test_running = 0U;
@@ -1817,17 +1817,20 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.5: FREE 也启用拟合摩擦（方向只看 speed_set 的符号，仍留 ±0.05 死区防静止抖动） */
+        /* v7.10: sign 保留方向，但幅值在 ±0.05 死区外随 |speed_set| 线性拉满（0.5 rad/s 满额）。
+         * 死区内 F=0（与 v7.5 静止段一致）；死区边界连续归零；大速度仍取满幅 F。 */
         const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                     pitch_ff_theta_min, pitch_ff_theta_max);
         const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
-        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+        const fp32 pitch_ff_speed_abs = abs_fp32(gimbal_pitch_motor.speed_set);
+        if (pitch_ff_speed_abs > pitch_friction_speed_deadband)
         {
-            pitch_friction_tor = pitch_ff_friction_mag;
-        }
-        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
-        {
-            pitch_friction_tor = -pitch_ff_friction_mag;
+            const fp32 pitch_ff_friction_scale = fp32_constrain(
+                (pitch_ff_speed_abs - pitch_friction_speed_deadband) /
+                (pitch_ff_friction_soft_speed - pitch_friction_speed_deadband),
+                0.0f, 1.0f);
+            pitch_friction_tor = ((gimbal_pitch_motor.speed_set > 0.0f) ?
+                pitch_ff_friction_mag : -pitch_ff_friction_mag) * pitch_ff_friction_scale;
         }
     }
     else if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
@@ -1837,25 +1840,6 @@ void Gimbal::output()
     else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
     {
         pitch_friction_tor = -pitch_friction_comp_nm;
-    }
-
-    /* v7.9: 小误差门（滞环状态）——误差落在小带内时 F=0，避免硬 sign 在零点来回打 */
-    if (gimbal_mode == GIMBAL_ZERO_FORCE)
-    {
-        pitch_friction_gate_open = 0U;
-    }
-    else if (pitch_error_abs > pitch_friction_gate_on_rad)
-    {
-        pitch_friction_gate_open = 1U;
-    }
-    else if (pitch_error_abs < pitch_friction_gate_off_rad)
-    {
-        pitch_friction_gate_open = 0U;
-    }
-    if ((pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE) &&
-        pitch_friction_gate_open == 0U)
-    {
-        pitch_friction_tor = 0.0f;
     }
 
     fp32 pitch_output_torque = constrain_symmetric(

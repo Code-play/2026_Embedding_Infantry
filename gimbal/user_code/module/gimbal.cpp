@@ -111,6 +111,10 @@ const fp32 pitch_friction_comp_nm = 0.15f;   // 摩擦补偿幅值，从 0.1 起
 const fp32 pitch_friction_speed_deadband = 0.05f; // speed_set 死区，静止时不补偿
 
 static fp32 vision_pitch_abs_target_filtered_rad = 0.0f;
+// Pitch breakaway torque acts on the PID correction, before gravity/feedforward.
+static const fp32 pitch_breakaway_torque_nm = 0.20f;
+static const fp32 pitch_breakaway_error_rad = 0.0035f; // About 0.2 deg.
+static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1116,9 +1120,9 @@ static void vision_delta_update_runtime(void)
 float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KP, YAW_IMU_RATE_PID_KI, YAW_IMU_RATE_PID_KD,
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
-float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 0.0f, 1.0f, 3500.0f};
+float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
 
-float Gimbal_PITCH_IMU_PID[6] = {30.0f, 0.01f, 0.0f, 200.0f, 0.0f, 100.0f};
+float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。
 float Gimbal_GYRO_PID[6] = {
     YAW_GYRO_PID_KP, YAW_GYRO_PID_KI, YAW_GYRO_PID_KD, YAW_GYRO_PID_KF,
@@ -1605,6 +1609,16 @@ void Gimbal::output()
     fp32 pitch_pid_torque =
     pitch_torque_scale * gimbal_pitch_motor.current_give;
 
+    const fp32 pitch_error = pitch_position_cmd - gimbal_pitch_motor.gyro_angle;
+    if (gimbal_mode != GIMBAL_ZERO_FORCE &&
+        abs_fp32(pitch_error) > pitch_breakaway_error_rad &&
+        abs_fp32(gimbal_pitch_motor.speed) < pitch_breakaway_speed_radps &&
+        abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm)
+    {
+        pitch_pid_torque = (pitch_error > 0.0f) ?
+            pitch_breakaway_torque_nm : -pitch_breakaway_torque_nm;
+    }
+
 
      if (gimbal.gimbal_pitch_motor.gyro_angle >= PITCH_IMU_MAX_ANGLE && pitch_pid_torque > 0.0f)
     {
@@ -1668,7 +1682,7 @@ void Gimbal::output()
     static uint8_t diag_send_divider = 0U;
     if ((diag_send_divider = (uint8_t)((diag_send_divider + 1U) & 0x03U)) == 0U)
     {
-        serialplot.send_yaw_diag_frame();
+        serialplot.send_gimbal_angle_frame();
     }
 } 
 

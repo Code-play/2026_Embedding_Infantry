@@ -52,7 +52,7 @@ fp32 shoot_fric_speed = 100.0;
 // 射频等级 拨弹电机
 fp32 shoot_trigger_speed = 60.0;
 
-int fricflag = 1;
+int fricflag = 0;
 int is_shoot = 1;
 int press_l = 0;
 bool shoot_unlocked = false;  // 射击解锁标志
@@ -243,43 +243,17 @@ void Shoot::set_mode()
         press_l = shoot_rc->mouse.press_l;
         press_r = shoot_rc->mouse.press_r;
 
-        // STOP键事件检测
-        if (stop_on(shoot_rc->rc.stop))
+        if(fric_switch == TRUE)
         {
-            if (!stop_pressed)
-            {
-                // 刚开始按下
-                stop_pressed = true;
-                stop_press_time = 0;
-            }
-            else
-            {
-                // 持续按下，计时
-                if (stop_press_time < RC_S_LONG_TIME)
-                {
-                    stop_press_time++;
-                }
-            }
+            fric_status = TRUE;
+            shoot_unlocked = true;
         }
         else
-        // stop键松开事件检测
         {
-            if (stop_pressed)
-            {
-                // 刚松开
-                if (stop_press_time >= RC_S_LONG_TIME)
-                {
-                    // 长按：解锁
-                    shoot_unlocked = true;
-                }
-                else
-                {
-                    // 短按：上锁
-                    shoot_unlocked = false;
-                }
-                stop_pressed = false;
-            }
+            fric_status = FALSE;
+            shoot_unlocked = false;
         }
+       
  
  }
 
@@ -320,32 +294,24 @@ void Shoot::set_control()
         }
         else if (shoot_mode == SHOOT_CONTINUE_BULLET)
         {
-            // 旧版：发弹受摩擦轮开关约束（开关关着时连发不动作，防止卡弹）
-            // if (fric_switch == FALSE)
-            // {
-            //     // 摩擦轮关闭时禁止拨弹，避免弹丸被推入停转的摩擦轮造成卡弹
-            //     reset_trigger_anti_jam();
-            //     trigger_forward_speed_set = 0.0f;
-            //     trigger_motor.speed_set = 0.0f;
-            //     cooling_ctrl();
-            // }
-            // else
-            // {
-            //     trigger_motor.speed_set = shoot_trigger_speed;
-            //     trigger_forward_speed_set = trigger_motor.speed_set;
-            //     cooling_ctrl();
-            //     trigger_forward_speed_set = trigger_motor.speed_set;
-            //     trigger_motor_turn_back();
-            // }
+            //旧版：发弹受摩擦轮开关约束（开关关着时连发不动作，防止卡弹）
+            if (fric_switch == FALSE)
+            {
+                // 摩擦轮关闭时禁止拨弹，避免弹丸被推入停转的摩擦轮造成卡弹
+                reset_trigger_anti_jam();
+                trigger_forward_speed_set = 0.0f;
+                trigger_motor.speed_set = 0.0f;
+                cooling_ctrl();
+            }
+            else
+            {
+                trigger_motor.speed_set = shoot_trigger_speed;
+                trigger_forward_speed_set = trigger_motor.speed_set;
+                cooling_ctrl();
+                trigger_forward_speed_set = trigger_motor.speed_set;
+                trigger_motor_turn_back();
+            }
 
-            // 新版：发弹命令优先于摩擦轮开关，进入连发时摩擦轮强制启动；开关只控制 READY 预热
-            fric_motor_left.speed_set = shoot_fric_speed*FRIC_STD_SPEED_RATIO;
-            fric_motor_right.speed_set = -shoot_fric_speed*FRIC_STD_SPEED_RATIO;
-            trigger_motor.speed_set = shoot_trigger_speed;
-            trigger_forward_speed_set = trigger_motor.speed_set;
-            cooling_ctrl();
-            trigger_forward_speed_set = trigger_motor.speed_set;
-            //trigger_motor_turn_back();
         }
         else
         {

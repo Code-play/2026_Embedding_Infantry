@@ -12,7 +12,7 @@
 #include "cmsis_os.h"
 #include "main.h"
 
-#define TOP_SWITCH_DEFAULT 1
+#define TOP_SWITCH_DEFAULT 0
 
 // extern uint32_t  bus_off_recovery_count = 0;
 

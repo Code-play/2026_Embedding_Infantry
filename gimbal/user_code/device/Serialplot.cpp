@@ -182,12 +182,13 @@ void Serialplot::send_yaw_sysid_frame()
     transmit_frame();
 }
 
-void Serialplot::send_yaw_diag_frame()
+void Serialplot::send_gimbal_angle_frame()
 {
-    vofa_frame.fdata[0] = gimbal.gimbal_yaw_motor.gyro_angle_set;         // 通道0: IMU 目标角
-    vofa_frame.fdata[1] = gimbal.gimbal_yaw_motor.gyro_angle;             // 通道1: IMU 实际角
-    vofa_frame.fdata[2] = gimbal.yaw_imu_rate_radps;                       // 通道2: IMU yaw 角速度 rad/s
-    vofa_frame.fdata[3] = gimbal.gimbal_yaw_motor.current_give * 0.001f;  // 通道3: 力矩 Nm
+    const float rad_to_deg = 180.0f / 3.14159265358979323846f;
+    vofa_frame.fdata[0] = gimbal.gimbal_pitch_motor.gyro_angle_set * rad_to_deg; // pitch target, deg
+    vofa_frame.fdata[1] = gimbal.gimbal_pitch_motor.gyro_angle * rad_to_deg;     // pitch actual, deg
+    vofa_frame.fdata[2] = gimbal.gimbal_yaw_motor.gyro_angle_set;   // yaw target, rad
+    vofa_frame.fdata[3] = gimbal.gimbal_yaw_motor.gyro_angle;       // yaw actual, rad
 
     transmit_frame();
 }

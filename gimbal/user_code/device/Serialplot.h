@@ -35,7 +35,7 @@ class Serialplot {
 public:
     void init(UART_HandleTypeDef *huart);
     void send_yaw_sysid_frame();
-    void send_yaw_diag_frame();
+    void send_gimbal_angle_frame();
     void update_yaw_sysid_state(uint16_t base_mode);
     uint8_t is_yaw_sysid_mode_active() const;
     float get_yaw_sysid_torque_raw_eq() const;

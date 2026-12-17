@@ -1759,12 +1759,9 @@ void Gimbal::output()
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
 
-    /* v7.7: 去掉 latch/滞环，每周期按当前条件瞬时判定 breakaway（v1 原版语义）。
-     * 大 setpoint 跳变时 |pitch_pid_torque| 会 >0.32 -> 不接管 -> PID 可以正常拉回，不会锁死。 */
-    pitch_breakaway_latched = (gimbal_mode != GIMBAL_ZERO_FORCE &&
-                               pitch_error_abs > pitch_breakaway_error_on_rad &&
-                               pitch_speed_abs < pitch_breakaway_speed_radps &&
-                               abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm) ? 1U : 0U;
+    /* v7.8: 完全关闭 breakaway，只验证 G+F 前馈能否替代它（对照 v7.5）。
+     * v7.7 的瞬时判定条件整段停用（保留常数/变量给日志）。 */
+    pitch_breakaway_latched = 0U;
 
     if (pitch_breakaway_latched != 0U)
     {

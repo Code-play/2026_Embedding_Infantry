@@ -147,6 +147,20 @@ static const fp32 pitch_ff_theta_max = 0.2918f;
  *   tau_f = F(theta) * sign(speed_set) * clamp((|speed_set|-0.05)/(0.5-0.05), 0, 1)
  * |speed_set| >= 0.5 时仍取满 F（大误差阶跃）；死区边界连续归零，不再瞬间反打。 */
 static const fp32 pitch_ff_friction_soft_speed = 0.5f;   /* rad/s */
+/* v7.12: FREE 静态残差的在线观测拟合（只学 2° 节点上的分段线性表）。
+ * 只有 FREE、lat0、小误差、低速度、speed_set 在 F 死区内（F=0）、PID 力矩不大时才采样：
+ *   稳态时 总力矩 T = G + deltaG + pid_torque；因此观测 y = deltaG + pid_torque 即 G 的残差。
+ * 用归一化 LMS 把 y 的增量写进当前角度相邻两节点，单次更新把 deltaG(theta) 拉向 y 一小步。
+ * lat1 或 ZERO_FORCE 停止学习；ZERO_FORCE 清表，下一轮 FREE 从 0 重新学。 */
+#define PITCH_G_RESID_KNOTS 23U
+static const fp32 pitch_g_resid_min_deg = -24.0f;
+static const fp32 pitch_g_resid_step_deg = 2.0f;
+static const fp32 pitch_g_resid_max_nm = 0.10f;
+static const fp32 pitch_g_resid_lr = 0.001f;
+static const fp32 pitch_g_resid_err_max_rad = 0.0035f;   /* 0.20 deg */
+static const fp32 pitch_g_resid_speed_max_radps = 0.05f;
+static const fp32 pitch_g_resid_pid_max_nm = 0.12f;
+static fp32 pitch_g_resid_table[PITCH_G_RESID_KNOTS];
 static uint8_t pitch_sweep_initialized = 0U;
 static uint8_t pitch_sweep_abort_latched = 0U;
 static uint8_t pitch_sweep_test_running = 0U;
@@ -170,6 +184,81 @@ static fp32 sweep_360_yaw_accumulated = 0.0f;
 static fp32 abs_fp32(fp32 value)
 {
     return (value >= 0.0f) ? value : -value;
+}
+
+static void pitch_g_residual_reset(void)
+{
+    for (uint32_t i = 0U; i < PITCH_G_RESID_KNOTS; i++)
+    {
+        pitch_g_resid_table[i] = 0.0f;
+    }
+}
+
+static fp32 pitch_g_residual_eval(fp32 theta_rad)
+{
+    const fp32 theta_deg = theta_rad * 57.2957795f;
+    if (theta_deg <= pitch_g_resid_min_deg)
+    {
+        return pitch_g_resid_table[0];
+    }
+    if (theta_deg >= pitch_g_resid_min_deg + pitch_g_resid_step_deg * (fp32)(PITCH_G_RESID_KNOTS - 1U))
+    {
+        return pitch_g_resid_table[PITCH_G_RESID_KNOTS - 1U];
+    }
+    const fp32 pos = (theta_deg - pitch_g_resid_min_deg) / pitch_g_resid_step_deg;
+    uint32_t idx = (uint32_t)pos;
+    if (idx >= PITCH_G_RESID_KNOTS - 1U)
+    {
+        idx = PITCH_G_RESID_KNOTS - 2U;
+    }
+    const fp32 frac = pos - (fp32)idx;
+    return pitch_g_resid_table[idx] +
+           frac * (pitch_g_resid_table[idx + 1U] - pitch_g_resid_table[idx]);
+}
+
+static void pitch_g_residual_observe(fp32 theta_rad, fp32 pid_torque_nm,
+                                     fp32 error_abs_rad, fp32 speed_abs_radps,
+                                     fp32 speed_set_radps)
+{
+    if (pitch_breakaway_latched != 0U)
+    {
+        return;
+    }
+    if (error_abs_rad > pitch_g_resid_err_max_rad ||
+        speed_abs_radps > pitch_g_resid_speed_max_radps ||
+        abs_fp32(speed_set_radps) > pitch_friction_speed_deadband ||
+        abs_fp32(pid_torque_nm) > pitch_g_resid_pid_max_nm)
+    {
+        return;
+    }
+    const fp32 theta_deg = theta_rad * 57.2957795f;
+    if (theta_deg < pitch_g_resid_min_deg ||
+        theta_deg >= pitch_g_resid_min_deg + pitch_g_resid_step_deg * (fp32)(PITCH_G_RESID_KNOTS - 1U))
+    {
+        return;
+    }
+    const fp32 pos = (theta_deg - pitch_g_resid_min_deg) / pitch_g_resid_step_deg;
+    uint32_t idx = (uint32_t)pos;
+    if (idx >= PITCH_G_RESID_KNOTS - 1U)
+    {
+        idx = PITCH_G_RESID_KNOTS - 2U;
+    }
+    const fp32 frac = pos - (fp32)idx;
+    const fp32 w0 = 1.0f - frac;
+    const fp32 w1 = frac;
+    const fp32 denom = w0 * w0 + w1 * w1;
+    if (denom < 1.0e-6f)
+    {
+        return;
+    }
+    /* y - eval = pid_torque_nm：把当前表的预测向观测 y 拉 lr 倍（归一化 LMS）。 */
+    const fp32 step = pitch_g_resid_lr * pid_torque_nm / denom;
+    pitch_g_resid_table[idx] = fp32_constrain(
+        pitch_g_resid_table[idx] + step * w0,
+        -pitch_g_resid_max_nm, pitch_g_resid_max_nm);
+    pitch_g_resid_table[idx + 1U] = fp32_constrain(
+        pitch_g_resid_table[idx + 1U] + step * w1,
+        -pitch_g_resid_max_nm, pitch_g_resid_max_nm);
 }
 
 static void pitch_sweep_state_reset(void)
@@ -1606,7 +1695,20 @@ void Gimbal::solve()
         gimbal_yaw_motor.current_give = yaw_imu_rate_pid.pid_calc();
         yaw_imu_rate_pid.data.Kp = base_rate_kp;
 
-        gimbal_pitch_motor.solve(GYRO_ANGLE);
+        /* v7.12: breakaway 接管时 pitch_pid_torque 会被 ±0.32 覆盖，继续积分只会积下
+         * 退出瞬间的过冲（v7.5 4.58° 长静置可见）。lat1 期间暂停角度环 Ki，Iout 保持冻结；
+         * lat0 恢复积分。 */
+        if (pitch_breakaway_latched != 0U)
+        {
+            const fp32 saved_angle_ki = gimbal_pitch_motor.gyro_angle_pid.data.Ki;
+            gimbal_pitch_motor.gyro_angle_pid.data.Ki = 0.0f;
+            gimbal_pitch_motor.solve(GYRO_ANGLE);
+            gimbal_pitch_motor.gyro_angle_pid.data.Ki = saved_angle_ki;
+        }
+        else
+        {
+            gimbal_pitch_motor.solve(GYRO_ANGLE);
+        }
     }
     else
     {
@@ -1767,6 +1869,7 @@ void Gimbal::output()
     if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         pitch_breakaway_latched = 0U;
+        pitch_g_residual_reset();
     }
     else if (pitch_breakaway_latched != 0U)
     {
@@ -1798,6 +1901,17 @@ void Gimbal::output()
     else if (gimbal.gimbal_pitch_motor.gyro_angle <= PITCH_IMU_MIN_ANGLE && pitch_pid_torque < 0.0f)
     {
         pitch_pid_torque = 0.0f;
+    }
+
+    /* v7.12: FREE 的在线残差观测。上面的 pitch_pid_torque 已处理过 breakaway 和限幅；
+     * 观察器内部只在 lat0、小误差、低速度、|speed_set|<=F死区（F=0）时学习。
+     * 每个 FREE 输出周期都把当前学到的残差加到重力前馈上（lat1 时也照样加，只是不学习）。 */
+    if (gimbal_mode == GIMBAL_FREE && pitch_sweep_test_running == 0U)
+    {
+        pitch_g_residual_observe(gimbal_pitch_motor.gyro_angle, pitch_pid_torque,
+                                 pitch_error_abs, pitch_speed_abs,
+                                 gimbal_pitch_motor.speed_set);
+        final_tor += pitch_g_residual_eval(gimbal_pitch_motor.gyro_angle);
     }
 
     fp32 pitch_friction_tor = 0.0f;

@@ -142,6 +142,11 @@ static const fp32 pitch_ff_f0 = 0.8270141f;
 static const fp32 pitch_ff_f1 = -0.6856079f;
 static const fp32 pitch_ff_theta_min = -0.2105f;
 static const fp32 pitch_ff_theta_max = 0.2918f;
+/* v7.9: 小误差区禁用摩擦前馈（带滞环）：|err|>1.0° 开，<0.4° 关。
+ * 解决 v7.5 的 sign 继电极限环（17.2°/6.6° 等），保留大误差下的摩擦前馈。 */
+static const fp32 pitch_friction_gate_on_rad = 0.0174533f;   /* 1.0 deg */
+static const fp32 pitch_friction_gate_off_rad = 0.0069813f;  /* 0.4 deg */
+static uint8_t pitch_friction_gate_open = 0U;
 static uint8_t pitch_sweep_initialized = 0U;
 static uint8_t pitch_sweep_abort_latched = 0U;
 static uint8_t pitch_sweep_test_running = 0U;
@@ -1759,9 +1764,25 @@ void Gimbal::output()
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
 
-    /* v7.8: 完全关闭 breakaway，只验证 G+F 前馈能否替代它（对照 v7.5）。
-     * v7.7 的瞬时判定条件整段停用（保留常数/变量给日志）。 */
-    pitch_breakaway_latched = 0U;
+    if (gimbal_mode == GIMBAL_ZERO_FORCE)
+    {
+        pitch_breakaway_latched = 0U;
+    }
+    else if (pitch_breakaway_latched != 0U)
+    {
+        /* v2 hysteresis: release only after the error is really small or the axis is moving. */
+        if (pitch_error_abs < pitch_breakaway_error_off_rad ||
+            pitch_speed_abs > pitch_breakaway_speed_radps)
+        {
+            pitch_breakaway_latched = 0U;
+        }
+    }
+    else if (pitch_error_abs > pitch_breakaway_error_on_rad &&
+             pitch_speed_abs < pitch_breakaway_speed_radps &&
+             abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm)
+    {
+        pitch_breakaway_latched = 1U;
+    }
 
     if (pitch_breakaway_latched != 0U)
     {
@@ -1818,8 +1839,21 @@ void Gimbal::output()
         pitch_friction_tor = -pitch_friction_comp_nm;
     }
 
-    /* v7.6: breakaway 接管时只保留重力前馈，不再叠加方向摩擦前馈 F（避免双算）。 */
-    if (pitch_breakaway_latched != 0U)
+    /* v7.9: 小误差门（滞环状态）——误差落在小带内时 F=0，避免硬 sign 在零点来回打 */
+    if (gimbal_mode == GIMBAL_ZERO_FORCE)
+    {
+        pitch_friction_gate_open = 0U;
+    }
+    else if (pitch_error_abs > pitch_friction_gate_on_rad)
+    {
+        pitch_friction_gate_open = 1U;
+    }
+    else if (pitch_error_abs < pitch_friction_gate_off_rad)
+    {
+        pitch_friction_gate_open = 0U;
+    }
+    if ((pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE) &&
+        pitch_friction_gate_open == 0U)
     {
         pitch_friction_tor = 0.0f;
     }

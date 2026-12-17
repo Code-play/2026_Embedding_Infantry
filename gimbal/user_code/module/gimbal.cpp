@@ -119,18 +119,6 @@ static const fp32 pitch_breakaway_error_on_rad = 0.0005f;
 static const fp32 pitch_breakaway_error_off_rad = 0.00015f;
 static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static uint8_t pitch_breakaway_latched = 0U;
-
-/* v3: pitch 速度域二阶 LESO（线性扩张状态观测器）
- * 模型 dω/dt = b0*tau + d，z1≈ω、z2≈d（rad/s²）。b0=1/J 由 17.7 s 阶跃估 J≈0.15 kg·m²。
- * 仅叠在现有串级 PID 之后做扰动前馈，不改原环参数。 */
-static const fp32 pitch_leso_b0 = 6.7f;
-static const fp32 pitch_leso_omega_o = 30.0f;
-static const fp32 pitch_leso_z2_limit = 200.0f;
-static const fp32 pitch_leso_comp_limit_nm = 0.8f;
-static fp32 pitch_leso_z1 = 0.0f;
-static fp32 pitch_leso_z2 = 0.0f;
-static fp32 pitch_leso_tau_last = 0.0f;
-static uint8_t pitch_leso_initialized = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1675,44 +1663,9 @@ void Gimbal::output()
         pitch_friction_tor = -pitch_friction_comp_nm;
     }
 
-    /* v3: pitch 速度域二阶 LESO（只在非 ZERO_FORCE 时运行） */
-    fp32 pitch_leso_comp_torque = 0.0f;
-    if (gimbal_mode == GIMBAL_ZERO_FORCE)
-    {
-        pitch_leso_initialized = 0U;
-        pitch_leso_z1 = 0.0f;
-        pitch_leso_z2 = 0.0f;
-        pitch_leso_tau_last = 0.0f;
-    }
-    else
-    {
-        if (pitch_leso_initialized == 0U)
-        {
-            pitch_leso_z1 = gimbal_pitch_motor.speed;
-            pitch_leso_z2 = 0.0f;
-            pitch_leso_tau_last = 0.0f;
-            pitch_leso_initialized = 1U;
-        }
-        const fp32 pitch_leso_err = gimbal_pitch_motor.speed - pitch_leso_z1;
-        pitch_leso_z1 += GIMBAL_CONTROL_TIME *
-            (pitch_leso_z2 + pitch_leso_b0 * pitch_leso_tau_last +
-             2.0f * pitch_leso_omega_o * pitch_leso_err);
-        pitch_leso_z2 += GIMBAL_CONTROL_TIME *
-            (pitch_leso_omega_o * pitch_leso_omega_o * pitch_leso_err);
-        pitch_leso_z2 = fp32_constrain(pitch_leso_z2, -pitch_leso_z2_limit, pitch_leso_z2_limit);
-        pitch_leso_comp_torque = fp32_constrain(-pitch_leso_z2 / pitch_leso_b0,
-                                                -pitch_leso_comp_limit_nm, pitch_leso_comp_limit_nm);
-    }
-
     fp32 pitch_output_torque = constrain_symmetric(
-        pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff() + pitch_leso_comp_torque,
+        pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff(),
         pitch_output_torque_limit_nm);  
-    if (gimbal_mode != GIMBAL_ZERO_FORCE)
-    {
-        /* v4: 观测器输入扣掉已知重力前馈 final_tor。v3 用全输出喂观测器，z2 学到的是
-         * 已被 final_tor 抵消的重力，再被 -z2/b0 补一遍 -> 双份重力补偿，上机抖。 */
-        pitch_leso_tau_last = pitch_output_torque - final_tor;
-    }
   
     // fp32 pitch_output_torque = constrain_symmetric(
     // pitch_pid_torque + final_tor + pitch_quintic_torque_ff(),

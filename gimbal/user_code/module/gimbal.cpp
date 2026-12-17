@@ -1834,6 +1834,12 @@ void Gimbal::output()
         pitch_friction_tor = -pitch_friction_comp_nm;
     }
 
+    /* v7.6: breakaway 接管时只保留重力前馈，不再叠加方向摩擦前馈 F（避免双算）。 */
+    if (pitch_breakaway_latched != 0U)
+    {
+        pitch_friction_tor = 0.0f;
+    }
+
     fp32 pitch_output_torque = constrain_symmetric(
         pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff(),
         pitch_output_torque_limit_nm);  

@@ -1629,7 +1629,7 @@ void Gimbal::output()
     gimbal.gimbal_pitch_motor.gyro_angle_set = pitch_position_cmd;
 
     deviation_angle = pitch_position_cmd - pitch_horizontal_imu_angle;
-    if (pitch_sweep_test_running != 0U)
+    if (pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE)
     {
         const fp32 pitch_ff_theta = gimbal_pitch_motor.gyro_angle;
         final_tor = pitch_ff_g_c0 + pitch_ff_g_c1 * pitch_ff_theta +
@@ -1806,6 +1806,21 @@ void Gimbal::output()
             pitch_friction_tor = pitch_ff_friction_mag;
         }
         else if (pitch_sweep_dir < 0)
+        {
+            pitch_friction_tor = -pitch_ff_friction_mag;
+        }
+    }
+    else if (gimbal_mode == GIMBAL_FREE)
+    {
+        /* v7.5: FREE 也启用拟合摩擦（方向只看 speed_set 的符号，仍留 ±0.05 死区防静止抖动） */
+        const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                    pitch_ff_theta_min, pitch_ff_theta_max);
+        const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
+        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = pitch_ff_friction_mag;
+        }
+        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
         {
             pitch_friction_tor = -pitch_ff_friction_mag;
         }

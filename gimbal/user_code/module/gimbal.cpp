@@ -1197,8 +1197,8 @@ static void vision_delta_update_runtime(void)
 float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KP, YAW_IMU_RATE_PID_KI, YAW_IMU_RATE_PID_KD,
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
-/* v7.44: 回到 v7.28 的 speed Kp 1000，测是不是 1500 把 4.3Hz 极限环推出来了 */
-float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
+/* v7.45: speed Kp 1000 -> 500 (v7.44 at1000 gave 2.14Hz, half of 4.36Hz at1500) */
+float Gimbal_PITCH_SPEED_PID[6] = {500.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
 
 float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。

@@ -1324,7 +1324,7 @@ void Gimbal::set_mode()
 
 #if !YAW_SYSID_ENABLE
     /* [安全补丁 P2] 遥控失联 -> 云台无力（DM 失能，是丢控时最安全的云台状态） */
-    if (vt13.is_rc_lost() != 0U)
+    if (vt13.is_rc_lost() != 0U && pitch_sweep_test_running == 0U)
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }

@@ -123,7 +123,7 @@ static const fp32 pitch_breakaway_torque_max_nm = 1.0f;
 static fp32 pitch_breakaway_ramp_nm = 0.0f;
 /* v7.33/v7.34: 速度门触发制动。v7.34: 去掉位移门误触发 + 把 bang-bang 满反向改成线性速度阻尼 */
 static const fp32 pitch_breakaway_brake_nm = 4.0f;
-static const fp32 pitch_breakaway_brake_k = 20.0f;      /* N·m/(rad/s): τ = -k*ω */
+static const fp32 pitch_breakaway_brake_k = 5.0f;       /* v7.35: 20->5 N·m/(rad/s) (20 的 k/J=149rad/s 延迟下振荡) */
 static const fp32 pitch_breakaway_brake_exit_radps = 0.01f;
 static uint8_t pitch_breakaway_brake_active = 0U;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */

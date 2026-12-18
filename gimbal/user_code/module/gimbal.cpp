@@ -1328,7 +1328,9 @@ void Gimbal::set_mode()
 
 #if !YAW_SYSID_ENABLE
     /* [安全补丁 P2] 遥控失联 -> 云台无力（DM 失能，是丢控时最安全的云台状态） */
-    if (vt13.is_rc_lost() != 0U && pitch_sweep_test_running == 0U)
+    /* v7.46: FREE 也忽略 vt13 150ms 失联清零（v7.45 显示它每~1.08s 把 FREE->ZERO->FREE，
+     * 0.15s 无扭矩重力掉 6° → 回到 FREE 大摆；这被误当成 PID 极限环） */
+    if (vt13.is_rc_lost() != 0U && pitch_sweep_test_running == 0U && gimbal_mode != GIMBAL_FREE)
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }

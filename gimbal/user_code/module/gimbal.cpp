@@ -163,16 +163,20 @@ static const fp32 pitch_ff_f_c1 = -0.66163739f;
 static const fp32 pitch_ff_f_c2 = 2.08148024f;
 static const fp32 pitch_ff_theta_min = -0.2793f;
 static const fp32 pitch_ff_theta_max = 0.2793f;
-/* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
- * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
+/* v7.54: 恢复相机键 0.12° 小信号 log chirp（只 FREE，30 s 后回 0）。
+ * 当前 ks=1.5 模型相位-180° 频率 ≈6.03 Hz，扫频上限取 6.03-0.5≈5.53 Hz。 */
 static const fp32 pitch_chirp_amp_deg = 0.12f;
 static const fp32 pitch_chirp_f0_hz = 0.5f;
-static const fp32 pitch_chirp_f1_hz = 10.0f;
+static const fp32 pitch_chirp_f1_hz = 5.53f;
 static const uint32_t pitch_chirp_dur_ms = 30000U;
-static const fp32 pitch_chirp_k = 31.4606f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, f1=10 Hz */
+static const fp32 pitch_chirp_k = 39.215415f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, f1=5.53 Hz */
 static uint8_t pitch_chirp_active = 0U;
 static uint32_t pitch_chirp_start_ms = 0U;
 static uint8_t pitch_chirp_btn_prev = 0U;  /* v7.30: 回 0（v7.25 已验证）；初值 1 会把进入 FREE 后的第一下按键当成一直按着而吃掉 */
+/* v7.54: FREE 平时 F=0；|angle_err|>0.3° 触发脱困（加 sign(err)*F(θ) 并清角度环状态），
+ * 回到 <0.3° 退出脱困、由 PID 接管。 */
+static const fp32 pitch_free_breakaway_err_rad = 0.00523599f;   /* 0.3 deg */
+static uint8_t pitch_free_breakaway_active = 0U;
 /* v7.53: 只开 G 前馈；相机键按一下给一次 2 s 力矩阶跃，幅值 = F(当前实际角)（脱困力基准）。
  * 每次进 FREE 只触发一次，用于看 F(θ0) 的脱困力基准能让位置移动多少。 */
 static const uint32_t pitch_step_torque_ms = 2000U;
@@ -1303,6 +1307,9 @@ void Gimbal::mode_change_save()
         pitch_step_btn_prev = 0U;
         pitch_test_torque_active = 0U;
         pitch_test_torque_nm = 0.0f;
+        pitch_free_breakaway_active = 0U;
+        pitch_chirp_active = 0U;
+        pitch_chirp_btn_prev = 0U;
     }
 
 }
@@ -1539,20 +1546,36 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
 
-    /* v7.53: 真手柄相机键上升沿 → 单次 2 s 力矩阶跃 τ=F(θ_current)（只 FREE、每次进 FREE 一次） */
+    /* v7.54: 真手柄相机键 (right_button) 上升沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0 */
     {
-        const uint8_t step_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
-        if (pitch_step_applied == 0U && step_btn != 0U && pitch_step_btn_prev == 0U)
+        const uint8_t chirp_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
+        const uint32_t chirp_now = HAL_GetTick();
+        if (pitch_chirp_active == 0U)
         {
-            const fp32 step_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
-                                                    pitch_ff_theta_min, pitch_ff_theta_max);
-            pitch_test_torque_nm = pitch_ff_f_c0 + pitch_ff_f_c1 * step_theta +
-                                   pitch_ff_f_c2 * step_theta * step_theta;
-            pitch_test_torque_start_ms = HAL_GetTick();
-            pitch_test_torque_active = 1U;
-            pitch_step_applied = 1U;
+            if (chirp_btn != 0U && pitch_chirp_btn_prev == 0U)
+            {
+                pitch_chirp_active = 1U;
+                pitch_chirp_start_ms = chirp_now;
+            }
         }
-        pitch_step_btn_prev = step_btn;
+        if (pitch_chirp_active != 0U)
+        {
+            const uint32_t el = chirp_now - pitch_chirp_start_ms;
+            if (el < pitch_chirp_dur_ms)
+            {
+                const fp32 tsec = (fp32)el * 0.001f;
+                const fp32 x = powf(pitch_chirp_f1_hz / pitch_chirp_f0_hz,
+                                    tsec / ((fp32)pitch_chirp_dur_ms * 0.001f));
+                gimbal_pitch_motor.gyro_angle_set =
+                    pitch_chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
+            }
+            else
+            {
+                pitch_chirp_active = 0U;
+                gimbal_pitch_motor.gyro_angle_set = 0.0f;
+            }
+        }
+        pitch_chirp_btn_prev = chirp_btn;
     }
 
 }
@@ -1888,6 +1911,23 @@ void Gimbal::output()
         pitch_pid_torque = 0.0f;
     }
 
+    /* v7.54: FREE 的 0.3° 脱困状态机；进入脱困瞬间清角度环状态（含积分） */
+    if (gimbal_mode == GIMBAL_FREE)
+    {
+        if (pitch_free_breakaway_active == 0U)
+        {
+            if (pitch_error_abs > pitch_free_breakaway_err_rad)
+            {
+                pitch_free_breakaway_active = 1U;
+                gimbal_pitch_motor.gyro_angle_pid.Clear();
+            }
+        }
+        else if (pitch_error_abs < pitch_free_breakaway_err_rad)
+        {
+            pitch_free_breakaway_active = 0U;
+        }
+    }
+
     fp32 pitch_friction_tor = 0.0f;
     if (pitch_sweep_test_running != 0U)
     {
@@ -1896,8 +1936,20 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.52: 本测试只开 G 重力前馈，F 摩擦前馈关闭 */
-        pitch_friction_tor = 0.0f;
+        /* v7.54: 平时 F=0；仅脱困时加 sign(err)*F(θ) 作为脱困力，<0.3° 退出由 PID 接管 */
+        if (pitch_free_breakaway_active != 0U)
+        {
+            const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                        pitch_ff_theta_min, pitch_ff_theta_max);
+            const fp32 pitch_ff_friction_mag =
+                pitch_ff_f_c0 + pitch_ff_f_c1 * pitch_ff_theta +
+                pitch_ff_f_c2 * pitch_ff_theta * pitch_ff_theta;
+            pitch_friction_tor = (pitch_error > 0.0f) ? pitch_ff_friction_mag : -pitch_ff_friction_mag;
+        }
+        else
+        {
+            pitch_friction_tor = 0.0f;
+        }
     }
     else
     {
@@ -1914,19 +1966,6 @@ void Gimbal::output()
     fp32 pitch_output_torque = constrain_symmetric(
         pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff(),
         pitch_output_torque_limit_nm);  
-    if (gimbal_mode == GIMBAL_FREE && pitch_test_torque_active != 0U)
-    {
-        if ((uint32_t)(HAL_GetTick() - pitch_test_torque_start_ms) < pitch_step_torque_ms)
-        {
-            /* v7.53: 脱困力基准力矩阶跃（与 F 前馈无关，只是测试输入） */
-            pitch_output_torque = constrain_symmetric(pitch_output_torque + pitch_test_torque_nm,
-                                                       pitch_output_torque_limit_nm);
-        }
-        else
-        {
-            pitch_test_torque_active = 0U;
-        }
-    }
     if (pitch_sweep_test_running != 0U)
     {
         pitch_output_torque = constrain_symmetric(pitch_output_torque, pitch_sweep_torque_limit_nm);

@@ -121,8 +121,10 @@ static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static const fp32 pitch_breakaway_ramp_step_nm = 0.01f;
 static const fp32 pitch_breakaway_torque_max_nm = 1.0f;
 static fp32 pitch_breakaway_ramp_nm = 0.0f;
-/* v7.33: 速度门触发的 bang-bang 制动：|speed|>0.05 立即停 ramp 并满反向力矩，速度回阈值内交还角度环 */
+/* v7.33/v7.34: 速度门触发制动。v7.34: 去掉位移门误触发 + 把 bang-bang 满反向改成线性速度阻尼 */
 static const fp32 pitch_breakaway_brake_nm = 4.0f;
+static const fp32 pitch_breakaway_brake_k = 20.0f;      /* N·m/(rad/s): τ = -k*ω */
+static const fp32 pitch_breakaway_brake_exit_radps = 0.01f;
 static uint8_t pitch_breakaway_brake_active = 0U;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
 static const uint16_t pitch_breakaway_still_cycles = 50U;
@@ -1683,8 +1685,8 @@ void Gimbal::output()
     }
     else if (pitch_breakaway_brake_active != 0U)
     {
-        /* v7.33: 速度触发的 bang-bang 制动：速度还在 -> 满反向力矩；速度回到门限内 -> 交还角度环 */
-        if (pitch_speed_abs <= pitch_breakaway_speed_radps)
+        /* v7.34: 线性速度阻尼制动：τ=-k*ω（而不是 sign 满反向）；速度回 0.01 rad/s 内交还角度环 */
+        if (pitch_speed_abs <= pitch_breakaway_brake_exit_radps)
         {
             pitch_breakaway_brake_active = 0U;
             pitch_breakaway_still_cnt = 0U;
@@ -1692,23 +1694,23 @@ void Gimbal::output()
         }
         else
         {
-            pitch_pid_torque = (gimbal_pitch_motor.speed > 0.0f) ?
-                -pitch_breakaway_brake_nm : pitch_breakaway_brake_nm;
+            pitch_pid_torque = constrain_symmetric(
+                -pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
+                pitch_breakaway_brake_nm);
         }
     }
     else if (pitch_breakaway_ramp_nm > 0.0f)
     {
-        /* v7.33: 速度一冒头（或极小位移）-> 立即停 ramp，切入满反向制动（不再等 0.05° 位移门） */
-        if (pitch_speed_abs > pitch_breakaway_speed_radps ||
-            abs_fp32(gimbal_pitch_motor.gyro_angle - pitch_breakaway_start_angle_rad) >
-                pitch_breakaway_move_rad)
+        /* v7.34: 只用速度门进入制动（v7.33 位移门 0.01° 会在 speed 还是0.01时就误触发） */
+        if (pitch_speed_abs > pitch_breakaway_speed_radps)
         {
             pitch_breakaway_ramp_nm = 0.0f;
             pitch_breakaway_still_cnt = 0U;
             pitch_breakaway_start_angle_rad = 0.0f;
             pitch_breakaway_brake_active = 1U;
-            pitch_pid_torque = (gimbal_pitch_motor.speed > 0.0f) ?
-                -pitch_breakaway_brake_nm : pitch_breakaway_brake_nm;
+            pitch_pid_torque = constrain_symmetric(
+                -pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
+                pitch_breakaway_brake_nm);
         }
         else
         {

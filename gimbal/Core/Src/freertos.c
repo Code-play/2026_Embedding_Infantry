@@ -50,7 +50,6 @@
 osThreadId defaultTaskHandle;
 osThreadId communicateTaskHandle;
 osThreadId gimbalTaskHandle;
-osThreadId testTaskHandle;
 osThreadId shootTaskHandle;
 osThreadId chassisTaskHandle;
 
@@ -62,7 +61,6 @@ osThreadId chassisTaskHandle;
 void StartDefaultTask(void const * argument);
 extern void communicate_task(void const * argument);
 extern void gimbal_task(void const * argument);
-extern void test_task(void const * argument);
 extern void shoot_task(void const * argument);
 extern void chassis_task(void const * argument);
 
@@ -138,10 +136,6 @@ void MX_FREERTOS_Init(void) {
   /* definition and creation of gimbalTask */
   osThreadDef(gimbalTask, gimbal_task, osPriorityHigh, 0, 512);
   gimbalTaskHandle = osThreadCreate(osThread(gimbalTask), NULL);
-
-  /* definition and creation of testTask */
-  osThreadDef(testTask, test_task, osPriorityHigh, 0, 512);
-  testTaskHandle = osThreadCreate(osThread(testTask), NULL);
 
   /* definition and creation of shootTask */
   osThreadDef(shootTask, shoot_task, osPriorityHigh, 0, 512);

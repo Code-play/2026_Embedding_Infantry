@@ -1928,19 +1928,27 @@ void Gimbal::output()
     {
         if (pitch_free_breakaway_active == 0U)
         {
-            if (abs_fp32(gimbal_pitch_motor.speed) < pitch_free_breakaway_static_radps)
+            /* v7.57: 静止计数必须在 |err|>0.3° 且 |speed| 小于门限时才累加；
+             * 否则稳态保持时计数器已攒满，扫频一起步就绕过静止前提。 */
+            if (pitch_error_abs > pitch_free_breakaway_err_rad)
             {
-                if (pitch_free_static_cnt < pitch_free_breakaway_static_cycles)
+                if (abs_fp32(gimbal_pitch_motor.speed) < pitch_free_breakaway_static_radps)
                 {
-                    pitch_free_static_cnt++;
+                    if (pitch_free_static_cnt < pitch_free_breakaway_static_cycles)
+                    {
+                        pitch_free_static_cnt++;
+                    }
+                }
+                else
+                {
+                    pitch_free_static_cnt = 0U;
                 }
             }
             else
             {
                 pitch_free_static_cnt = 0U;
             }
-            if (pitch_error_abs > pitch_free_breakaway_err_rad &&
-                pitch_free_static_cnt >= pitch_free_breakaway_static_cycles)
+            if (pitch_free_static_cnt >= pitch_free_breakaway_static_cycles)
             {
                 pitch_free_breakaway_active = 1U;
                 pitch_free_static_cnt = 0U;

@@ -126,6 +126,16 @@ static uint16_t pitch_breakaway_still_cnt = 0U;
 /* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
 static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
 static fp32 pitch_breakaway_start_angle_rad = 0.0f;
+/* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
+ * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
+static const fp32 pitch_chirp_amp_deg = 0.12f;
+static const fp32 pitch_chirp_f0_hz = 0.5f;
+static const fp32 pitch_chirp_f1_hz = 10.0f;
+static const uint32_t pitch_chirp_dur_ms = 30000U;
+static const fp32 pitch_chirp_k = 31.4606f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, f1=10 Hz */
+static uint8_t pitch_chirp_active = 0U;
+static uint32_t pitch_chirp_start_ms = 0U;
+static uint8_t pitch_chirp_btn_prev = 1U;  /* 上电先当作已按：必须先看到松开(0)才接受按下沿，防上电误触发 */
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1131,7 +1141,8 @@ static void vision_delta_update_runtime(void)
 float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KP, YAW_IMU_RATE_PID_KI, YAW_IMU_RATE_PID_KD,
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
-float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
+/* v7.29: speed Kp 1000 -> 1500 (ks 1.0 -> 1.5 N·m/(rad/s))，第一档速度环增益试验 */
+float Gimbal_PITCH_SPEED_PID[6] = {1500.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
 
 float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。
@@ -1294,6 +1305,10 @@ void Gimbal::switch_control()
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
+    if (gimbal_mode != GIMBAL_FREE)
+    {
+        pitch_chirp_active = 0U;
+    }
 }
 
 
@@ -1382,6 +1397,38 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
     gimbal_pitch_motor.set(constrain_pitch_imu_angle(gimbal_pitch_motor.gyro_angle_set + *pitch), GYRO_ANGLE);
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
+
+    /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE */
+    {
+        const uint8_t chirp_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
+        const uint32_t chirp_now = HAL_GetTick();
+        if (pitch_chirp_active == 0U)
+        {
+            if (chirp_btn != 0U && pitch_chirp_btn_prev == 0U)
+            {
+                pitch_chirp_active = 1U;
+                pitch_chirp_start_ms = chirp_now;
+            }
+        }
+        if (pitch_chirp_active != 0U)
+        {
+            const uint32_t el = chirp_now - pitch_chirp_start_ms;
+            if (el < pitch_chirp_dur_ms)
+            {
+                const fp32 tsec = (fp32)el * 0.001f;
+                const fp32 x = powf(pitch_chirp_f1_hz / pitch_chirp_f0_hz,
+                                    tsec / ((fp32)pitch_chirp_dur_ms * 0.001f));
+                gimbal_pitch_motor.gyro_angle_set =
+                    pitch_chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
+            }
+            else
+            {
+                pitch_chirp_active = 0U;
+                gimbal_pitch_motor.gyro_angle_set = 0.0f;
+            }
+        }
+        pitch_chirp_btn_prev = chirp_btn;
+    }
 
 }
 

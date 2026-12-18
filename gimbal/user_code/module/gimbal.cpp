@@ -125,6 +125,9 @@ static fp32 pitch_breakaway_ramp_nm = 0.0f;
 static const fp32 pitch_breakaway_brake_nm = 4.0f;
 static const fp32 pitch_breakaway_brake_k = 5.0f;       /* v7.35: 20->5 N·m/(rad/s) (20 的 k/J=149rad/s 延迟下振荡) */
 static const fp32 pitch_breakaway_brake_exit_radps = 0.01f;
+/* v7.36: brake 状态内 PD 捕获：τ=20*e-5*ω；速度小且 |e|<0.02° 才退出 */
+static const fp32 pitch_breakaway_capture_kp = 20.0f;
+static const fp32 pitch_breakaway_capture_exit_rad = 0.000349f;  /* 0.02 deg */
 static uint8_t pitch_breakaway_brake_active = 0U;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
 static const uint16_t pitch_breakaway_still_cycles = 50U;
@@ -1685,8 +1688,10 @@ void Gimbal::output()
     }
     else if (pitch_breakaway_brake_active != 0U)
     {
-        /* v7.34: 线性速度阻尼制动：τ=-k*ω（而不是 sign 满反向）；速度回 0.01 rad/s 内交还角度环 */
-        if (pitch_speed_abs <= pitch_breakaway_brake_exit_radps)
+        /* v7.36: brake 内继续用 PD 捕获 τ=20e-5ω，直到 speed<=0.01 且 |e|<0.02° 才退出
+         * （v7.35 在 |e|~0.2° 就退出 -> 100ms 后又触发大摆） */
+        if (pitch_speed_abs <= pitch_breakaway_brake_exit_radps &&
+            pitch_error_abs < pitch_breakaway_capture_exit_rad)
         {
             pitch_breakaway_brake_active = 0U;
             pitch_breakaway_still_cnt = 0U;
@@ -1695,7 +1700,8 @@ void Gimbal::output()
         else
         {
             pitch_pid_torque = constrain_symmetric(
-                -pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
+                pitch_breakaway_capture_kp * pitch_error -
+                    pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
                 pitch_breakaway_brake_nm);
         }
     }

@@ -135,7 +135,7 @@ static const uint32_t pitch_chirp_dur_ms = 30000U;
 static const fp32 pitch_chirp_k = 31.4606f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, f1=10 Hz */
 static uint8_t pitch_chirp_active = 0U;
 static uint32_t pitch_chirp_start_ms = 0U;
-static uint8_t pitch_chirp_btn_prev = 1U;  /* 上电先当作已按：必须先看到松开(0)才接受按下沿，防上电误触发 */
+static uint8_t pitch_chirp_btn_prev = 0U;  /* v7.30: 回 0（v7.25 已验证）；初值 1 会把进入 FREE 后的第一下按键当成一直按着而吃掉 */
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累

@@ -120,6 +120,9 @@ static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static const fp32 pitch_breakaway_ramp_step_nm = 0.01f;
 static const fp32 pitch_breakaway_torque_max_nm = 1.0f;
 static fp32 pitch_breakaway_ramp_nm = 0.0f;
+/* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
+static const uint16_t pitch_breakaway_still_cycles = 50U;
+static uint16_t pitch_breakaway_still_cnt = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1622,22 +1625,38 @@ void Gimbal::output()
         pitch_speed_abs > pitch_breakaway_speed_radps)
     {
         pitch_breakaway_ramp_nm = 0.0f;   /* 角度已改变（脱困）或退出 -> 复位 */
+        pitch_breakaway_still_cnt = 0U;
     }
-    else if (pitch_breakaway_ramp_nm > 0.0f ||
-             (pitch_error_abs > pitch_breakaway_error_rad &&
-              pitch_speed_abs < pitch_breakaway_speed_radps &&
-              abs_fp32(pitch_pid_torque) < pitch_breakaway_torque_nm))
+    else
     {
-        if (pitch_breakaway_ramp_nm <= 0.0f)
+        if (pitch_breakaway_ramp_nm <= 0.0f &&
+            pitch_breakaway_still_cnt < pitch_breakaway_still_cycles)
         {
-            pitch_breakaway_ramp_nm = pitch_breakaway_torque_nm;   /* 从恒定值 0.20 起步 */
+            pitch_breakaway_still_cnt++;
         }
-        pitch_pid_torque = (pitch_error > 0.0f) ?
-            pitch_breakaway_ramp_nm : -pitch_breakaway_ramp_nm;
-        pitch_breakaway_ramp_nm += pitch_breakaway_ramp_step_nm;
-        if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
+        if (pitch_breakaway_ramp_nm > 0.0f ||
+            pitch_breakaway_still_cnt >= pitch_breakaway_still_cycles)
         {
-            pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
+            if (pitch_breakaway_ramp_nm <= 0.0f)
+            {
+                /* v7.23: 起点取 max(0.20, |pid|)，pid 已经更大时不先掉到 0.20 */
+                pitch_breakaway_ramp_nm = pitch_breakaway_torque_nm;
+                if (abs_fp32(pitch_pid_torque) > pitch_breakaway_ramp_nm)
+                {
+                    pitch_breakaway_ramp_nm = abs_fp32(pitch_pid_torque);
+                }
+                if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
+                {
+                    pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
+                }
+            }
+            pitch_pid_torque = (pitch_error > 0.0f) ?
+                pitch_breakaway_ramp_nm : -pitch_breakaway_ramp_nm;
+            pitch_breakaway_ramp_nm += pitch_breakaway_ramp_step_nm;
+            if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
+            {
+                pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
+            }
         }
     }
 

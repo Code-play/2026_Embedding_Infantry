@@ -126,9 +126,13 @@ static uint16_t pitch_breakaway_still_cnt = 0U;
 /* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
 static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
 static fp32 pitch_breakaway_start_angle_rad = 0.0f;
-/* v7.26: 真手柄相机键 (right_button) → 宽频域连续扫频 (log chirp)，只 FREE
- * setpoint = A*sin(phase), f: 0.5→30 Hz over 30 s, A=3°（全在 ±12° 内）。 */
-static const fp32 pitch_chirp_amp_deg = 3.0f;
+/* v7.26/7.27: 真手柄相机键 (right_button) → 宽频域连续扫频 (log chirp)，只 FREE
+ * setpoint = A(f)*sin(phase), f: 0.5→30 Hz over 30 s。
+ * v7.27: 高频段幅度改小（自瞄远目标时位置目标变动很小）：f≤4 Hz A=3° → f≥10 Hz A=1.5° 线性过渡。 */
+static const fp32 pitch_chirp_amp_low_deg = 3.0f;
+static const fp32 pitch_chirp_amp_high_deg = 1.5f;
+static const fp32 pitch_chirp_amp_fade0_hz = 4.0f;
+static const fp32 pitch_chirp_amp_fade1_hz = 10.0f;
 static const fp32 pitch_chirp_f0_hz = 0.5f;
 static const fp32 pitch_chirp_f1_hz = 30.0f;
 static const uint32_t pitch_chirp_dur_ms = 30000U;
@@ -1418,8 +1422,21 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
                 const fp32 tsec = (fp32)el * 0.001f;
                 const fp32 x = powf(pitch_chirp_f1_hz / pitch_chirp_f0_hz,
                                     tsec / ((fp32)pitch_chirp_dur_ms * 0.001f));
+                const fp32 chirp_f = pitch_chirp_f0_hz * x;
+                fp32 chirp_amp = pitch_chirp_amp_low_deg;
+                if (chirp_f >= pitch_chirp_amp_fade1_hz)
+                {
+                    chirp_amp = pitch_chirp_amp_high_deg;
+                }
+                else if (chirp_f > pitch_chirp_amp_fade0_hz)
+                {
+                    chirp_amp = pitch_chirp_amp_low_deg +
+                        (pitch_chirp_amp_high_deg - pitch_chirp_amp_low_deg) *
+                        (chirp_f - pitch_chirp_amp_fade0_hz) /
+                        (pitch_chirp_amp_fade1_hz - pitch_chirp_amp_fade0_hz);
+                }
                 gimbal_pitch_motor.gyro_angle_set =
-                    pitch_chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
+                    chirp_amp * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
             }
             else
             {

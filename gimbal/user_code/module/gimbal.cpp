@@ -178,7 +178,10 @@ static uint8_t pitch_chirp_btn_prev = 0U;  /* v7.30: 回 0（v7.25 已验证）�
 /* v7.54: FREE 平时 F=0；|angle_err|>0.3° 触发脱困（加 sign(err)*F(θ) 并清角度环状态），
  * 回到 <0.3° 退出脱困、由 PID 接管。 */
 static const fp32 pitch_free_breakaway_err_rad = 0.00523599f;   /* 0.3 deg */
+static const fp32 pitch_free_breakaway_static_radps = 0.08f;    /* |speed|<0.08 rad/s 才算静止 */
+static const uint16_t pitch_free_breakaway_static_cycles = 75U; /* 500Hz*150ms 连续静止 */
 static uint8_t pitch_free_breakaway_active = 0U;
+static uint16_t pitch_free_static_cnt = 0U;
 /* v7.53: 只开 G 前馈；相机键按一下给一次 2 s 力矩阶跃，幅值 = F(当前实际角)（脱困力基准）。
  * 每次进 FREE 只触发一次，用于看 F(θ0) 的脱困力基准能让位置移动多少。 */
 static const uint32_t pitch_step_torque_ms = 2000U;
@@ -1310,6 +1313,7 @@ void Gimbal::mode_change_save()
         pitch_test_torque_active = 0U;
         pitch_test_torque_nm = 0.0f;
         pitch_free_breakaway_active = 0U;
+        pitch_free_static_cnt = 0U;
         pitch_chirp_active = 0U;
         pitch_chirp_btn_prev = 0U;
     }
@@ -1924,15 +1928,29 @@ void Gimbal::output()
     {
         if (pitch_free_breakaway_active == 0U)
         {
-            if (pitch_error_abs > pitch_free_breakaway_err_rad)
+            if (abs_fp32(gimbal_pitch_motor.speed) < pitch_free_breakaway_static_radps)
+            {
+                if (pitch_free_static_cnt < pitch_free_breakaway_static_cycles)
+                {
+                    pitch_free_static_cnt++;
+                }
+            }
+            else
+            {
+                pitch_free_static_cnt = 0U;
+            }
+            if (pitch_error_abs > pitch_free_breakaway_err_rad &&
+                pitch_free_static_cnt >= pitch_free_breakaway_static_cycles)
             {
                 pitch_free_breakaway_active = 1U;
+                pitch_free_static_cnt = 0U;
                 gimbal_pitch_motor.gyro_angle_pid.Clear();
             }
         }
         else if (pitch_error_abs < pitch_free_breakaway_err_rad)
         {
             pitch_free_breakaway_active = 0U;
+            pitch_free_static_cnt = 0U;
         }
     }
 

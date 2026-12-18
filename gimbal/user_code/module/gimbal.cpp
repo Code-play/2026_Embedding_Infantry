@@ -1900,8 +1900,23 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.43: F 全关，先验证 PID + G(θ) 本身能不能稳 */
-        pitch_friction_tor = 0.0f;
+        /* v7.50: v7.49 稳了 → 重开二次 F(θ)，|angle_err|<=0.1° 时 F 置 0 */
+        if (pitch_error_abs > 0.0017453f)
+        {
+            const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                        pitch_ff_theta_min, pitch_ff_theta_max);
+            const fp32 pitch_ff_friction_mag =
+                pitch_ff_f_c0 + pitch_ff_f_c1 * pitch_ff_theta +
+                pitch_ff_f_c2 * pitch_ff_theta * pitch_ff_theta;
+            if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+            {
+                pitch_friction_tor = pitch_ff_friction_mag;
+            }
+            else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+            {
+                pitch_friction_tor = -pitch_ff_friction_mag;
+            }
+        }
     }
     else
     {

@@ -142,9 +142,7 @@ void Communicate::init()
     can_receive.init();
     referee.init_runtime();
     referee_can_assembly_reset();
-#if YAW_SYSID_ENABLE == 0
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
-#endif
 	imu.init(IMU_UART,g_uart_rx_buf,g_decode_data,IMU_RX_BUFFER_SIZE);
 	vision.init(VISION_UART,vision.Rx_Buffer, VISION_RX_BUFFER_SIZE);
 	serialplot.init(SERIALPLOT_UART);
@@ -349,7 +347,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		
 	 }
 
-#if YAW_SYSID_ENABLE == 0
 	if (huart->Instance == UART_VT13)
 	{
 		
@@ -387,7 +384,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		}
 		HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	}
-#endif
 
 	if(huart->Instance == USART10)
 		{
@@ -399,12 +395,10 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {	
-	#if YAW_SYSID_ENABLE == 0
 	if (huart->Instance == UART_VT13){
 	HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
 	}
-	#endif
 	if(huart->Instance == USART10)
 	{
 		HAL_UARTEx_ReceiveToIdle_DMA(huart, imu.Rx_Buffer_1 , imu.Rx_Buffer_Size);

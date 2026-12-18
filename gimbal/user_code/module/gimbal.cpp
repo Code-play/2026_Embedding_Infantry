@@ -161,12 +161,6 @@ static void update_top_yaw_sector_weight(void)
 #if TOP_YAW_SECTOR_BOOST_ENABLE
     uint8_t active = (gimbal.gimbal_mode == GIMBAL_TOP &&
                       chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
-#if YAW_SYSID_ENABLE
-    if (serialplot.is_yaw_sysid_mode_active() != 0U)
-    {
-        active = 0U;
-    }
-#endif
     if (active != 0U)
     {
         // 圆周中心距离：1.2 -> +pi -> -pi -> -2.8 是同一个连续区间。
@@ -563,13 +557,6 @@ static fp32 get_vision_yaw_dynamic_torque_scale(fp32 control_error_rad, fp32 vis
 
 static fp32 get_yaw_mit_damping_kd(uint8_t vision_yaw_takeover_active, fp32 control_error_rad, fp32 vision_delta_rad)
 {
-#if YAW_SYSID_ENABLE
-    if (serialplot.is_yaw_sysid_mode_active() != 0U)
-    {
-        return 0.0f;
-    }
-#endif
-
     if (gimbal.gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         return 0.0f;
@@ -1275,14 +1262,8 @@ void Gimbal::set_mode()
     //记录上一次的模式
     last_gimbal_mode = gimbal_mode;
 
-#if YAW_SYSID_ENABLE
-    gimbal_mode = GIMBAL_FREE;
-    serialplot.update_yaw_sysid_state(gimbal_mode);
-#else
     //拨杆改变模式(在这里修改拨杆值对应的模式)
     switch_control();
-#endif
-
 }
 
 
@@ -1319,14 +1300,6 @@ void Gimbal::set_control()
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
 
-#if YAW_SYSID_ENABLE
-    if (serialplot.is_yaw_sysid_mode_active() != 0U)
-    {
-        auto_switch=false;
-        return;
-    }
-    else
-#endif
     if (gimbal_mode == GIMBAL_TOP)
     {
        gimbal_top_control(&add_yaw_angle, &add_pitch_angle);
@@ -1446,16 +1419,6 @@ void Gimbal::quintic_output_update()
 void Gimbal::solve()
 {
     update_top_yaw_sector_weight();
-#if YAW_SYSID_ENABLE
-    if (serialplot.is_yaw_sysid_mode_active() != 0U)
-    {
-        gimbal_yaw_motor.speed_set = 0.0f;
-        gimbal_yaw_motor.current_give = serialplot.get_yaw_sysid_torque_raw_eq();
-        //gimbal_pitch_motor.solve(ENCODE_ANGLE);
-        gimbal_pitch_motor.solve(GYRO_ANGLE);
-    }
-    else
-#endif
     if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
     {
         // IMU 角度外环直接输出速度目标，不再转换成编码器目标。
@@ -1638,9 +1601,6 @@ void Gimbal::output()
             can_receive.ENABLE_DM_Motor_mode(gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode);
             can_receive.ENABLE_DM_Motor_mode(gimbal_pitch_motor.id,gimbal_yaw_motor.ctrl.mode);
 
-#if YAW_SYSID_ENABLE
-            serialplot.send_yaw_sysid_frame();
-#endif
             return;
         }
     }
@@ -1835,9 +1795,6 @@ void Gimbal::output()
     
    
 
-#if YAW_SYSID_ENABLE
-    serialplot.send_yaw_sysid_frame();
-#endif
     // can_receive.mit_ctrl(0,0,0,0,gimbal_yaw_motor.current_give,gimbal_yaw_motor.id,gimbal_yaw_motor.ctrl.mode,gimbal_yaw_motor.tmp);
     //yaw轴
     static uint8_t diag_send_divider = 0U;

@@ -151,6 +151,14 @@ static uint8_t pitch_sweep_low_bound_found = 0U;
 static uint8_t pitch_sweep_high_bound_found = 0U;
 static uint8_t pitch_sweep_limit_active = 0U;
 static uint32_t pitch_sweep_limit_since_ms = 0U;
+/* v7.38: 补 v7.4 的 sweep 专用 G/F 前馈（v7.37 漏搬 -> 高角处 error 大/点头） */
+static const fp32 pitch_ff_g_c0 = -1.3125301f;
+static const fp32 pitch_ff_g_c1 = 0.5382559f;
+static const fp32 pitch_ff_g_c2 = -2.7018742f;
+static const fp32 pitch_ff_f0 = 0.8270141f;
+static const fp32 pitch_ff_f1 = -0.6856079f;
+static const fp32 pitch_ff_theta_min = -0.2105f;
+static const fp32 pitch_ff_theta_max = 0.2918f;
 /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
  * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
 static const fp32 pitch_chirp_amp_deg = 0.12f;
@@ -1670,7 +1678,16 @@ void Gimbal::output()
     gimbal.gimbal_pitch_motor.gyro_angle_set = pitch_position_cmd;
 
     deviation_angle = pitch_position_cmd - pitch_horizontal_imu_angle;
-    final_tor = test_tor * cos(deviation_angle);
+    if (pitch_sweep_test_running != 0U)
+    {
+        const fp32 pitch_ff_theta = gimbal_pitch_motor.gyro_angle;
+        final_tor = pitch_ff_g_c0 + pitch_ff_g_c1 * pitch_ff_theta +
+                    pitch_ff_g_c2 * pitch_ff_theta * pitch_ff_theta;
+    }
+    else
+    {
+        final_tor = test_tor * cos(deviation_angle);
+    }
 
     if (gimbal_mode == GIMBAL_TOP || gimbal_mode == GIMBAL_FREE)
     {
@@ -1870,7 +1887,21 @@ void Gimbal::output()
     }
 
     fp32 pitch_friction_tor = 0.0f;
-    if (pitch_sweep_test_running == 0U)
+    if (pitch_sweep_test_running != 0U)
+    {
+        const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                    pitch_ff_theta_min, pitch_ff_theta_max);
+        const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
+        if (pitch_sweep_dir > 0)
+        {
+            pitch_friction_tor = pitch_ff_friction_mag;
+        }
+        else if (pitch_sweep_dir < 0)
+        {
+            pitch_friction_tor = -pitch_ff_friction_mag;
+        }
+    }
+    else
     {
         if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
         {

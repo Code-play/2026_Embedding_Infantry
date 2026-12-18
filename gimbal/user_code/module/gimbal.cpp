@@ -121,20 +121,36 @@ static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static const fp32 pitch_breakaway_ramp_step_nm = 0.01f;
 static const fp32 pitch_breakaway_torque_max_nm = 1.0f;
 static fp32 pitch_breakaway_ramp_nm = 0.0f;
-/* v7.33/v7.34: 速度门触发制动。v7.34: 去掉位移门误触发 + 把 bang-bang 满反向改成线性速度阻尼 */
-static const fp32 pitch_breakaway_brake_nm = 4.0f;
-static const fp32 pitch_breakaway_brake_k = 5.0f;       /* v7.35: 20->5 N·m/(rad/s) (20 的 k/J=149rad/s 延迟下振荡) */
-static const fp32 pitch_breakaway_brake_exit_radps = 0.01f;
-/* v7.36: brake 状态内 PD 捕获：τ=20*e-5*ω；速度小且 |e|<0.02° 才退出 */
-static const fp32 pitch_breakaway_capture_kp = 20.0f;
-static const fp32 pitch_breakaway_capture_exit_rad = 0.000349f;  /* 0.02 deg */
-static uint8_t pitch_breakaway_brake_active = 0U;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
 static const uint16_t pitch_breakaway_still_cycles = 50U;
 static uint16_t pitch_breakaway_still_cnt = 0U;
 /* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
-static const fp32 pitch_breakaway_move_rad = 0.0001745f;   /* v7.33: 0.01 deg（备用快速位移检测） */
+static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
 static fp32 pitch_breakaway_start_angle_rad = 0.0f;
+/* v7.37: 从 dbg-v7-20 搬回 v7.2 的 GIMBAL_TOP pitch 慢速往返扫角标定（只影响 TOP 分支）。
+ * 0.005 rad/s 三角波，端点停 1 s，总输出限 2.6 N·m；失速/超时 -> ZERO_FORCE；出力到限幅=边界反向。 */
+static const fp32 pitch_sweep_min_rad = PITCH_IMU_MIN_ANGLE + 0.01f;
+static const fp32 pitch_sweep_max_rad = PITCH_IMU_MAX_ANGLE - 0.01f;
+static const fp32 pitch_sweep_speed_radps = 0.005f;
+static const uint32_t pitch_sweep_dwell_ms = 1000U;
+static const fp32 pitch_sweep_torque_limit_nm = 2.6f;
+static const fp32 pitch_sweep_stall_error_rad = 0.04f;
+static const uint32_t pitch_sweep_stall_ms = 3000U;
+static const uint32_t pitch_sweep_session_ms = 300000U;
+static uint8_t pitch_sweep_initialized = 0U;
+static uint8_t pitch_sweep_abort_latched = 0U;
+static uint8_t pitch_sweep_test_running = 0U;
+static fp32 pitch_sweep_target_rad = 0.0f;
+static int8_t pitch_sweep_dir = -1;
+static uint32_t pitch_sweep_dwell_until = 0U;
+static uint32_t pitch_sweep_start_ms = 0U;
+static uint32_t pitch_sweep_stall_since_ms = 0U;
+static fp32 pitch_sweep_low_bound_rad = pitch_sweep_min_rad;
+static fp32 pitch_sweep_high_bound_rad = pitch_sweep_max_rad;
+static uint8_t pitch_sweep_low_bound_found = 0U;
+static uint8_t pitch_sweep_high_bound_found = 0U;
+static uint8_t pitch_sweep_limit_active = 0U;
+static uint32_t pitch_sweep_limit_since_ms = 0U;
 /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
  * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
 static const fp32 pitch_chirp_amp_deg = 0.12f;
@@ -155,13 +171,31 @@ static fp32 abs_fp32(fp32 value)
     return (value >= 0.0f) ? value : -value;
 }
 
+static void pitch_sweep_state_reset(void)
+{
+    pitch_sweep_initialized = 0U;
+    pitch_sweep_test_running = 0U;
+    pitch_sweep_target_rad = 0.0f;
+    pitch_sweep_dir = -1;
+    pitch_sweep_dwell_until = 0U;
+    pitch_sweep_start_ms = 0U;
+    pitch_sweep_stall_since_ms = 0U;
+    pitch_sweep_low_bound_rad = pitch_sweep_min_rad;
+    pitch_sweep_high_bound_rad = pitch_sweep_max_rad;
+    pitch_sweep_low_bound_found = 0U;
+    pitch_sweep_high_bound_found = 0U;
+    pitch_sweep_limit_active = 0U;
+    pitch_sweep_limit_since_ms = 0U;
+}
+
 fp32 top_yaw_sector_weight = 0.0f;
 
 static void update_top_yaw_sector_weight(void)
 {
 #if TOP_YAW_SECTOR_BOOST_ENABLE
     uint8_t active = (gimbal.gimbal_mode == GIMBAL_TOP &&
-                      chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+                      chassis.chassis_behaviour_mode == CHASSIS_TOP &&
+                      pitch_sweep_test_running == 0U) ? 1U : 0U;
 #if YAW_SYSID_ENABLE
     if (serialplot.is_yaw_sysid_mode_active() != 0U)
     {
@@ -823,7 +857,8 @@ static fp32 vision_pitch_acc_to_control_acc(void)
 static uint8_t vision_delta_mode_allowed(void)
 {
     // TOP 视觉跟随的模式门槛：状态机允许运行，但实际输出仍由目标识别/track 状态 gated。
-    return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP) ? 1U : 0U;
+    return (gimbal.gimbal_mode == GIMBAL_TOP && chassis.chassis_behaviour_mode == CHASSIS_TOP &&
+            pitch_sweep_test_running == 0U) ? 1U : 0U;
 }
 
 static uint8_t top_mode_under_vision_takeover(void)
@@ -1285,6 +1320,18 @@ void Gimbal::set_mode()
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
+    /* v7.37: sweep 自检失败后锁存在 ZERO_FORCE，直到拨杆离开 TOP 才解除 */
+    if (pitch_sweep_abort_latched != 0U)
+    {
+        if (gimbal_mode != GIMBAL_TOP)
+        {
+            pitch_sweep_abort_latched = 0U;
+        }
+        else
+        {
+            gimbal_mode = GIMBAL_ZERO_FORCE;
+        }
+    }
 #endif
 
 }
@@ -1327,6 +1374,11 @@ void Gimbal::set_control()
     fp32 add_yaw_angle = 0.0f;
     fp32 add_pitch_angle = 0.0f;
 
+    if (gimbal_mode != GIMBAL_TOP)
+    {
+        pitch_sweep_state_reset();
+    }
+
 #if YAW_SYSID_ENABLE
     if (serialplot.is_yaw_sysid_mode_active() != 0U)
     {
@@ -1366,30 +1418,84 @@ void Gimbal::set_control()
 
 void Gimbal::gimbal_top_control(fp32 *yaw, fp32 *pitch)
 {
-    //sweep_360_yaw_accumulated = 0.0f;
-    if(is_sweeping_360){
-        fp32 sweeping_speed = 30.0f;
-        fp32 sweep_step = sweeping_speed * GIMBAL_CONTROL_TIME;
+    /* v7.37: GIMBAL_TOP = 旧 v7.2 的 pitch 缓慢往返扫角标定，不读遥控杆/视觉。
+     * 只改 pitch setpoint（慢三角波）；yaw 不动。 */
+    (void)yaw;
+    (void)pitch;
+    auto_switch = false; // TOP = pitch sweep 测试，不走自瞄
+    pitch_sweep_test_running = 1U;
 
-        if (sweep_360_yaw_accumulated < 2.0f * PI)
+    const uint32_t now = HAL_GetTick();
+    if (pitch_sweep_initialized == 0U)
+    {
+        pitch_sweep_target_rad = gimbal_pitch_motor.gyro_angle;
+        pitch_sweep_low_bound_rad = pitch_sweep_min_rad;
+        pitch_sweep_high_bound_rad = pitch_sweep_max_rad;
+        pitch_sweep_low_bound_found = 0U;
+        pitch_sweep_high_bound_found = 0U;
+        pitch_sweep_limit_active = 0U;
+        pitch_sweep_dir = (pitch_sweep_target_rad >
+                           0.5f * (pitch_sweep_min_rad + pitch_sweep_max_rad)) ? -1 : 1;
+        pitch_sweep_dwell_until = now;
+        pitch_sweep_start_ms = now;
+        pitch_sweep_stall_since_ms = now;
+        pitch_sweep_initialized = 1U;
+    }
+
+    /* 安全：5 分钟总时限；目标领先实际 >0.04 rad 持续 3 s -> 失速，立刻转 ZERO_FORCE。 */
+    if ((uint32_t)(now - pitch_sweep_start_ms) > pitch_sweep_session_ms)
+    {
+        pitch_sweep_abort_latched = 1U;
+        gimbal_mode = GIMBAL_ZERO_FORCE;
+        return;
+    }
+    if (abs_fp32(pitch_sweep_target_rad - gimbal_pitch_motor.gyro_angle) >= pitch_sweep_stall_error_rad)
+    {
+        if ((uint32_t)(now - pitch_sweep_stall_since_ms) > pitch_sweep_stall_ms)
         {
-            *yaw += sweep_step;
-            sweep_360_yaw_accumulated += sweep_step;
+            pitch_sweep_abort_latched = 1U;
+            gimbal_mode = GIMBAL_ZERO_FORCE;
+            return;
+        }
+    }
+    else
+    {
+        pitch_sweep_stall_since_ms = now;
+    }
+
+    if (now >= pitch_sweep_dwell_until &&
+        abs_fp32(pitch_sweep_target_rad - gimbal_pitch_motor.gyro_angle) <= pitch_sweep_stall_error_rad)
+    {
+        if (pitch_sweep_dir > 0)
+        {
+            if (pitch_sweep_target_rad >= pitch_sweep_high_bound_rad)
+            {
+                pitch_sweep_target_rad = pitch_sweep_high_bound_rad;
+                pitch_sweep_dir = -1;
+                pitch_sweep_dwell_until = now + pitch_sweep_dwell_ms;
+            }
+            else
+            {
+                pitch_sweep_target_rad += pitch_sweep_speed_radps * GIMBAL_CONTROL_TIME;
+            }
         }
         else
         {
-            is_sweeping_360 = false;
+            if (pitch_sweep_target_rad <= pitch_sweep_low_bound_rad)
+            {
+                pitch_sweep_target_rad = pitch_sweep_low_bound_rad;
+                pitch_sweep_dir = 1;
+                pitch_sweep_dwell_until = now + pitch_sweep_dwell_ms;
+            }
+            else
+            {
+                pitch_sweep_target_rad -= pitch_sweep_speed_radps * GIMBAL_CONTROL_TIME;
+            }
         }
+        pitch_sweep_target_rad = constrain_pitch_imu_angle(pitch_sweep_target_rad);
     }
-    gimbal_rc_to_control_angle(yaw, pitch);
 
-    gimbal_yaw_motor.gyro_angle_set = rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw);
-
-    //gimbal_pitch_motor.set(constrain_pitch_encoder_angle(gimbal_pitch_motor.encode_angle_set + *pitch), ENCODE_ANGLE);
-    gimbal_pitch_motor.set(constrain_pitch_imu_angle(gimbal_pitch_motor.gyro_angle_set + *pitch), GYRO_ANGLE);
-
-    gimbal_yaw_motor.set(gimbal_yaw_motor.gyro_angle_set , GYRO_ANGLE);
- 
+    gimbal_pitch_motor.set(constrain_pitch_imu_angle(pitch_sweep_target_rad), GYRO_ANGLE);
 }
 
 /**
@@ -1464,6 +1570,10 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 // yaw 写 IMU yaw 姿态 setpoint；pitch 直接写编码器位置 setpoint。
 void Gimbal::quintic_output_update()
 {
+    if (pitch_sweep_test_running != 0U)
+    {
+        return;  // v7.37: TOP sweep 测试期间禁用视觉 quintic 覆盖
+    }
     const uint32_t now = HAL_GetTick();
     quintic_step(now);
 
@@ -1592,6 +1702,7 @@ void Gimbal::output()
         (vision_yaw_takeover_active != 0U) ? 0U : 1U;
 
     if (gimbal_mode == GIMBAL_TOP &&
+        pitch_sweep_test_running == 0U &&
         chassis.chassis_behaviour_mode == CHASSIS_TOP &&
         top_yaw_ff_allowed != 0U)
     {
@@ -1679,44 +1790,30 @@ void Gimbal::output()
     const fp32 pitch_error = pitch_position_cmd - gimbal_pitch_motor.gyro_angle;
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
-    if (gimbal_mode == GIMBAL_ZERO_FORCE)
+    if (pitch_sweep_test_running != 0U)
     {
         pitch_breakaway_ramp_nm = 0.0f;
         pitch_breakaway_still_cnt = 0U;
         pitch_breakaway_start_angle_rad = 0.0f;
-        pitch_breakaway_brake_active = 0U;
     }
-    else if (pitch_breakaway_brake_active != 0U)
+    else if (gimbal_mode == GIMBAL_ZERO_FORCE ||
+        (pitch_breakaway_ramp_nm > 0.0f
+             ? (pitch_error_abs < pitch_breakaway_release_rad)
+             : (pitch_error_abs < pitch_breakaway_error_rad)))
     {
-        /* v7.36: brake 内继续用 PD 捕获 τ=20e-5ω，直到 speed<=0.01 且 |e|<0.02° 才退出
-         * （v7.35 在 |e|~0.2° 就退出 -> 100ms 后又触发大摆） */
-        if (pitch_speed_abs <= pitch_breakaway_brake_exit_radps &&
-            pitch_error_abs < pitch_breakaway_capture_exit_rad)
-        {
-            pitch_breakaway_brake_active = 0U;
-            pitch_breakaway_still_cnt = 0U;
-            pitch_breakaway_start_angle_rad = 0.0f;
-        }
-        else
-        {
-            pitch_pid_torque = constrain_symmetric(
-                pitch_breakaway_capture_kp * pitch_error -
-                    pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
-                pitch_breakaway_brake_nm);
-        }
+        pitch_breakaway_ramp_nm = 0.0f;
+        pitch_breakaway_still_cnt = 0U;
+        pitch_breakaway_start_angle_rad = 0.0f;
     }
     else if (pitch_breakaway_ramp_nm > 0.0f)
     {
-        /* v7.34: 只用速度门进入制动（v7.33 位移门 0.01° 会在 speed 还是0.01时就误触发） */
-        if (pitch_speed_abs > pitch_breakaway_speed_radps)
+        /* v7.24: 位移门 — 不再被瞬时 |speed|>0.05 清零；相对 ramp 起点位移 >0.05° 才算已脱困 */
+        if (abs_fp32(gimbal_pitch_motor.gyro_angle - pitch_breakaway_start_angle_rad) >
+            pitch_breakaway_move_rad)
         {
             pitch_breakaway_ramp_nm = 0.0f;
             pitch_breakaway_still_cnt = 0U;
             pitch_breakaway_start_angle_rad = 0.0f;
-            pitch_breakaway_brake_active = 1U;
-            pitch_pid_torque = constrain_symmetric(
-                -pitch_breakaway_brake_k * gimbal_pitch_motor.speed,
-                pitch_breakaway_brake_nm);
         }
         else
         {
@@ -1728,11 +1825,6 @@ void Gimbal::output()
                 pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
             }
         }
-    }
-    else if (pitch_error_abs < pitch_breakaway_error_rad)
-    {
-        pitch_breakaway_still_cnt = 0U;
-        pitch_breakaway_start_angle_rad = 0.0f;
     }
     else if (pitch_speed_abs < pitch_breakaway_speed_radps)
     {
@@ -1777,19 +1869,58 @@ void Gimbal::output()
         pitch_pid_torque = 0.0f;
     }
 
-      fp32 pitch_friction_tor = 0.0f;
-    if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+    fp32 pitch_friction_tor = 0.0f;
+    if (pitch_sweep_test_running == 0U)
     {
-        pitch_friction_tor = pitch_friction_comp_nm;
-    }
-    else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
-    {
-        pitch_friction_tor = -pitch_friction_comp_nm;
+        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = pitch_friction_comp_nm;
+        }
+        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = -pitch_friction_comp_nm;
+        }
     }
 
     fp32 pitch_output_torque = constrain_symmetric(
         pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff(),
         pitch_output_torque_limit_nm);  
+    if (pitch_sweep_test_running != 0U)
+    {
+        pitch_output_torque = constrain_symmetric(pitch_output_torque, pitch_sweep_torque_limit_nm);
+        /* v7.2: 出力已到 2.6 N·m 限幅、误差又 >=0.04 rad 持续 0.5 s -> 把实际角标定为边界并反向。 */
+        if (abs_fp32(pitch_output_torque) >= (pitch_sweep_torque_limit_nm - 0.01f) &&
+            pitch_error_abs >= pitch_sweep_stall_error_rad)
+        {
+            if (pitch_sweep_limit_active == 0U)
+            {
+                pitch_sweep_limit_active = 1U;
+                pitch_sweep_limit_since_ms = HAL_GetTick();
+            }
+            else if ((uint32_t)(HAL_GetTick() - pitch_sweep_limit_since_ms) >= 500U)
+            {
+                if (pitch_sweep_dir < 0)
+                {
+                    pitch_sweep_low_bound_rad = gimbal_pitch_motor.gyro_angle;
+                    pitch_sweep_low_bound_found = 1U;
+                }
+                else
+                {
+                    pitch_sweep_high_bound_rad = gimbal_pitch_motor.gyro_angle;
+                    pitch_sweep_high_bound_found = 1U;
+                }
+                pitch_sweep_dir = -pitch_sweep_dir;
+                pitch_sweep_target_rad = gimbal_pitch_motor.gyro_angle;
+                pitch_sweep_dwell_until = HAL_GetTick() + pitch_sweep_dwell_ms;
+                pitch_sweep_limit_active = 0U;
+                pitch_sweep_stall_since_ms = HAL_GetTick();
+            }
+        }
+        else
+        {
+            pitch_sweep_limit_active = 0U;
+        }
+    }
   
     // fp32 pitch_output_torque = constrain_symmetric(
     // pitch_pid_torque + final_tor + pitch_quintic_torque_ff(),

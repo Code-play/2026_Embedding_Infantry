@@ -157,8 +157,12 @@ static const fp32 pitch_ff_g_c1 = 0.5382559f;
 static const fp32 pitch_ff_g_c2 = -2.7018742f;
 static const fp32 pitch_ff_f0 = 0.8270141f;
 static const fp32 pitch_ff_f1 = -0.6856079f;
-static const fp32 pitch_ff_theta_min = -0.2105f;
-static const fp32 pitch_ff_theta_max = 0.2918f;
+/* v7.41: 新二次拟合 F(θ)=0.70961-0.66164θ+2.08148θ² (两轮 v7.40 慢扫 32 箱) */
+static const fp32 pitch_ff_f_c0 = 0.70961074f;
+static const fp32 pitch_ff_f_c1 = -0.66163739f;
+static const fp32 pitch_ff_f_c2 = 2.08148024f;
+static const fp32 pitch_ff_theta_min = -0.2793f;
+static const fp32 pitch_ff_theta_max = 0.2793f;
 /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
  * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
 static const fp32 pitch_chirp_amp_deg = 0.12f;
@@ -1578,7 +1582,7 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 // yaw 写 IMU yaw 姿态 setpoint；pitch 直接写编码器位置 setpoint。
 void Gimbal::quintic_output_update()
 {
-    if (pitch_sweep_test_running != 0U)
+    if (pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE)
     {
         return;  // v7.37: TOP sweep 测试期间禁用视觉 quintic 覆盖
     }
@@ -1678,7 +1682,7 @@ void Gimbal::output()
     gimbal.gimbal_pitch_motor.gyro_angle_set = pitch_position_cmd;
 
     deviation_angle = pitch_position_cmd - pitch_horizontal_imu_angle;
-    if (pitch_sweep_test_running != 0U)
+    if (pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE)
     {
         const fp32 pitch_ff_theta = gimbal_pitch_motor.gyro_angle;
         final_tor = pitch_ff_g_c0 + pitch_ff_g_c1 * pitch_ff_theta +
@@ -1807,7 +1811,7 @@ void Gimbal::output()
     const fp32 pitch_error = pitch_position_cmd - gimbal_pitch_motor.gyro_angle;
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
-    if (pitch_sweep_test_running != 0U)
+    if (pitch_sweep_test_running != 0U || gimbal_mode == GIMBAL_FREE)
     {
         pitch_breakaway_ramp_nm = 0.0f;
         pitch_breakaway_still_cnt = 0U;
@@ -1891,6 +1895,23 @@ void Gimbal::output()
     {
         /* v7.39: 本轮就是标定摩擦，sweep 时不能加摩擦前馈（否则污染测量） */
         pitch_friction_tor = 0.0f;
+    }
+    else if (gimbal_mode == GIMBAL_FREE)
+    {
+        /* v7.41: FREE 用新二次拟合 F(θ)（v7.40 双向慢扫）；speed_set 死区同旧 F 前馈 */
+        const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                    pitch_ff_theta_min, pitch_ff_theta_max);
+        const fp32 pitch_ff_friction_mag =
+            pitch_ff_f_c0 + pitch_ff_f_c1 * pitch_ff_theta +
+            pitch_ff_f_c2 * pitch_ff_theta * pitch_ff_theta;
+        if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = pitch_ff_friction_mag;
+        }
+        else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
+        {
+            pitch_friction_tor = -pitch_ff_friction_mag;
+        }
     }
     else
     {

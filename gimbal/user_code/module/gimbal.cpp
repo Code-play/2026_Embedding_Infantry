@@ -173,9 +173,12 @@ static const fp32 pitch_chirp_k = 31.4606f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, 
 static uint8_t pitch_chirp_active = 0U;
 static uint32_t pitch_chirp_start_ms = 0U;
 static uint8_t pitch_chirp_btn_prev = 0U;  /* v7.30: 回 0（v7.25 已验证）；初值 1 会把进入 FREE 后的第一下按键当成一直按着而吃掉 */
-/* v7.52: 只开 G 前馈，相机键按一下给一次 +0.2° 小阶跃（每次进 FREE 只触发一次）。
- * 阶跃幅值用 F(θ) 做包络：Δθ = 0.2° * F(θ)/F(0)，其中 θ 为当前实际角（clamp 到 F 拟合区间）。 */
-static const fp32 pitch_step_amp_deg = 0.2f;
+/* v7.53: 只开 G 前馈；相机键按一下给一次 2 s 力矩阶跃，幅值 = F(当前实际角)（脱困力基准）。
+ * 每次进 FREE 只触发一次，用于看 F(θ0) 的脱困力基准能让位置移动多少。 */
+static const uint32_t pitch_step_torque_ms = 2000U;
+static fp32 pitch_test_torque_nm = 0.0f;
+static uint32_t pitch_test_torque_start_ms = 0U;
+static uint8_t pitch_test_torque_active = 0U;
 static uint8_t pitch_step_applied = 0U;
 static uint8_t pitch_step_btn_prev = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
@@ -1298,6 +1301,8 @@ void Gimbal::mode_change_save()
         gimbal_pitch_motor.gyro_angle_pid.align_state_to_current();
         pitch_step_applied = 0U;
         pitch_step_btn_prev = 0U;
+        pitch_test_torque_active = 0U;
+        pitch_test_torque_nm = 0.0f;
     }
 
 }
@@ -1534,19 +1539,17 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
 
-    /* v7.52: 真手柄相机键上升沿 → 单次 +0.2° 阶跃（只 FREE、每次进 FREE 一次） */
+    /* v7.53: 真手柄相机键上升沿 → 单次 2 s 力矩阶跃 τ=F(θ_current)（只 FREE、每次进 FREE 一次） */
     {
         const uint8_t step_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
         if (pitch_step_applied == 0U && step_btn != 0U && pitch_step_btn_prev == 0U)
         {
             const fp32 step_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                     pitch_ff_theta_min, pitch_ff_theta_max);
-            const fp32 step_f = pitch_ff_f_c0 + pitch_ff_f_c1 * step_theta +
-                                pitch_ff_f_c2 * step_theta * step_theta;
-            const fp32 step_env = step_f / pitch_ff_f_c0;
-            gimbal_pitch_motor.gyro_angle_set = constrain_pitch_imu_angle(
-                gimbal_pitch_motor.gyro_angle_set +
-                pitch_step_amp_deg * step_env * (PI / 180.0f));
+            pitch_test_torque_nm = pitch_ff_f_c0 + pitch_ff_f_c1 * step_theta +
+                                   pitch_ff_f_c2 * step_theta * step_theta;
+            pitch_test_torque_start_ms = HAL_GetTick();
+            pitch_test_torque_active = 1U;
             pitch_step_applied = 1U;
         }
         pitch_step_btn_prev = step_btn;
@@ -1911,6 +1914,19 @@ void Gimbal::output()
     fp32 pitch_output_torque = constrain_symmetric(
         pitch_pid_torque + final_tor + pitch_friction_tor + pitch_quintic_torque_ff(),
         pitch_output_torque_limit_nm);  
+    if (gimbal_mode == GIMBAL_FREE && pitch_test_torque_active != 0U)
+    {
+        if ((uint32_t)(HAL_GetTick() - pitch_test_torque_start_ms) < pitch_step_torque_ms)
+        {
+            /* v7.53: 脱困力基准力矩阶跃（与 F 前馈无关，只是测试输入） */
+            pitch_output_torque = constrain_symmetric(pitch_output_torque + pitch_test_torque_nm,
+                                                       pitch_output_torque_limit_nm);
+        }
+        else
+        {
+            pitch_test_torque_active = 0U;
+        }
+    }
     if (pitch_sweep_test_running != 0U)
     {
         pitch_output_torque = constrain_symmetric(pitch_output_torque, pitch_sweep_torque_limit_nm);

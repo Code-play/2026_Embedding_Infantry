@@ -173,6 +173,11 @@ static const fp32 pitch_chirp_k = 31.4606f;   /* 2*pi*f0*T / ln(f1/f0), T=30 s, 
 static uint8_t pitch_chirp_active = 0U;
 static uint32_t pitch_chirp_start_ms = 0U;
 static uint8_t pitch_chirp_btn_prev = 0U;  /* v7.30: 回 0（v7.25 已验证）；初值 1 会把进入 FREE 后的第一下按键当成一直按着而吃掉 */
+/* v7.52: 只开 G 前馈，相机键按一下给一次 +0.2° 小阶跃（每次进 FREE 只触发一次）。
+ * 阶跃幅值用 F(θ) 做包络：Δθ = 0.2° * F(θ)/F(0)，其中 θ 为当前实际角（clamp 到 F 拟合区间）。 */
+static const fp32 pitch_step_amp_deg = 0.2f;
+static uint8_t pitch_step_applied = 0U;
+static uint8_t pitch_step_btn_prev = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1291,6 +1296,8 @@ void Gimbal::mode_change_save()
         gimbal_pitch_motor.speed_set = 0.0f;
         gimbal_pitch_motor.speed_pid.align_state_to_current();
         gimbal_pitch_motor.gyro_angle_pid.align_state_to_current();
+        pitch_step_applied = 0U;
+        pitch_step_btn_prev = 0U;
     }
 
 }
@@ -1527,36 +1534,22 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
 
-    /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE */
+    /* v7.52: 真手柄相机键上升沿 → 单次 +0.2° 阶跃（只 FREE、每次进 FREE 一次） */
     {
-        const uint8_t chirp_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
-        const uint32_t chirp_now = HAL_GetTick();
-        if (pitch_chirp_active == 0U)
+        const uint8_t step_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
+        if (pitch_step_applied == 0U && step_btn != 0U && pitch_step_btn_prev == 0U)
         {
-            if (chirp_btn != 0U && pitch_chirp_btn_prev == 0U)
-            {
-                pitch_chirp_active = 1U;
-                pitch_chirp_start_ms = chirp_now;
-            }
+            const fp32 step_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
+                                                    pitch_ff_theta_min, pitch_ff_theta_max);
+            const fp32 step_f = pitch_ff_f_c0 + pitch_ff_f_c1 * step_theta +
+                                pitch_ff_f_c2 * step_theta * step_theta;
+            const fp32 step_env = step_f / pitch_ff_f_c0;
+            gimbal_pitch_motor.gyro_angle_set = constrain_pitch_imu_angle(
+                gimbal_pitch_motor.gyro_angle_set +
+                pitch_step_amp_deg * step_env * (PI / 180.0f));
+            pitch_step_applied = 1U;
         }
-        if (pitch_chirp_active != 0U)
-        {
-            const uint32_t el = chirp_now - pitch_chirp_start_ms;
-            if (el < pitch_chirp_dur_ms)
-            {
-                const fp32 tsec = (fp32)el * 0.001f;
-                const fp32 x = powf(pitch_chirp_f1_hz / pitch_chirp_f0_hz,
-                                    tsec / ((fp32)pitch_chirp_dur_ms * 0.001f));
-                gimbal_pitch_motor.gyro_angle_set =
-                    pitch_chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
-            }
-            else
-            {
-                pitch_chirp_active = 0U;
-                gimbal_pitch_motor.gyro_angle_set = 0.0f;
-            }
-        }
-        pitch_chirp_btn_prev = chirp_btn;
+        pitch_step_btn_prev = step_btn;
     }
 
 }
@@ -1900,23 +1893,8 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.51: v7.50 0.1° 门仍抖 → 放宽到 |angle_err|<=0.2° 时 F 置 0 */
-        if (pitch_error_abs > 0.0034907f)
-        {
-            const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
-                                                        pitch_ff_theta_min, pitch_ff_theta_max);
-            const fp32 pitch_ff_friction_mag =
-                pitch_ff_f_c0 + pitch_ff_f_c1 * pitch_ff_theta +
-                pitch_ff_f_c2 * pitch_ff_theta * pitch_ff_theta;
-            if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
-            {
-                pitch_friction_tor = pitch_ff_friction_mag;
-            }
-            else if (gimbal_pitch_motor.speed_set < -pitch_friction_speed_deadband)
-            {
-                pitch_friction_tor = -pitch_ff_friction_mag;
-            }
-        }
+        /* v7.52: 本测试只开 G 重力前馈，F 摩擦前馈关闭 */
+        pitch_friction_tor = 0.0f;
     }
     else
     {

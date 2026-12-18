@@ -177,7 +177,10 @@ void Chassis::set_mode()
     }
 
     /* [安全补丁 P2] 遥控失联 -> 底盘无力（配合 P1：无力档会真正清零四轮目标） */
-    if (vt13.is_rc_lost() != 0U)
+    /* v7.59: 测试期豁免：TOP 且小陀螺关（只做视觉自瞄保持）时忽略 RC 150ms 毛刺，
+     * 否则约每 1s 会把底盘打成 ZERO_FORCE；小陀螺打开时仍保留失联保护。 */
+    if (vt13.is_rc_lost() != 0U &&
+        !(chassis_behaviour_mode == CHASSIS_TOP && top_switch == FALSE))
     {
         chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     }

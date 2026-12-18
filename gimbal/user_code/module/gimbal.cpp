@@ -121,11 +121,14 @@ static const fp32 pitch_breakaway_speed_radps = 0.05f;
 static const fp32 pitch_breakaway_ramp_step_nm = 0.01f;
 static const fp32 pitch_breakaway_torque_max_nm = 1.0f;
 static fp32 pitch_breakaway_ramp_nm = 0.0f;
+/* v7.33: 速度门触发的 bang-bang 制动：|speed|>0.05 立即停 ramp 并满反向力矩，速度回阈值内交还角度环 */
+static const fp32 pitch_breakaway_brake_nm = 4.0f;
+static uint8_t pitch_breakaway_brake_active = 0U;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
 static const uint16_t pitch_breakaway_still_cycles = 50U;
 static uint16_t pitch_breakaway_still_cnt = 0U;
 /* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
-static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
+static const fp32 pitch_breakaway_move_rad = 0.0001745f;   /* v7.33: 0.01 deg（备用快速位移检测） */
 static fp32 pitch_breakaway_start_angle_rad = 0.0f;
 /* v7.29: 真手柄相机键 (right_button) 按下沿 → 0.12° 小信号 log chirp，只 FREE，30 s 后回 0。
  * f(t)=0.5*20^(t/30) Hz (0.5→10 Hz), phase=31.4606*(20^(t/30)-1), set=A*sin(phase), A=0.12 deg。 */
@@ -1671,24 +1674,41 @@ void Gimbal::output()
     const fp32 pitch_error = pitch_position_cmd - gimbal_pitch_motor.gyro_angle;
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
-    if (gimbal_mode == GIMBAL_ZERO_FORCE ||
-        (pitch_breakaway_ramp_nm > 0.0f
-             ? (pitch_error_abs < pitch_breakaway_release_rad)
-             : (pitch_error_abs < pitch_breakaway_error_rad)))
+    if (gimbal_mode == GIMBAL_ZERO_FORCE)
     {
         pitch_breakaway_ramp_nm = 0.0f;
         pitch_breakaway_still_cnt = 0U;
         pitch_breakaway_start_angle_rad = 0.0f;
+        pitch_breakaway_brake_active = 0U;
+    }
+    else if (pitch_breakaway_brake_active != 0U)
+    {
+        /* v7.33: 速度触发的 bang-bang 制动：速度还在 -> 满反向力矩；速度回到门限内 -> 交还角度环 */
+        if (pitch_speed_abs <= pitch_breakaway_speed_radps)
+        {
+            pitch_breakaway_brake_active = 0U;
+            pitch_breakaway_still_cnt = 0U;
+            pitch_breakaway_start_angle_rad = 0.0f;
+        }
+        else
+        {
+            pitch_pid_torque = (gimbal_pitch_motor.speed > 0.0f) ?
+                -pitch_breakaway_brake_nm : pitch_breakaway_brake_nm;
+        }
     }
     else if (pitch_breakaway_ramp_nm > 0.0f)
     {
-        /* v7.24: 位移门 — 不再被瞬时 |speed|>0.05 清零；相对 ramp 起点位移 >0.05° 才算已脱困 */
-        if (abs_fp32(gimbal_pitch_motor.gyro_angle - pitch_breakaway_start_angle_rad) >
-            pitch_breakaway_move_rad)
+        /* v7.33: 速度一冒头（或极小位移）-> 立即停 ramp，切入满反向制动（不再等 0.05° 位移门） */
+        if (pitch_speed_abs > pitch_breakaway_speed_radps ||
+            abs_fp32(gimbal_pitch_motor.gyro_angle - pitch_breakaway_start_angle_rad) >
+                pitch_breakaway_move_rad)
         {
             pitch_breakaway_ramp_nm = 0.0f;
             pitch_breakaway_still_cnt = 0U;
             pitch_breakaway_start_angle_rad = 0.0f;
+            pitch_breakaway_brake_active = 1U;
+            pitch_pid_torque = (gimbal_pitch_motor.speed > 0.0f) ?
+                -pitch_breakaway_brake_nm : pitch_breakaway_brake_nm;
         }
         else
         {
@@ -1700,6 +1720,11 @@ void Gimbal::output()
                 pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
             }
         }
+    }
+    else if (pitch_error_abs < pitch_breakaway_error_rad)
+    {
+        pitch_breakaway_still_cnt = 0U;
+        pitch_breakaway_start_angle_rad = 0.0f;
     }
     else if (pitch_speed_abs < pitch_breakaway_speed_radps)
     {

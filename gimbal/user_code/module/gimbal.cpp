@@ -163,9 +163,11 @@ static const fp32 pitch_ff_f_c1 = -0.66163739f;
 static const fp32 pitch_ff_f_c2 = 2.08148024f;
 static const fp32 pitch_ff_theta_min = -0.2793f;
 static const fp32 pitch_ff_theta_max = 0.2793f;
-/* v7.54: 恢复相机键 0.12° 小信号 log chirp（只 FREE，30 s 后回 0）。
- * 当前 ks=1.5 模型相位-180° 频率 ≈6.03 Hz，扫频上限取 6.03-0.5≈5.53 Hz。 */
-static const fp32 pitch_chirp_amp_deg = 0.12f;
+/* v7.55: 相机键 log chirp（只 FREE，30 s 后回 0）。
+ * 当前 ks=1.5 模型相位-180° 频率 ≈6.03 Hz，扫频上限取 6.03-0.5≈5.53 Hz。
+ * 振幅随频率线性递减：A(0.5Hz)=10°，A(5.53Hz)=0.5°。 */
+static const fp32 pitch_chirp_amp_hi_deg = 10.0f;
+static const fp32 pitch_chirp_amp_lo_deg = 0.5f;
 static const fp32 pitch_chirp_f0_hz = 0.5f;
 static const fp32 pitch_chirp_f1_hz = 5.53f;
 static const uint32_t pitch_chirp_dur_ms = 30000U;
@@ -1566,8 +1568,14 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
                 const fp32 tsec = (fp32)el * 0.001f;
                 const fp32 x = powf(pitch_chirp_f1_hz / pitch_chirp_f0_hz,
                                     tsec / ((fp32)pitch_chirp_dur_ms * 0.001f));
+                const fp32 chirp_freq = pitch_chirp_f0_hz * x;
+                const fp32 chirp_amp_deg =
+                    pitch_chirp_amp_hi_deg +
+                    (pitch_chirp_amp_lo_deg - pitch_chirp_amp_hi_deg) *
+                        (chirp_freq - pitch_chirp_f0_hz) /
+                        (pitch_chirp_f1_hz - pitch_chirp_f0_hz);
                 gimbal_pitch_motor.gyro_angle_set =
-                    pitch_chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
+                    chirp_amp_deg * sinf(pitch_chirp_k * (x - 1.0f)) * (PI / 180.0f);
             }
             else
             {

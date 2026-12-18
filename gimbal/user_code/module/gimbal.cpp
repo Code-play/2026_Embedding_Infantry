@@ -1900,8 +1900,8 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.50: v7.49 稳了 → 重开二次 F(θ)，|angle_err|<=0.1° 时 F 置 0 */
-        if (pitch_error_abs > 0.0017453f)
+        /* v7.51: v7.50 0.1° 门仍抖 → 放宽到 |angle_err|<=0.2° 时 F 置 0 */
+        if (pitch_error_abs > 0.0034907f)
         {
             const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                         pitch_ff_theta_min, pitch_ff_theta_max);

@@ -1889,17 +1889,8 @@ void Gimbal::output()
     fp32 pitch_friction_tor = 0.0f;
     if (pitch_sweep_test_running != 0U)
     {
-        const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
-                                                    pitch_ff_theta_min, pitch_ff_theta_max);
-        const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
-        if (pitch_sweep_dir > 0)
-        {
-            pitch_friction_tor = pitch_ff_friction_mag;
-        }
-        else if (pitch_sweep_dir < 0)
-        {
-            pitch_friction_tor = -pitch_ff_friction_mag;
-        }
+        /* v7.39: 本轮就是标定摩擦，sweep 时不能加摩擦前馈（否则污染测量） */
+        pitch_friction_tor = 0.0f;
     }
     else
     {

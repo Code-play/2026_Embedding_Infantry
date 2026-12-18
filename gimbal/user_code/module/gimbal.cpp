@@ -123,6 +123,9 @@ static fp32 pitch_breakaway_ramp_nm = 0.0f;
 /* v7.23: 去掉 |pid_torque|<0.20 触发门；改为 静止(|speed|<0.05)且 |e|>0.03° 连续 50 周期(100ms) 即 ramp */
 static const uint16_t pitch_breakaway_still_cycles = 50U;
 static uint16_t pitch_breakaway_still_cnt = 0U;
+/* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
+static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
+static fp32 pitch_breakaway_start_angle_rad = 0.0f;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1621,34 +1624,51 @@ void Gimbal::output()
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
     if (gimbal_mode == GIMBAL_ZERO_FORCE ||
-        pitch_error_abs < pitch_breakaway_error_rad ||
-        pitch_speed_abs > pitch_breakaway_speed_radps)
+        pitch_error_abs < pitch_breakaway_error_rad)
     {
-        pitch_breakaway_ramp_nm = 0.0f;   /* 角度已改变（脱困）或退出 -> 复位 */
+        pitch_breakaway_ramp_nm = 0.0f;
         pitch_breakaway_still_cnt = 0U;
+        pitch_breakaway_start_angle_rad = 0.0f;
     }
-    else
+    else if (pitch_breakaway_ramp_nm > 0.0f)
     {
-        if (pitch_breakaway_ramp_nm <= 0.0f &&
-            pitch_breakaway_still_cnt < pitch_breakaway_still_cycles)
+        /* v7.24: 位移门 — 不再被瞬时 |speed|>0.05 清零；相对 ramp 起点位移 >0.05° 才算已脱困 */
+        if (abs_fp32(gimbal_pitch_motor.gyro_angle - pitch_breakaway_start_angle_rad) >
+            pitch_breakaway_move_rad)
+        {
+            pitch_breakaway_ramp_nm = 0.0f;
+            pitch_breakaway_still_cnt = 0U;
+            pitch_breakaway_start_angle_rad = 0.0f;
+        }
+        else
+        {
+            pitch_pid_torque = (pitch_error > 0.0f) ?
+                pitch_breakaway_ramp_nm : -pitch_breakaway_ramp_nm;
+            pitch_breakaway_ramp_nm += pitch_breakaway_ramp_step_nm;
+            if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
+            {
+                pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
+            }
+        }
+    }
+    else if (pitch_speed_abs < pitch_breakaway_speed_radps)
+    {
+        if (pitch_breakaway_still_cnt < pitch_breakaway_still_cycles)
         {
             pitch_breakaway_still_cnt++;
         }
-        if (pitch_breakaway_ramp_nm > 0.0f ||
-            pitch_breakaway_still_cnt >= pitch_breakaway_still_cycles)
+        if (pitch_breakaway_still_cnt >= pitch_breakaway_still_cycles)
         {
-            if (pitch_breakaway_ramp_nm <= 0.0f)
+            /* 起 ramp：起点取 max(0.20, |pid|)，并记录位移起点角 */
+            pitch_breakaway_start_angle_rad = gimbal_pitch_motor.gyro_angle;
+            pitch_breakaway_ramp_nm = pitch_breakaway_torque_nm;
+            if (abs_fp32(pitch_pid_torque) > pitch_breakaway_ramp_nm)
             {
-                /* v7.23: 起点取 max(0.20, |pid|)，pid 已经更大时不先掉到 0.20 */
-                pitch_breakaway_ramp_nm = pitch_breakaway_torque_nm;
-                if (abs_fp32(pitch_pid_torque) > pitch_breakaway_ramp_nm)
-                {
-                    pitch_breakaway_ramp_nm = abs_fp32(pitch_pid_torque);
-                }
-                if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
-                {
-                    pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
-                }
+                pitch_breakaway_ramp_nm = abs_fp32(pitch_pid_torque);
+            }
+            if (pitch_breakaway_ramp_nm > pitch_breakaway_torque_max_nm)
+            {
+                pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
             }
             pitch_pid_torque = (pitch_error > 0.0f) ?
                 pitch_breakaway_ramp_nm : -pitch_breakaway_ramp_nm;
@@ -1658,6 +1678,10 @@ void Gimbal::output()
                 pitch_breakaway_ramp_nm = pitch_breakaway_torque_max_nm;
             }
         }
+    }
+    else
+    {
+        pitch_breakaway_still_cnt = 0U;
     }
 
 

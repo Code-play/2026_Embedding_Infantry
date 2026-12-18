@@ -126,6 +126,14 @@ static uint16_t pitch_breakaway_still_cnt = 0U;
 /* v7.24: 位移门 — ramp 期间不再用瞬时 |speed|>0.05 复位，改用相对 ramp 起点角位移 >0.05° 判已脱困 */
 static const fp32 pitch_breakaway_move_rad = 0.0008727f;   /* 0.05 deg */
 static fp32 pitch_breakaway_start_angle_rad = 0.0f;
+/* v7.25: 真手柄相机键 (right_button) → 硬编码 pitch 阶跃激励序列（只 FREE，全部目标 ±12° 内） */
+static const fp32 pitch_step_seq_deg[] = {0.0f, 8.0f, 0.0f, -8.0f, 0.0f, 4.0f, 0.0f, -4.0f, 0.0f, 12.0f, 0.0f, -12.0f, 0.0f};
+static const uint8_t pitch_step_seq_len = (uint8_t)(sizeof(pitch_step_seq_deg) / sizeof(pitch_step_seq_deg[0]));
+static const uint32_t pitch_step_dwell_ms = 3000U;
+static uint8_t pitch_step_active = 0U;
+static uint8_t pitch_step_idx = 0U;
+static uint32_t pitch_step_next_ms = 0U;
+static uint8_t pitch_step_btn_prev = 0U;
 static uint8_t vision_pitch_abs_filter_initialized = 0U;
 
 //扫敌模式角度积累
@@ -1294,6 +1302,11 @@ void Gimbal::switch_control()
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
+    if (gimbal_mode != GIMBAL_FREE)
+    {
+        pitch_step_active = 0U;
+        pitch_step_idx = 0U;
+    }
 }
 
 
@@ -1383,6 +1396,40 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
 
+    /* v7.25: 真手柄相机键 (right_button) 按下沿触发硬编码 pitch 阶跃序列
+     * 0→+8→0→−8→0→+4→0→−4→0→+12→0→−12→0 (度)，每档 3 s；只 FREE 下生效，目标全在 ±12° 内。 */
+    {
+        const uint8_t step_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
+        const uint32_t step_now = HAL_GetTick();
+        if (pitch_step_active == 0U)
+        {
+            if (step_btn != 0U && pitch_step_btn_prev == 0U)
+            {
+                pitch_step_active = 1U;
+                pitch_step_idx = 0U;
+                pitch_step_next_ms = step_now + pitch_step_dwell_ms;
+            }
+        }
+        if (pitch_step_active != 0U)
+        {
+            gimbal_pitch_motor.gyro_angle_set =
+                pitch_step_seq_deg[pitch_step_idx] * (PI / 180.0f);
+            if ((int32_t)(step_now - pitch_step_next_ms) >= 0)
+            {
+                pitch_step_idx++;
+                if (pitch_step_idx >= pitch_step_seq_len)
+                {
+                    pitch_step_active = 0U;
+                    pitch_step_idx = 0U;
+                }
+                else
+                {
+                    pitch_step_next_ms = step_now + pitch_step_dwell_ms;
+                }
+            }
+        }
+        pitch_step_btn_prev = step_btn;
+    }
 }
 
 /**

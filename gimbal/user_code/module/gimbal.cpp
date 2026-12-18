@@ -114,6 +114,7 @@ static fp32 vision_pitch_abs_target_filtered_rad = 0.0f;
 // Pitch breakaway torque acts on the PID correction, before gravity/feedforward.
 static const fp32 pitch_breakaway_torque_nm = 0.20f;
 static const fp32 pitch_breakaway_error_rad = 0.0005236f; // v7.22: 0.03 deg (was 0.0035 rad = 0.2 deg)
+static const fp32 pitch_breakaway_release_rad = 0.0001745f; // v7.31: 0.01 deg 释放门（仅 ramp 激活后）
 static const fp32 pitch_breakaway_speed_radps = 0.05f;
 /* v7.21: 脱困力从 v1 恒定值 0.20 N·m 起步，每个控制周期 +0.01 N·m，直到角度开始变化
  * （|speed|>0.05 或 |error|<0.0035）才复位；上限 1.0 N·m。防止 0.20 脱困力不足时永久卡住。 */
@@ -1671,7 +1672,9 @@ void Gimbal::output()
     const fp32 pitch_error_abs = abs_fp32(pitch_error);
     const fp32 pitch_speed_abs = abs_fp32(gimbal_pitch_motor.speed);
     if (gimbal_mode == GIMBAL_ZERO_FORCE ||
-        pitch_error_abs < pitch_breakaway_error_rad)
+        (pitch_breakaway_ramp_nm > 0.0f
+             ? (pitch_error_abs < pitch_breakaway_release_rad)
+             : (pitch_error_abs < pitch_breakaway_error_rad)))
     {
         pitch_breakaway_ramp_nm = 0.0f;
         pitch_breakaway_still_cnt = 0U;

@@ -1181,9 +1181,9 @@ static void vision_delta_update_runtime(void)
 float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KP, YAW_IMU_RATE_PID_KI, YAW_IMU_RATE_PID_KD,
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
-float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
+float Gimbal_PITCH_SPEED_PID[6] = {10500.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};  /* v7.19: wide2 推荐 speed_kp 1000->10500 */
 
-float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
+float Gimbal_PITCH_IMU_PID[6] = {46.0f, 0.01f, 500.0f, 200.0f, 10.0f, 100.0f};  /* v7.19: wide2 推荐 angle Kp32->46, Kd0->500 */
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。
 float Gimbal_GYRO_PID[6] = {
     YAW_GYRO_PID_KP, YAW_GYRO_PID_KI, YAW_GYRO_PID_KD, YAW_GYRO_PID_KF,
@@ -1812,11 +1812,10 @@ void Gimbal::output()
     }
     else if (gimbal_mode == GIMBAL_FREE)
     {
-        /* v7.18: 在 v7.5 上只把 FREE 摩擦前馈幅值乘 0.5（方向仍看 speed_set 符号，±0.05 死区不变）。
-         * 不改 TOP sweep 的 F 拟合，不改 G、breakaway、PID。检验继电环回路增益减半能否消 5Hz 小抖。 */
+        /* v7.5: FREE 也启用拟合摩擦（方向只看 speed_set 的符号，仍留 ±0.05 死区防静止抖动） */
         const fp32 pitch_ff_theta = fp32_constrain(gimbal_pitch_motor.gyro_angle,
                                                     pitch_ff_theta_min, pitch_ff_theta_max);
-        const fp32 pitch_ff_friction_mag = 0.5f * (pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta);
+        const fp32 pitch_ff_friction_mag = pitch_ff_f0 + pitch_ff_f1 * pitch_ff_theta;
         if (gimbal_pitch_motor.speed_set > pitch_friction_speed_deadband)
         {
             pitch_friction_tor = pitch_ff_friction_mag;

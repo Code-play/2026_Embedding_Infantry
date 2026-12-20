@@ -1264,6 +1264,12 @@ void Gimbal::set_mode()
 
     //拨杆改变模式(在这里修改拨杆值对应的模式)
     switch_control();
+
+    /* [安全补丁 P2] 遥控失联(>1s 无有效帧) -> 云台无力 */
+    if (vt13.is_rc_lost() != 0U)
+    {
+        gimbal_mode = GIMBAL_ZERO_FORCE;
+    }
 }
 
 

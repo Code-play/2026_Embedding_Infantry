@@ -12,6 +12,11 @@
 #define VT13_UART               (&huart7)
 #define VT13_RX_BUFFER_SIZE     21
 
+/* [安全补丁 P2] 遥控失联判定：超过 VT13_RC_LOST_TIMEOUT_MS 没有收到有效帧 = 失联。
+ * VT13 帧周期约 14 ms，但实测存在约 1.09 s 周期、150~260 ms 的帧间隔毛刺；
+ * 阈值取 1 s 跨过毛刺，真失联时底盘/云台强制 ZERO_FORCE（见 chassis/gimbal 的 set_mode）。 */
+#define VT13_RC_LOST_TIMEOUT_MS 1000U
+
 /* 键盘按键偏移定义 */
 #define KEY_PRESSED_OFFSET_W    ((uint16_t)1 << 0)
 #define KEY_PRESSED_OFFSET_S    ((uint16_t)1 << 1)
@@ -125,6 +130,7 @@ class VT13
 public:
     VT13_RC_ctrl_t vt13_rc_ctrl;
     VT13_RC_ctrl_t last_vt13_rc_ctrl;
+    volatile uint32_t last_frame_tick;   /* [P2] 最近一次有效帧的时刻 (HAL_GetTick) */
     
     // 数据接收
     uint8_t Rx_Buffer[VT13_RX_BUFFER_SIZE];
@@ -138,6 +144,9 @@ public:
 
     // 解包函数
     void unpack();
+
+    /* [P2] 遥控是否失联（1 = 失联） */
+    uint8_t is_rc_lost(void);
 };
 
 

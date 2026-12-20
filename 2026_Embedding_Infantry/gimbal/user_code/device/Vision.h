@@ -17,10 +17,12 @@
 #define VISION_SEND_LEN_PACKED 31 // 电控发给视觉：姿态 + 弹速
 #define VISION_READ_LEN_PACKED 34 // 视觉发给电控：v34 delta 控制包
 
+#define VISION_ABS_TIMEOUT_MS 150U 
+
 #define VISION_CTRL_MODE_ABS 0
 #define VISION_CTRL_MODE_DELTA 1
-#define VISION_CTRL_MODE                                                       \
-  VISION_CTRL_MODE_DELTA // 当前主链路：视觉 yaw/pitch 按误差角 delta 使用
+#define VISION_CTRL_MODE  VISION_CTRL_MODE_ABS                                                     \
+ // VISION_CTRL_MODE_DELTA // 当前主链路：视觉 yaw/pitch 按误差角 delta 使用
 
 typedef enum {
   VISION_MANU = 0,

@@ -39,6 +39,7 @@ static uint32_t referee_frame0_tick_ms = 0U; // 记录 0x103 到达时刻，用�
 bool_t top_switch = TOP_SWITCH_DEFAULT;//小陀螺模式开关定义
 bool_t is_sweeping_360 = false;//扫敌模式开关定义
 bool_t auto_switch = false;//自瞄模式开关定义
+bool_t fric_switch = FALSE;//摩擦轮开关定义 默认关 左键单击切换
 
 static void ws2812_frame_set_rgb(uint8_t frame[WS2812_NUM_LEDS * 3], uint16_t index, uint8_t r, uint8_t g, uint8_t b)
 {
@@ -141,9 +142,7 @@ void Communicate::init()
     can_receive.init();
     referee.init_runtime();
     referee_can_assembly_reset();
-#if YAW_SYSID_ENABLE == 0
     vt13.init(VT13_UART, vt13.Rx_Buffer, VT13_RX_BUFFER_SIZE);
-#endif
 	imu.init(IMU_UART,g_uart_rx_buf,g_decode_data,IMU_RX_BUFFER_SIZE);
 	vision.init(VISION_UART,vision.Rx_Buffer, VISION_RX_BUFFER_SIZE);
 	serialplot.init(SERIALPLOT_UART);
@@ -348,7 +347,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		
 	 }
 
-#if YAW_SYSID_ENABLE == 0
 	if (huart->Instance == UART_VT13)
 	{
 		
@@ -369,9 +367,23 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 			//鼠标R键单击事件，切换自瞄模式状态
 			auto_switch = !auto_switch;
 		}
+		if (vt13.last_vt13_rc_ctrl.rc.left_button == 1 && vt13.vt13_rc_ctrl.rc.left_button == 0)
+		{
+			// 左键单击切换摩擦轮开关：无力模式(mode_sw==0)只允许关，不允许开
+			if (fric_switch == FALSE)
+			{
+				if (vt13.vt13_rc_ctrl.rc.mode_sw != 0)
+				{
+					fric_switch = TRUE;
+				}
+			}
+			else
+			{
+				fric_switch = FALSE;
+			}
+		}
 		HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	}
-#endif
 
 	if(huart->Instance == USART10)
 		{
@@ -383,12 +395,10 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {	
-	#if YAW_SYSID_ENABLE == 0
 	if (huart->Instance == UART_VT13){
 	HAL_UARTEx_ReceiveToIdle_DMA(VT13_UART, vt13.Rx_Buffer, vt13.Rx_Buffer_Size);
 	__HAL_DMA_DISABLE_IT(huart->hdmarx, DMA_IT_HT);  // 禁用半传输中断
 	}
-	#endif
 	if(huart->Instance == USART10)
 	{
 		HAL_UARTEx_ReceiveToIdle_DMA(huart, imu.Rx_Buffer_1 , imu.Rx_Buffer_Size);

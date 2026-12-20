@@ -33,5 +33,6 @@ extern Serialplot serialplot;
 extern bool_t top_switch;
 extern bool_t is_sweeping_360;
 extern bool_t auto_switch;
+extern bool_t fric_switch;
 
 #endif

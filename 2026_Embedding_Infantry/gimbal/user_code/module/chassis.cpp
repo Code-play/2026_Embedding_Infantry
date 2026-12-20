@@ -175,6 +175,12 @@ void Chassis::set_mode()
     {
         chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     }
+
+    /* [安全补丁 P2] 遥控失联(>1s 无有效帧) -> 底盘无力（配合 P1：无力档会真正清零四轮目标） */
+    if (vt13.is_rc_lost() != 0U)
+    {
+        chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
+    }
 }
 
 
@@ -594,6 +600,11 @@ void Chassis::set_contorl()
     }
     else
     {
+        /* [安全补丁 P1] 无力档必须显式清零 setpoint：否则麦轮反解沿用上一次的设定，
+         * 表现是「拨下档底盘不停」（D20；2026-10-24 核对实机源码确认此缺陷存在）。 */
+        x.speed_set = 0.0f;
+        y.speed_set = 0.0f;
+        z.speed_set = 0.0f;
         clear_top_tune_debug();
     }
 

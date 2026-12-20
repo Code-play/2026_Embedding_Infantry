@@ -7,6 +7,7 @@ void VT13::init(UART_HandleTypeDef *huart, uint8_t *Rx_buf, uint16_t Rx_buf_size
 {
     this->Rx_Buffer_Size = Rx_buf_size;
     UART_Init(huart, this->Rx_Buffer, this->Rx_Buffer_Size);
+    this->last_frame_tick = HAL_GetTick();   /* [P2] 上电即开始计时，收到帧前算失联 */
 }
 
 const VT13_RC_ctrl_t *VT13::get_vt13_remote_control_point()
@@ -27,6 +28,7 @@ void VT13::unpack()
     // 检查帧头和CRC校验
     if(Rx_Buffer[0] == 0xa9 && Rx_Buffer[1] == 0x53 && verify_CRC16_check_sum(Rx_Buffer, 21)) 
     {
+        this->last_frame_tick = HAL_GetTick();   /* [P2] 只有 CRC 通过的帧才算在线 */
         // 解析通道0值
         vt13_rc_ctrl.rc.ch[0] = (Rx_Buffer[2] | (Rx_Buffer[3] << 8)) & 0x07ff;
         // 解析通道1值
@@ -75,4 +77,16 @@ void VT13::unpack()
         vt13_rc_ctrl.rc.ch[3] -= RC_CH_VALUE_OFFSET;
         vt13_rc_ctrl.rc.wheel -= RC_CH_VALUE_OFFSET;
     }
+}
+
+
+uint8_t VT13::is_rc_lost(void)
+{
+    /* [安全补丁 P2] 150 ms 无有效帧即判失联（帧周期约 14 ms 的 10 倍余量） */
+    if ((HAL_GetTick() - this->last_frame_tick) > (uint32_t)VT13_RC_LOST_TIMEOUT_MS)
+    {
+        return 1U;
+    }
+
+    return 0U;
 }

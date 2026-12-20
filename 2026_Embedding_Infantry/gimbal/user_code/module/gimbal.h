@@ -11,13 +11,13 @@
 
 
 // /*------------------------速度环pid-----------------------------*/
-// // yaw 速度环
-#define YAW_SPEED_PID_KP 1600.0f //
-#define YAW_SPEED_PID_KI 0.0f
-#define YAW_SPEED_PID_KD 0.0f
-#define YAW_SPEED_PID_KF 0.0f
-#define YAW_SPEED_PID_MAX_IOUT 0.0f
-#define YAW_SPEED_PID_MAX_OUT 4000.0f //15000
+// yaw IMU角速度内环：反馈单位 rad/s，参数仅供 yaw_imu_rate_pid 使用。
+#define YAW_IMU_RATE_PID_KP 800.0f //
+#define YAW_IMU_RATE_PID_KI 12.000f
+#define YAW_IMU_RATE_PID_KD 50.0f
+#define YAW_IMU_RATE_PID_KF 100.0f
+#define YAW_IMU_RATE_PID_MAX_IOUT 2500.0f
+#define YAW_IMU_RATE_PID_MAX_OUT 15000.0f //15000
 
 // // pitch 速度环
 // #define PITCH_SPEED_PID_KP 3333.0f // 2900
@@ -27,34 +27,31 @@
 // #define PITCH_SPEED_PID_MAX_IOUT 10.0f
 // #define PITCH_SPEED_PID_MAX_OUT 20000.0f //15000
 
-// /*------------------------------陀螺仪PID------------------------*/
-// // yaw轴陀螺仪PID 由陀螺仪角度控制
-// #define YAW_GYRO_PID_KP 35.0f
-// #define YAW_GYRO_PID_KI 0.1f
-// #define YAW_GYRO_PID_KD 600.0f
-// #define YAW_GYRO_PID_KF 0.0f
-// #define YAW_GYRO_PID_MAX_IOUT 0.2f
-// #define YAW_GYRO_PID_MAX_OUT 120.0f
-
-
-
-// /*------------------------------姿态/位置PID------------------------*/
-// yaw 内层反馈使用编码器角；pitch 只使用编码器角，目标与限位都在编码器域。
-#define YAW_ENCODE_PID_KP 16.0f
-#define YAW_ENCODE_PID_KI 0.0f
-#define YAW_ENCODE_PID_KD 3.0f
-#define YAW_ENCODE_PID_KF 100.0f
-#define YAW_ENCODE_PID_MAX_IOUT 0.0f
-#define YAW_ENCODE_PID_MAX_OUT 24.0f
-
-
+// yaw IMU 角度外环：目标 gyro_angle_set、反馈 gyro_angle（rad），输出 speed_set（rad/s）。
+// 初值沿用原位置环的 Kp/限幅；先关闭积分、微分和目标增量前馈，再按实机调节。
+#define YAW_GYRO_PID_KP 11.0f
+#define YAW_GYRO_PID_KI 0.003f
+#define YAW_GYRO_PID_KD 0.0f
+#define YAW_GYRO_PID_KF 400.0f
+#define YAW_GYRO_PID_MAX_IOUT 800.0f
+#define YAW_GYRO_PID_MAX_OUT 15000.0f
 
 #define PITCH_MAX_ANGLE 0.22f
 #define PITCH_MIN_ANGLE -0.27f
+//等待实测
+#define PITCH_IMU_MAX_ANGLE 0.30f
+#define PITCH_IMU_MIN_ANGLE -0.40f
 
 // IMU yaw 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
 #define GIMBAL_IMU_YAW_SIGN 1.0f
 #define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
+// yaw 欧拉角速度换算的分母保护，仅用于接近俯仰 +/-90 度的奇异区。
+#define GIMBAL_IMU_YAW_RATE_MIN_COS_PITCH 0.1f
+
+#define GIMBAL_IMU_PITCH_SIGN 1.0f
+#define GIMBAL_IMU_PITCH_OFFSET_RAD 0.0f
+#define GIMBAL_IMU_PITCH_CTRL_SIGN (-1.0f)
+
 // 视觉 pitch 误差映射到编码器增量。若 pitch 接管越追越偏，只翻这里。
 #define VISION_PITCH_TO_ENCODER_SIGN 1.0f
 // 编码器 pitch 上报视觉的零位修正。若视觉弹道需要俯仰零点，调这里。
@@ -69,10 +66,19 @@
 #define YAW_FRICTION_COMP_MAX 0.3f // 初始给0，由用户逐步增加测试 (例如 200, 500)
 #define YAW_FRICTION_SPEED_DEADBAND 0.1f // 速度死区，防止静止时高频抖动
 #define TOP_YAW_FF_TEST_ENABLE 1U
-#define TOP_MANUAL_TAKEOVER_GYRO_ERROR_MAP_RATIO 1.0f
-#define TOP_MANUAL_GYRO_ERROR_MAP_RATIO 1.0f
-#define TOP_TAKEOVER_GYRO_ERROR_MAP_RATIO 0.75f
-#define TOP_GYRO_ERROR_MAP_RATIO 1.0f
+
+// TOP 编码器区间增益调度。置 0 恢复本次改动前的控制行为。
+#define TOP_YAW_SECTOR_BOOST_ENABLE 1U
+#define TOP_YAW_SECTOR_START_RAD 0.6f
+#define TOP_YAW_SECTOR_END_RAD (-2.9f)
+#define TOP_YAW_SECTOR_BLEND_RAD 0.20f
+#define TOP_YAW_SECTOR_RAMP_TIME_S 0.020f
+#define TOP_YAW_SECTOR_ANGLE_KP_SCALE 1.25f  //1.25
+#define TOP_YAW_SECTOR_RATE_KP_SCALE 1.60f  //1.8
+#define TOP_YAW_SECTOR_HOLD_ERROR_RAD 0.0015f
+
+// 调试器观察：0=原参数，1=区间内完整增强。
+extern fp32 top_yaw_sector_weight;
 
 //云台双轴遥控器通道定义
 #define YAW_CHANNEL 0
@@ -120,7 +126,9 @@ public:
     bool_t is_shoot;
 
     //Imu imu;
-    DM_Motor gimbal_yaw_motor;   //云台yaw电机数据
+    DM_Motor gimbal_yaw_motor;   //云台yaw电机数据，speed 始终为电机回传速度
+    fp32 yaw_imu_rate_radps;     //姿态换算得到的世界 yaw 角速度，供 yaw 速度环使用
+    Pid yaw_imu_rate_pid;        //IMU yaw 角速度内环，输出到 yaw 电机 speed_set
     DM_Motor gimbal_pitch_motor; //云台pitch电机数据
 
     //First_high_pass_filter gimbal_yaw_high_pass_filter;   //云台yaw电机一阶高通滤波
@@ -151,7 +159,7 @@ public:
 
     /***************************(C) GIMBAL control *******************************/
     void gimbal_top_control(fp32 *yaw, fp32 *pitch);    //陀螺仪模式
-    void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //编码器模式
+    void gimbal_free_control(fp32 *yaw, fp32 *pitch);       //自由模式（IMU 角度外环）
     fp32 gimbal_free_angle_limit(fp32 angle); //自由模式下的角度限幅
     void gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch); //遥控器控制云台角度增量
     //常用函数

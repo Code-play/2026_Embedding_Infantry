@@ -19,6 +19,8 @@
 
 #define VISION_ABS_TIMEOUT_MS 150U 
 
+#define VISION_BULLET_SPEED_FALLBACK_MPS 21.0f
+
 #define VISION_CTRL_MODE_ABS 0
 #define VISION_CTRL_MODE_DELTA 1
 #define VISION_CTRL_MODE  VISION_CTRL_MODE_ABS                                                     \

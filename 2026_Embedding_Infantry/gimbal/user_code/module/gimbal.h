@@ -45,6 +45,12 @@
 // IMU yaw 欧拉角映射到云台控制坐标系。实车方向或安装零位不一致时，只调这里。
 #define GIMBAL_IMU_YAW_SIGN 1.0f
 #define GIMBAL_IMU_YAW_OFFSET_RAD 0.0f
+// 视觉 ABS 接管的 yaw 角度环设定值偏置（rad，正值 = 逆时针/向左）。
+// 只加在视觉 yaw 目标角上（不改反馈、不改手动），用于标定枪管-相机 yaw 装配误差。
+// 2026-12-21 二分标定结果：+0.57° 时 5 m 靶 yaw 基本正中。二分时可用 SWD 改 vision_yaw_angle_bias_rad。
+// 单位 rad：0.57 deg = 0.009948377 rad。
+#define VISION_YAW_ANGLE_BIAS_RAD 0.009948377f
+extern volatile fp32 vision_yaw_angle_bias_rad;
 // yaw 欧拉角速度换算的分母保护，仅用于接近俯仰 +/-90 度的奇异区。
 #define GIMBAL_IMU_YAW_RATE_MIN_COS_PITCH 0.1f
 

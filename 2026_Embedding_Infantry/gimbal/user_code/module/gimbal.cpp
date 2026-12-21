@@ -156,6 +156,10 @@ static fp32 abs_fp32(fp32 value)
 
 fp32 top_yaw_sector_weight = 0.0f;
 
+/* 视觉 ABS 接管的 yaw 角度环设定值偏置（rad）。用于二分标定枪管-相机 yaw 装配误差；
+ * 标定期间由 SWD 直接写这个全局变量，量程/符号规则见 gimbal.h。 */
+volatile fp32 vision_yaw_angle_bias_rad = VISION_YAW_ANGLE_BIAS_RAD;
+
 static void update_top_yaw_sector_weight(void)
 {
 #if TOP_YAW_SECTOR_BOOST_ENABLE
@@ -1861,7 +1865,8 @@ void Gimbal::gimbal_rc_to_control_angle(fp32 *yaw, fp32 *pitch)
 	       fp32 vision_pitch_set = 0.0f;
 	       vision.vision_get_angle(&vision_yaw_set, &vision_pitch_set);
 	       gimbal_yaw_motor.gyro_angle_set =
-	           rad_format(GIMBAL_IMU_YAW_SIGN * vision_yaw_set + GIMBAL_IMU_YAW_OFFSET_RAD);
+	           rad_format(GIMBAL_IMU_YAW_SIGN * vision_yaw_set + GIMBAL_IMU_YAW_OFFSET_RAD +
+	                      vision_yaw_angle_bias_rad);
 
                
             const fp32 pitch_target_raw =

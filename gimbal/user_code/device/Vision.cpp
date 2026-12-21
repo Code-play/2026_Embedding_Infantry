@@ -70,8 +70,15 @@ void Vision::send()
   
     this->vision_send_data.CmdID = 0x01; // 敌方颜色/模式占位
 
-    this->vision_send_data.speed = referee.initial_speed;  
-    this->vision_send_data.speed = 25.0f; // 测试用，固定射速 25 m/s
+    /* v7.65: 裁判系统弹速有效(在线且在合理范围)时用裁判值，无效时兜底实测 18 m/s。
+     * (原 25.0f 固定测试值在 5 m 会少补约 2.1° -> 明显偏下) */
+    const fp32 referee_bullet_speed = referee.initial_speed;
+    const uint8_t referee_bullet_speed_valid =
+        (referee.online == TRUE && referee_bullet_speed >= 1.0f &&
+         referee_bullet_speed <= 40.0f) ? 1U : 0U;
+    this->vision_send_data.speed =
+        (referee_bullet_speed_valid != 0U) ? referee_bullet_speed
+                                            : VISION_BULLET_SPEED_FALLBACK_MPS;
 
     this->vision_send_data.yaw = ANGLE_TO_RAD * imu_info->yaw;
     // this->vision_send_data.pitch =

@@ -102,21 +102,6 @@ static fp32 top_ff_adapt_prev_th = 0.0f;
 static uint8_t top_ff_adapt_init = 0U;
 static uint8_t yaw_bias_hold_latched = 0U;
 static uint8_t yaw_free_hold_latched = 0U;
-/* v7.78 (test-only, 扫频完移除): 手柄相机键 right_button 上升沿 → yaw 宽频 log chirp 0.5→10 Hz / 30 s，只 FREE。
- * set = base + A(f) sin(phi(t)); base=触发时 gyro_angle_set; f(t)=f0*(f1/f0)^(t/T);
- * phi(t)=k*((f1/f0)^(t/T)-1), k=2*pi*f0*T/ln(f1/f0)=31.4606 (T=30 s, f0=0.5, f1=10)。
- * 幅度：f<=3.11 Hz 用 3 deg；更高频按等角加速度 alpha_max=20 rad/s^2 收窄 A=alpha_max/(2*pi*f)^2
- * (10 Hz → 0.290 deg)，避免 yaw 高速摆动打满 4 N·m 限幅。扫完恢复 base。 */
-static const fp32 yaw_chirp_f0_hz = 0.5f;
-static const fp32 yaw_chirp_f1_hz = 10.0f;
-static const uint32_t yaw_chirp_dur_ms = 30000U;
-static const fp32 yaw_chirp_k = 31.4606f;
-static const fp32 yaw_chirp_amp_max_rad = 0.05235988f;   /* 3 deg */
-static const fp32 yaw_chirp_accel_max_radps2 = 20.0f;
-static uint8_t yaw_chirp_active = 0U;
-static uint32_t yaw_chirp_start_ms = 0U;
-static uint8_t yaw_chirp_btn_prev = 1U;   /* 上电先当作已按，必须先看到松开才接受按下沿，防误触发 */
-static fp32 yaw_chirp_base_rad = 0.0f;
 static uint8_t vision_yaw_settled_latched = 0U;
 static uint8_t vision_yaw_settled_cycles = 0U;
 static fp32 vision_yaw_control_delta_filtered_rad = 0.0f;
@@ -1324,15 +1309,6 @@ void Gimbal::switch_control()
     {
         gimbal_mode = GIMBAL_ZERO_FORCE;
     }
-    if (gimbal_mode != GIMBAL_FREE)
-    {
-        if (yaw_chirp_active != 0U)
-        {
-            yaw_chirp_active = 0U;
-            gimbal_yaw_motor.gyro_angle_set = rad_format(yaw_chirp_base_rad);
-        }
-        yaw_chirp_btn_prev = 1U;
-    }
 }
 
 
@@ -1413,47 +1389,6 @@ void Gimbal::gimbal_free_control(fp32 *yaw, fp32 *pitch)
     gimbal_pitch_motor.set(constrain_pitch_imu_angle(gimbal_pitch_motor.gyro_angle_set + *pitch), GYRO_ANGLE);
 
     gimbal_yaw_motor.set(rad_format(gimbal_yaw_motor.gyro_angle_set + *yaw), GYRO_ANGLE);
-
-    /* v7.78 (test-only): 手柄相机键 right_button 上升沿 → yaw 宽频 log chirp 0.5→10 Hz / 30 s，只 FREE。 */
-    {
-        const uint8_t chirp_btn = (gimbal_RC->rc.right_button != 0U) ? 1U : 0U;
-        const uint32_t chirp_now = HAL_GetTick();
-        if (yaw_chirp_active == 0U)
-        {
-            if (chirp_btn != 0U && yaw_chirp_btn_prev == 0U)
-            {
-                yaw_chirp_active = 1U;
-                yaw_chirp_start_ms = chirp_now;
-                yaw_chirp_base_rad = gimbal_yaw_motor.gyro_angle_set;
-            }
-        }
-        if (yaw_chirp_active != 0U)
-        {
-            const uint32_t el = chirp_now - yaw_chirp_start_ms;
-            if (el < yaw_chirp_dur_ms)
-            {
-                const fp32 tsec = (fp32)el * 0.001f;
-                const fp32 ratio = yaw_chirp_f1_hz / yaw_chirp_f0_hz;
-                const fp32 x = powf(ratio, tsec / ((fp32)yaw_chirp_dur_ms * 0.001f));
-                const fp32 f_hz = yaw_chirp_f0_hz * x;
-                const fp32 w = 2.0f * PI * f_hz;
-                fp32 amp_rad = yaw_chirp_amp_max_rad;
-                const fp32 amp_acc = yaw_chirp_accel_max_radps2 / (w * w);
-                if (amp_acc < amp_rad)
-                {
-                    amp_rad = amp_acc;
-                }
-                const fp32 phase = yaw_chirp_k * (x - 1.0f);
-                gimbal_yaw_motor.gyro_angle_set = rad_format(yaw_chirp_base_rad + amp_rad * sinf(phase));
-            }
-            else
-            {
-                yaw_chirp_active = 0U;
-                gimbal_yaw_motor.gyro_angle_set = rad_format(yaw_chirp_base_rad);
-            }
-        }
-        yaw_chirp_btn_prev = chirp_btn;
-    }
 
 }
 
@@ -1552,7 +1487,7 @@ void Gimbal::solve()
             gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
             if (yaw_free_hold_entered != 0U)
             {
-                /* v7.77: 进入 FREE 保持时清速度环积分历史；保持期间误差≈0，积分不再卷绕。
+                /* v7.77: 进入 FREE 保持时清速度环积分历史（v7.78 实测表明保持期间仍会因 rate 偏置卷绕，v7.79 起改为每周期冻结）。
                  * 本周期后续 pid_calc 仍会按 speed_set=0 与实际角速度做 P/D 制动。 */
                 yaw_imu_rate_pid.align_state_to_current();
             }
@@ -1577,6 +1512,18 @@ void Gimbal::solve()
         yaw_imu_rate_pid.data.Kp = base_rate_kp *
             (1.0f + top_yaw_sector_weight * (TOP_YAW_SECTOR_RATE_KP_SCALE - 1.0f));
         gimbal_yaw_motor.current_give = yaw_imu_rate_pid.pid_calc();
+        if (yaw_hold_active != 0U)
+        {
+            /* v7.79: 保持期间冻结速度环积分。v7.78 扫频后静止段实测：保持 20 s 内
+             * yaw_imu_rate_radps 的 +0.003 rad/s 偏置被 Ki=12 每周期积分成 −0.44 N·m，
+             * 达到静摩擦脱开阈值后滑移 0.147°（err −0.03→+0.125°）。
+             * 这里每周期清零 Iout 并按 P+D+F 重算输出：保持期间只保留 P/D 制动，不再卷绕。 */
+            yaw_imu_rate_pid.data.Iout = 0.0f;
+            yaw_imu_rate_pid.data.out = fp32_constrain(
+                yaw_imu_rate_pid.data.Pout + yaw_imu_rate_pid.data.Dout + yaw_imu_rate_pid.data.Fout,
+                -yaw_imu_rate_pid.data.max_out, yaw_imu_rate_pid.data.max_out);
+            gimbal_yaw_motor.current_give = yaw_imu_rate_pid.data.out;
+        }
         yaw_imu_rate_pid.data.Kp = base_rate_kp;
 
         gimbal_pitch_motor.solve(GYRO_ANGLE);
@@ -2039,3 +1986,4 @@ fp32 Gimbal::angle_to_rad(fp32 angle)
 {
     return angle * PI / 180.0f;
 }
+

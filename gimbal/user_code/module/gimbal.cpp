@@ -27,6 +27,13 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
+/* v7.77: FREE 也启用保持死区（滞环），思路与 TOP 保持一致，阈值与 startup bias 锁存同量级：
+ * 进 0.001 rad(0.057 deg)/0.03 rad/s，退 0.003 rad(0.172 deg)/0.06 rad/s。
+ * 目的：静摩擦下小误差时不让角度/速度积分继续卷绕，消除“粘住→突然脱开”的粘滑极限环。 */
+static const fp32 yaw_free_hold_enter_error_rad = 0.001f;
+static const fp32 yaw_free_hold_exit_error_rad = 0.003f;
+static const fp32 yaw_free_hold_enter_speed_radps = 0.03f;
+static const fp32 yaw_free_hold_exit_speed_radps = 0.06f;
 const fp32 vision_yaw_static_bias_nm = 0.0f;
 const fp32 vision_yaw_static_enter_error_rad = 0.010f;
 const fp32 vision_yaw_static_full_error_rad = 0.030f;
@@ -94,6 +101,7 @@ static fp32 top_ff_adapt_acc_c[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 static fp32 top_ff_adapt_prev_th = 0.0f;
 static uint8_t top_ff_adapt_init = 0U;
 static uint8_t yaw_bias_hold_latched = 0U;
+static uint8_t yaw_free_hold_latched = 0U;
 static uint8_t vision_yaw_settled_latched = 0U;
 static uint8_t vision_yaw_settled_cycles = 0U;
 static fp32 vision_yaw_control_delta_filtered_rad = 0.0f;
@@ -1439,13 +1447,50 @@ void Gimbal::solve()
          * 不动作；扇区增强区一直用 0.0015 rad 且无自激，故把基准收紧到同一量级。 */
         const fp32 top_hold_error = 0.002f +
             top_yaw_sector_weight * (TOP_YAW_SECTOR_HOLD_ERROR_RAD - 0.002f);
-        if (gimbal_mode == GIMBAL_TOP &&
-        vision_mpc_feedforward_active() == 0U &&
-        abs_fp32(gyro_error) <= top_hold_error)
+        uint8_t yaw_hold_active = 0U;
+        uint8_t yaw_free_hold_entered = 0U;
+        if (gimbal_mode == GIMBAL_FREE)
+        {
+            /* v7.77: FREE 保持死区（滞环），见文件顶部常量说明。 */
+            const fp32 rate_abs = abs_fp32(yaw_imu_rate_radps);
+            const fp32 err_abs = abs_fp32(gyro_error);
+            if (yaw_free_hold_latched == 0U)
+            {
+                if (err_abs <= yaw_free_hold_enter_error_rad &&
+                    rate_abs <= yaw_free_hold_enter_speed_radps)
+                {
+                    yaw_free_hold_latched = 1U;
+                    yaw_free_hold_entered = 1U;
+                }
+            }
+            else if (err_abs >= yaw_free_hold_exit_error_rad ||
+                     rate_abs >= yaw_free_hold_exit_speed_radps)
+            {
+                yaw_free_hold_latched = 0U;
+            }
+            yaw_hold_active = yaw_free_hold_latched;
+        }
+        else
+        {
+            yaw_free_hold_latched = 0U;
+            if (gimbal_mode == GIMBAL_TOP &&
+                vision_mpc_feedforward_active() == 0U &&
+                abs_fp32(gyro_error) <= top_hold_error)
+            {
+                yaw_hold_active = 1U;
+            }
+        }
+        if (yaw_hold_active != 0U)
         {
             // 增强区缩小保持死区，使轻微偏移也能由角度环纠正。
             gimbal_yaw_motor.speed_set = 0.0f;
             gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
+            if (yaw_free_hold_entered != 0U)
+            {
+                /* v7.77: 进入 FREE 保持时清速度环积分历史；保持期间误差≈0，积分不再卷绕。
+                 * 本周期后续 pid_calc 仍会按 speed_set=0 与实际角速度做 P/D 制动。 */
+                yaw_imu_rate_pid.align_state_to_current();
+            }
         }
         else
         {
@@ -1475,6 +1520,7 @@ void Gimbal::solve()
     {
         // GIMBAL_ZERO_FORCE：不经过 gimbal_rc_to_control_angle()/vision_delta_update_runtime()，
         // 这里兜底清空 quintic，避免长时间无力后残留旧轨迹。
+        yaw_free_hold_latched = 0U;
         quintic_reset(&quintic_yaw);
         quintic_reset(&quintic_pitch);
     }

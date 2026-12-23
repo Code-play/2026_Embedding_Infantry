@@ -49,8 +49,9 @@
 // 只加在视觉 yaw 目标角上（不改反馈、不改手动），用于标定枪管-相机 yaw 装配误差。
 // 2026-12-21 二分标定结果：+0.57° 时 5 m 靶 yaw 基本正中。二分时可用 SWD 改 vision_yaw_angle_bias_rad。
 // 2026-12-23 晚经 0.30° -> 0.43° -> 0.46° 逐档左调后，22:55 用户要求：yaw 偏置调回 0.57°（恢复 12-21 二分值）。
-// 单位 rad：0.57 deg = 0.009948377 rad。
-#define VISION_YAW_ANGLE_BIAS_RAD 0.009948377f
+// 2026-12-24 视觉侧 1° yaw 偏移已回正；用户要求电控侧静态偏置清零（0.57° -> 0°）。
+// 单位 rad：0.57 deg = 0.009948377 rad；清零后为 0.0f。
+#define VISION_YAW_ANGLE_BIAS_RAD 0.0f
 extern volatile fp32 vision_yaw_angle_bias_rad;
 // yaw 欧拉角速度换算的分母保护，仅用于接近俯仰 +/-90 度的奇异区。
 #define GIMBAL_IMU_YAW_RATE_MIN_COS_PITCH 0.1f

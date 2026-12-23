@@ -90,7 +90,10 @@ const fp32 top_ff_adapt_g_mag[4] = {3.34f, 4.36f, 3.22f, 2.80f};
 const fp32 top_ff_adapt_g_phase[4] = {-2.857f, 2.373f, 1.410f, 0.366f};
 const fp32 top_ff_adapt_limit_nm[4] = {0.6f, 0.6f, 0.6f, 0.15f};
 const fp32 top_ff_adapt_min_err_deg = 0.02f;
-const fp32 top_ff_adapt_guard_err_rad = 0.05f;
+/* v7.81: 学习门限 0.05 -> 0.15 rad (8.6 deg)。v7.80 小陀螺日志：稳态误差尖峰 6.2 deg，
+ * 0.05 rad (2.9 deg) 门限把一次/二次谐波残差频繁清掉，ATFF 一次整转都没学成。
+ * 0.15 rad 仍大于稳态最大误差 0.109 rad、小于切 TOP 入口瞬态 0.226 rad，学习不会被入口瞬态污染。 */
+const fp32 top_ff_adapt_guard_err_rad = 0.15f;
 const fp32 top_ff_ramp_s = 0.15f;
 fp32 top_ff_dyn_a[4] = {-0.2613f, -0.0176f, +0.0095f, 0.0f};
 fp32 top_ff_dyn_b[4] = {+0.1626f, +0.0231f, +0.0296f, 0.0f};
@@ -1986,4 +1989,3 @@ fp32 Gimbal::angle_to_rad(fp32 angle)
 {
     return angle * PI / 180.0f;
 }
-

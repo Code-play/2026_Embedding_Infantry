@@ -90,10 +90,8 @@ const fp32 top_ff_adapt_g_mag[4] = {3.34f, 4.36f, 3.22f, 2.80f};
 const fp32 top_ff_adapt_g_phase[4] = {-2.857f, 2.373f, 1.410f, 0.366f};
 const fp32 top_ff_adapt_limit_nm[4] = {0.6f, 0.6f, 0.6f, 0.15f};
 const fp32 top_ff_adapt_min_err_deg = 0.02f;
-/* v7.81: 学习门限 0.05 -> 0.15 rad (8.6 deg)。v7.80 小陀螺日志：稳态误差尖峰 6.2 deg，
- * 0.05 rad (2.9 deg) 门限把一次/二次谐波残差频繁清掉，ATFF 一次整转都没学成。
- * 0.15 rad 仍大于稳态最大误差 0.109 rad、小于切 TOP 入口瞬态 0.226 rad，学习不会被入口瞬态污染。 */
-const fp32 top_ff_adapt_guard_err_rad = 0.15f;
+/* v7.82: 恢复学习门限 0.05 rad（v7.81 放宽到 0.15 rad 仅作对照；本版先单独验证“积分冻结仅限 FREE”）。 */
+const fp32 top_ff_adapt_guard_err_rad = 0.05f;
 const fp32 top_ff_ramp_s = 0.15f;
 fp32 top_ff_dyn_a[4] = {-0.2613f, -0.0176f, +0.0095f, 0.0f};
 fp32 top_ff_dyn_b[4] = {+0.1626f, +0.0231f, +0.0296f, 0.0f};
@@ -1515,12 +1513,16 @@ void Gimbal::solve()
         yaw_imu_rate_pid.data.Kp = base_rate_kp *
             (1.0f + top_yaw_sector_weight * (TOP_YAW_SECTOR_RATE_KP_SCALE - 1.0f));
         gimbal_yaw_motor.current_give = yaw_imu_rate_pid.pid_calc();
-        if (yaw_hold_active != 0U)
+        if (gimbal_mode == GIMBAL_FREE && yaw_hold_active != 0U)
         {
-            /* v7.79: 保持期间冻结速度环积分。v7.78 扫频后静止段实测：保持 20 s 内
+            /* v7.79/v7.82: 保持期间冻结速度环积分，仅限 FREE 保持。v7.78 扫频后静止段实测：保持 20 s 内
              * yaw_imu_rate_radps 的 +0.003 rad/s 偏置被 Ki=12 每周期积分成 −0.44 N·m，
              * 达到静摩擦脱开阈值后滑移 0.147°（err −0.03→+0.125°）。
-             * 这里每周期清零 Iout 并按 P+D+F 重算输出：保持期间只保留 P/D 制动，不再卷绕。 */
+             * 这里每周期清零 Iout 并按 P+D+F 重算输出：保持期间只保留 P/D 制动，不再卷绕。
+             * v7.82: v7.79 的 yaw_hold_active 同时覆盖 TOP 保持（阈值 0.002 rad），会把自转时
+             * 顶住扰动的速度环积分每转清一次 → v7.80 小陀螺日志出现每转 6° 锯齿。
+             * 现在只在 gimbal_mode==GIMBAL_FREE 冻结；TOP 保持恢复 ATFF 原行为：
+             * speed_set=0 + 角度环对齐，速度环 pid_calc 照常积分，不冻结不清 Iout。 */
             yaw_imu_rate_pid.data.Iout = 0.0f;
             yaw_imu_rate_pid.data.out = fp32_constrain(
                 yaw_imu_rate_pid.data.Pout + yaw_imu_rate_pid.data.Dout + yaw_imu_rate_pid.data.Fout,

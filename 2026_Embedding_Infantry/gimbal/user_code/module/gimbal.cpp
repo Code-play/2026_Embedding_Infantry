@@ -27,6 +27,13 @@ const fp32 yaw_bias_fade_knee_scale = 0.80f;
 const fp32 yaw_bias_hold_enter_error_rad = 0.001f;
 const fp32 yaw_bias_hold_exit_error_rad = 0.003f;
 const fp32 yaw_bias_hold_speed_radps = 0.03f;
+/* v7.77: FREE 也启用保持死区（滞环），思路与 TOP 保持一致，阈值与 startup bias 锁存同量级：
+ * 进 0.001 rad(0.057 deg)/0.03 rad/s，退 0.003 rad(0.172 deg)/0.06 rad/s。
+ * 目的：静摩擦下小误差时不让角度/速度积分继续卷绕，消除“粘住→突然脱开”的粘滑极限环。 */
+static const fp32 yaw_free_hold_enter_error_rad = 0.001f;
+static const fp32 yaw_free_hold_exit_error_rad = 0.003f;
+static const fp32 yaw_free_hold_enter_speed_radps = 0.03f;
+static const fp32 yaw_free_hold_exit_speed_radps = 0.06f;
 const fp32 vision_yaw_static_bias_nm = 0.0f;
 const fp32 vision_yaw_static_enter_error_rad = 0.010f;
 const fp32 vision_yaw_static_full_error_rad = 0.030f;
@@ -83,6 +90,7 @@ const fp32 top_ff_adapt_g_mag[4] = {3.34f, 4.36f, 3.22f, 2.80f};
 const fp32 top_ff_adapt_g_phase[4] = {-2.857f, 2.373f, 1.410f, 0.366f};
 const fp32 top_ff_adapt_limit_nm[4] = {0.6f, 0.6f, 0.6f, 0.15f};
 const fp32 top_ff_adapt_min_err_deg = 0.02f;
+/* v7.82: 恢复学习门限 0.05 rad（v7.81 放宽到 0.15 rad 仅作对照；本版先单独验证“积分冻结仅限 FREE”）。 */
 const fp32 top_ff_adapt_guard_err_rad = 0.05f;
 const fp32 top_ff_ramp_s = 0.15f;
 fp32 top_ff_dyn_a[4] = {-0.2613f, -0.0176f, +0.0095f, 0.0f};
@@ -94,6 +102,7 @@ static fp32 top_ff_adapt_acc_c[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 static fp32 top_ff_adapt_prev_th = 0.0f;
 static uint8_t top_ff_adapt_init = 0U;
 static uint8_t yaw_bias_hold_latched = 0U;
+static uint8_t yaw_free_hold_latched = 0U;
 static uint8_t vision_yaw_settled_latched = 0U;
 static uint8_t vision_yaw_settled_cycles = 0U;
 static fp32 vision_yaw_control_delta_filtered_rad = 0.0f;
@@ -1141,8 +1150,8 @@ static void vision_delta_update_runtime(void)
 float Gimbal_YAW_IMU_RATE_PID[6] = {
     YAW_IMU_RATE_PID_KP, YAW_IMU_RATE_PID_KI, YAW_IMU_RATE_PID_KD,
     YAW_IMU_RATE_PID_KF, YAW_IMU_RATE_PID_MAX_IOUT, YAW_IMU_RATE_PID_MAX_OUT};
-/* v7.49: 2000 抖 → 退到 speedKp 1500 (ks=1.5) 试中间档 */
-float Gimbal_PITCH_SPEED_PID[6] = {1500.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
+/* v7.49: 2000 抖 → 退到 speedKp 1500 (ks=1.5) 试中间档；v7.71: 1500→1000 消饱和极限环 */
+float Gimbal_PITCH_SPEED_PID[6] = {1000.0f, 0.0f, 10.0f, 000.0f, 1.0f, 3500.0f};
 
 float Gimbal_PITCH_IMU_PID[6] = {32.0f, 0.01f, 0.0f, 200.0f, 10.0f, 100.0f};
 // yaw 外环参数统一在 gimbal.h 的 YAW_GYRO_PID_* 中调整，输出单位 rad/s。
@@ -1439,13 +1448,50 @@ void Gimbal::solve()
          * 不动作；扇区增强区一直用 0.0015 rad 且无自激，故把基准收紧到同一量级。 */
         const fp32 top_hold_error = 0.002f +
             top_yaw_sector_weight * (TOP_YAW_SECTOR_HOLD_ERROR_RAD - 0.002f);
-        if (gimbal_mode == GIMBAL_TOP &&
-        vision_mpc_feedforward_active() == 0U &&
-        abs_fp32(gyro_error) <= top_hold_error)
+        uint8_t yaw_hold_active = 0U;
+        uint8_t yaw_free_hold_entered = 0U;
+        if (gimbal_mode == GIMBAL_FREE)
+        {
+            /* v7.77: FREE 保持死区（滞环），见文件顶部常量说明。 */
+            const fp32 rate_abs = abs_fp32(yaw_imu_rate_radps);
+            const fp32 err_abs = abs_fp32(gyro_error);
+            if (yaw_free_hold_latched == 0U)
+            {
+                if (err_abs <= yaw_free_hold_enter_error_rad &&
+                    rate_abs <= yaw_free_hold_enter_speed_radps)
+                {
+                    yaw_free_hold_latched = 1U;
+                    yaw_free_hold_entered = 1U;
+                }
+            }
+            else if (err_abs >= yaw_free_hold_exit_error_rad ||
+                     rate_abs >= yaw_free_hold_exit_speed_radps)
+            {
+                yaw_free_hold_latched = 0U;
+            }
+            yaw_hold_active = yaw_free_hold_latched;
+        }
+        else
+        {
+            yaw_free_hold_latched = 0U;
+            if (gimbal_mode == GIMBAL_TOP &&
+                vision_mpc_feedforward_active() == 0U &&
+                abs_fp32(gyro_error) <= top_hold_error)
+            {
+                yaw_hold_active = 1U;
+            }
+        }
+        if (yaw_hold_active != 0U)
         {
             // 增强区缩小保持死区，使轻微偏移也能由角度环纠正。
             gimbal_yaw_motor.speed_set = 0.0f;
             gimbal_yaw_motor.gyro_angle_pid.align_state_to_current();
+            if (yaw_free_hold_entered != 0U)
+            {
+                /* v7.77: 进入 FREE 保持时清速度环积分历史（v7.78 实测表明保持期间仍会因 rate 偏置卷绕，v7.79 起改为每周期冻结）。
+                 * 本周期后续 pid_calc 仍会按 speed_set=0 与实际角速度做 P/D 制动。 */
+                yaw_imu_rate_pid.align_state_to_current();
+            }
         }
         else
         {
@@ -1467,6 +1513,22 @@ void Gimbal::solve()
         yaw_imu_rate_pid.data.Kp = base_rate_kp *
             (1.0f + top_yaw_sector_weight * (TOP_YAW_SECTOR_RATE_KP_SCALE - 1.0f));
         gimbal_yaw_motor.current_give = yaw_imu_rate_pid.pid_calc();
+        if (gimbal_mode == GIMBAL_FREE && yaw_hold_active != 0U)
+        {
+            /* v7.79/v7.82: 保持期间冻结速度环积分，仅限 FREE 保持。v7.78 扫频后静止段实测：保持 20 s 内
+             * yaw_imu_rate_radps 的 +0.003 rad/s 偏置被 Ki=12 每周期积分成 −0.44 N·m，
+             * 达到静摩擦脱开阈值后滑移 0.147°（err −0.03→+0.125°）。
+             * 这里每周期清零 Iout 并按 P+D+F 重算输出：保持期间只保留 P/D 制动，不再卷绕。
+             * v7.82: v7.79 的 yaw_hold_active 同时覆盖 TOP 保持（阈值 0.002 rad），会把自转时
+             * 顶住扰动的速度环积分每转清一次 → v7.80 小陀螺日志出现每转 6° 锯齿。
+             * 现在只在 gimbal_mode==GIMBAL_FREE 冻结；TOP 保持恢复 ATFF 原行为：
+             * speed_set=0 + 角度环对齐，速度环 pid_calc 照常积分，不冻结不清 Iout。 */
+            yaw_imu_rate_pid.data.Iout = 0.0f;
+            yaw_imu_rate_pid.data.out = fp32_constrain(
+                yaw_imu_rate_pid.data.Pout + yaw_imu_rate_pid.data.Dout + yaw_imu_rate_pid.data.Fout,
+                -yaw_imu_rate_pid.data.max_out, yaw_imu_rate_pid.data.max_out);
+            gimbal_yaw_motor.current_give = yaw_imu_rate_pid.data.out;
+        }
         yaw_imu_rate_pid.data.Kp = base_rate_kp;
 
         gimbal_pitch_motor.solve(GYRO_ANGLE);
@@ -1475,6 +1537,7 @@ void Gimbal::solve()
     {
         // GIMBAL_ZERO_FORCE：不经过 gimbal_rc_to_control_angle()/vision_delta_update_runtime()，
         // 这里兜底清空 quintic，避免长时间无力后残留旧轨迹。
+        yaw_free_hold_latched = 0U;
         quintic_reset(&quintic_yaw);
         quintic_reset(&quintic_pitch);
     }

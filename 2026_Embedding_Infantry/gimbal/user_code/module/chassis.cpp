@@ -181,6 +181,14 @@ void Chassis::set_mode()
     {
         chassis_behaviour_mode = CHASSIS_ZERO_FORCE;
     }
+
+    /* v7.80: TOP（小陀螺）档自动小陀螺。拨杆进入 CHASSIS_TOP 的上升沿自动置 top_switch=TRUE，
+     * 用摇杆的操控手不必再按鼠标中键；在 TOP 档内鼠标中键仍可临时关/开，
+     * 离开 TOP 再拨回来会再次自动开启。 */
+    if (last_chassis_behaviour_mode != CHASSIS_TOP && chassis_behaviour_mode == CHASSIS_TOP)
+    {
+        top_switch = TRUE;
+    }
 }
 
 
